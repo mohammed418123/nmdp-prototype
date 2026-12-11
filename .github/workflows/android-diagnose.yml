@@ -1,0 +1,44 @@
+# يفحص ملف APK بأدوات أندرويد الرسمية، ثم يجرّب تثبيته بمكتبات arm64 كما على هواتف سامسونج الحديثة
+name: android-diagnose
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "release tag to test", required: true }
+      old: { description: "older release tag already on the phone", required: true }
+permissions: { contents: write }
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 36] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p NMDP.apk -O new.apk
+          gh release download "${{ inputs.old }}" -R "${{ github.repository }}" -p NMDP.apk -O old.apk
+      - name: static checks
+        run: |
+          mkdir -p out
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          { echo "== apksigner"; $BT/apksigner verify --verbose --print-certs new.apk 2>&1 | head -20
+            echo "== apksigner old"; $BT/apksigner verify --print-certs old.apk 2>&1 | grep -i "SHA-256" | head -2
+            echo "== zipalign"; $BT/zipalign -c -P 16 -v 4 new.apk | tail -3
+            echo "== badging"; $BT/aapt2 dump badging new.apk | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|application:)" ; } | tee out/report.txt
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          script: bash packaging/android/diag/install_test.sh
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cat out/report.txt
+          cp out/report.txt "diag-${{ matrix.api }}.txt"; cp out/arm64-run.png "diag-${{ matrix.api }}.png" || true
+          gh release view diagnose -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create diagnose -R "${{ github.repository }}" --title "فحص التثبيت" --notes "نتيجة فحص تثبيت APK" --prerelease
+          gh release upload diagnose diag-${{ matrix.api }}.* --clobber -R "${{ github.repository }}"
