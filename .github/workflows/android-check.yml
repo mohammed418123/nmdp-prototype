@@ -22,7 +22,7 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: bash -c 'mkdir -p out; (adb install -r NMDP.apk 2>&1 | tee out/install.txt); adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 90; adb exec-out screencap -p > out/app.png; adb logcat -d > out/logcat.txt; true'
+          script: bash -c 'mkdir -p out; (adb install -r NMDP.apk 2>&1 | tee out/install.txt); adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 120; adb exec-out screencap -p > out/app.png; adb logcat -d > out/logcat.txt; true'
       - name: show and publish result
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
