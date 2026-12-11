@@ -23,8 +23,9 @@ M=build/nmdp_app/android/gradle/app/src/main/AndroidManifest.xml
 grep -q 'usesCleartextTraffic="true"' "$M" && grep -q 'android.permission.INTERNET' "$M" || { cat "$M"; echo "manifest check failed"; exit 1; }
 # إعادة التوقيع بالمخططات v1 وv2 وv3 حتى تقبل الملف كل أجهزة أندرويد.
 # المفتاح يُنشأ عند كل بناء ولا يُحفظ في المستودع.
-SDK=$(ls -d "$HOME"/.cache/briefcase/tools/android_sdk "$HOME"/.cache/org.beeware.briefcase/tools/android_sdk 2>/dev/null | head -1)
-SIGNER=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+SIGNER=$( { find "$HOME/.cache" -path '*build-tools*' -name apksigner -type f 2>/dev/null; ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/apksigner 2>/dev/null; } | sort -V | tail -1 || true)
+[ -n "$SIGNER" ] || { echo "apksigner not found"; exit 1; }
+echo "apksigner: $SIGNER"
 IN=$(ls build/nmdp_app/android/gradle/app/build/outputs/apk/debug/*.apk | head -1)
 KS="$RUNNER_TEMP/sign.keystore"
 PW=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
