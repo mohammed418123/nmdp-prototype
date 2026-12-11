@@ -1,6 +1,7 @@
 # يصوّر الشاشات الرئيسية للنظام بالبيانات الوهمية
 name: screenshots
 on: { workflow_dispatch: {} }
+permissions: { contents: write }
 env: { PYTHONUTF8: "1" }
 jobs:
   web:
@@ -19,5 +20,9 @@ jobs:
           python manage.py runserver 127.0.0.1:8000 --noreload &
           sleep 5
           python packaging/screenshots/shoot.py http://127.0.0.1:8000 shots
-      - uses: actions/upload-artifact@v4
-        with: { name: screenshots, path: shots }
+      - name: publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd shots && i=0 && for f in *.png; do i=$((i+1)); cp "$f" "../shot-$(printf %02d $i).png"; echo "shot-$(printf %02d $i).png = $f"; done
+          cd .. && gh release delete screenshots -y --cleanup-tag -R "${{ github.repository }}" || true
+          gh release create screenshots shot-*.png -R "${{ github.repository }}" --title "صور الشاشات" --notes "صور الشاشات الرئيسية بالبيانات الوهمية" --prerelease

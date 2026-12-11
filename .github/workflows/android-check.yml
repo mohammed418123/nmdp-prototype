@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag: { description: "release tag", required: true }
+permissions: { contents: write }
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -22,6 +23,12 @@ jobs:
           target: google_apis
           arch: x86_64
           script: bash -c 'mkdir -p out; (adb install -r NMDP.apk 2>&1 | tee out/install.txt); adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 90; adb exec-out screencap -p > out/app.png; adb logcat -d > out/logcat.txt; true'
-      - uses: actions/upload-artifact@v4
+      - name: show and publish result
         if: always()
-        with: { name: "emulator-${{ matrix.api }}", path: out }
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cat out/install.txt || true
+          grep -iE "python|traceback|error|nmdp" out/logcat.txt | grep -i -E "python|nmdp_app|AndroidRuntime" | tail -60 || true
+          cp out/app.png "emulator-${{ matrix.api }}.png" || true
+          gh release view emulator-check -R "${{ github.repository }}" >/dev/null 2>&1 || gh release create emulator-check -R "${{ github.repository }}" --title "فحص المحاكي" --notes "نتيجة تشغيل APK على محاكي" --prerelease
+          gh release upload emulator-check "emulator-${{ matrix.api }}.png" --clobber -R "${{ github.repository }}" || true
