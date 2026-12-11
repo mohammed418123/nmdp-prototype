@@ -5,6 +5,7 @@
 <meta name="theme-color" content="#0b6e4f">
 <title>{% block title %}{% if crumb %}{{ crumb.label }}{% else %}منصة الدواء الوطنية{% endif %}{% endblock %} — الهيئة العليا للأدوية</title>
 <link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ app_build|default:'1' }}">
+{% if insets %}<style>:root{--in-top:{{ insets.top }}px;--in-bottom:{{ insets.bottom }}px}</style>{% endif %}
 </head>
 <body class="{% if nav_groups %}has-side{% endif %}">
 {% if nav_groups %}<input type="checkbox" id="navt" class="navt" aria-label="فتح القائمة">{% endif %}

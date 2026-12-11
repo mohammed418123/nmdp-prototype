@@ -41,8 +41,8 @@ def fit_screen():
     """يجعل صفحة النظام تملأ الشاشة دون أن يغطيها شريط الحالة أو شريط التنقل في أندرويد.
 
     للنظام شريطه الأخضر وقائمته، فنخفي شريط العنوان المكرر. وفي أندرويد 15 وما بعده تمتد
-    نافذة التطبيق تحت أشرطة النظام، فنضيف هامشًا بقدرها حتى لا يُقص الشريط السفلي.
-    أي خطأ هنا لا يوقف التطبيق.
+    الصفحة تحت أشرطة النظام، فنقيس ارتفاعها ونمررها للصفحة لتترك لها مكانًا (في رأس
+    الصفحة والشريط السفلي). أي خطأ هنا لا يوقف التطبيق.
     """
     try:
         from java import dynamic_proxy, jclass
@@ -50,20 +50,27 @@ def fit_screen():
         bar = act.getSupportActionBar()
         if bar is not None:
             bar.hide()
-        View = jclass("android.view.View")
         Build = jclass("android.os.Build$VERSION")
-        Color = jclass("android.graphics.Color")
-        root = act.findViewById(jclass("android.R$id").content)
-        root.setBackgroundColor(Color.parseColor("#0b6e4f"))
+        if Build.SDK_INT < 35:
+            return  # قبلها يترك أندرويد مكان أشرطته بنفسه
+        View = jclass("android.view.View")
+        density = act.getResources().getDisplayMetrics().density
+        try:  # أيقونات شريط الحالة بيضاء فوق الرأس الأخضر
+            act.getWindow().getInsetsController().setSystemBarsAppearance(0, 8)  # APPEARANCE_LIGHT_STATUS_BARS
+        except Exception:
+            pass
 
         class Insets(dynamic_proxy(View.OnApplyWindowInsetsListener)):
             def onApplyWindowInsets(self, v, insets):
-                if Build.SDK_INT >= 35:  # قبلها يتولى أندرويد هذا بنفسه
+                try:
                     T = jclass("android.view.WindowInsets$Type")
-                    i = insets.getInsets(T.systemBars() | T.displayCutout() | T.ime())
-                    v.setPadding(i.left, i.top, i.right, i.bottom)
-                return insets
+                    i = insets.getInsets(T.systemBars() | T.displayCutout())
+                    os.environ["NMDP_INSETS"] = f"{round(i.top / density)},{round(i.bottom / density)}"
+                except Exception:
+                    pass
+                return v.onApplyWindowInsets(insets)
 
+        root = act.getWindow().getDecorView()
         root.setOnApplyWindowInsetsListener(Insets())
         root.requestApplyInsets()
     except Exception:
