@@ -1,0 +1,23 @@
+# يصوّر الشاشات الرئيسية للنظام بالبيانات الوهمية
+name: screenshots
+on: { workflow_dispatch: {} }
+env: { PYTHONUTF8: "1" }
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-core
+      - run: pip install -r requirements.txt playwright && python -m playwright install --with-deps chromium
+      - name: run server and shoot
+        env: { NMDP_DB: "${{ runner.temp }}/shots.sqlite3", DJANGO_DEBUG: "1" }
+        run: |
+          python manage.py migrate -v0
+          python manage.py seed_demo
+          python manage.py runserver 127.0.0.1:8000 --noreload &
+          sleep 5
+          python packaging/screenshots/shoot.py http://127.0.0.1:8000 shots
+      - uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: shots }

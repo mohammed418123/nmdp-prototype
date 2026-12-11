@@ -1,0 +1,27 @@
+# يثبّت ملف APK من إصدار على محاكي أندرويد، ويسجّل نتيجة التثبيت وصورة التطبيق وهو يعمل
+name: android-check
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "release tag", required: true }
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 36] }
+    steps:
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p NMDP.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          script: bash -c 'mkdir -p out; (adb install -r NMDP.apk 2>&1 | tee out/install.txt); adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 90; adb exec-out screencap -p > out/app.png; adb logcat -d > out/logcat.txt; true'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "emulator-${{ matrix.api }}", path: out }
