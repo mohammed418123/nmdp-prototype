@@ -6,3 +6,4 @@ staticfiles/
 packaging/android/src/nmdp_app/datafiles.py
 packaging/android/src/nmdp_app/nmdp/
 packaging/android/build/
+packaging/android/dist/
