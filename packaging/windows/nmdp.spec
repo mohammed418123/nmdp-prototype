@@ -6,8 +6,17 @@ datas = [(ROOT + "/templates", "templates"), (ROOT + "/static", "static")]
 for app in ("core", "registry", "workflow", "supply", "portal", "api"):
     datas.append((f"{ROOT}/apps/{app}/migrations", f"apps/{app}/migrations"))
 datas += collect_data_files("django") + collect_data_files("rest_framework")
-hidden = (collect_submodules("django") + collect_submodules("rest_framework") + collect_submodules("apps")
-          + collect_submodules("config") + ["waitress", "qrcode", "qrcode.image.svg"])
+import os, sys
+sys.path.insert(0, ROOT)
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+# وحدات النظام نفسه تُستورد بأسمائها نصًّا في الإعدادات، فنجمعها من الملفات مباشرة
+own = []
+for pkg in ("apps", "config", "standalone"):
+    for f in __import__("pathlib").Path(ROOT, pkg).rglob("*.py"):
+        mod = f.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".")
+        own.append(mod[: -len(".__init__")] if mod.endswith(".__init__") else mod)
+hidden = (collect_submodules("django") + collect_submodules("rest_framework") + own
+          + ["waitress", "qrcode", "qrcode.image.svg"])
 
 a = Analysis([ROOT + "/standalone/windows_main.py"], pathex=[ROOT], datas=datas, hiddenimports=hidden)
 pyz = PYZ(a.pure)
