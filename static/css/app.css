@@ -118,7 +118,10 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
   body.has-side header.top .brand .t{display:none}
   header.top .ptitle{display:block}
   header.top .pub{display:none}
-  body.has-side header.top .who{display:none}
+  header.top .who{display:none}  /* الدخول والخروج في الشريط السفلي والقائمة */
+  header.top .brand{min-width:0}
+  header.top .brand .t{overflow:hidden;text-overflow:ellipsis}
+  html,body{max-width:100%;overflow-x:hidden}
   .side{top:0;width:min(86vw,320px);transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 24px rgba(0,0,0,.18);z-index:60;padding-top:16px}
   .navt:checked~.side{transform:none}
   .navt:checked~.scrim{display:block;position:fixed;inset:0;background:rgba(15,25,30,.45);z-index:55}

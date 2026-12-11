@@ -37,6 +37,39 @@ LOADING = """<html dir="rtl"><body style="font-family:sans-serif;text-align:cent
 <h2>منصة الدواء الوطنية</h2><p>جارٍ تجهيز النظام… قد يستغرق التشغيل الأول دقيقة.</p></body></html>"""
 
 
+def fit_screen():
+    """يجعل صفحة النظام تملأ الشاشة دون أن يغطيها شريط الحالة أو شريط التنقل في أندرويد.
+
+    للنظام شريطه الأخضر وقائمته، فنخفي شريط العنوان المكرر. وفي أندرويد 15 وما بعده تمتد
+    نافذة التطبيق تحت أشرطة النظام، فنضيف هامشًا بقدرها حتى لا يُقص الشريط السفلي.
+    أي خطأ هنا لا يوقف التطبيق.
+    """
+    try:
+        from java import dynamic_proxy, jclass
+        act = jclass("org.beeware.android.MainActivity").singletonThis
+        bar = act.getSupportActionBar()
+        if bar is not None:
+            bar.hide()
+        View = jclass("android.view.View")
+        Build = jclass("android.os.Build$VERSION")
+        Color = jclass("android.graphics.Color")
+        root = act.findViewById(jclass("android.R$id").content)
+        root.setBackgroundColor(Color.parseColor("#0b6e4f"))
+
+        class Insets(dynamic_proxy(View.OnApplyWindowInsetsListener)):
+            def onApplyWindowInsets(self, v, insets):
+                if Build.SDK_INT >= 35:  # قبلها يتولى أندرويد هذا بنفسه
+                    T = jclass("android.view.WindowInsets$Type")
+                    i = insets.getInsets(T.systemBars() | T.displayCutout() | T.ime())
+                    v.setPadding(i.left, i.top, i.right, i.bottom)
+                return insets
+
+        root.setOnApplyWindowInsetsListener(Insets())
+        root.requestApplyInsets()
+    except Exception:
+        pass
+
+
 _STATE = {"url": None, "booting": False}
 _STATE_LOCK = threading.Lock()
 
@@ -47,6 +80,7 @@ class NMDP(toga.App):
         self.view = toga.WebView(style=Pack(flex=1))
         self.main_window.content = self.view
         self.main_window.show()
+        fit_screen()
         self.view.set_content("http://127.0.0.1/", LOADING)
         loop = asyncio.get_event_loop()
         # قد يعيد أندرويد إنشاء الواجهة والخادم يعمل؛ نشغّله مرة واحدة فقط في العملية
