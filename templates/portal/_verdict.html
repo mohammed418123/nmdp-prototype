@@ -1,0 +1,12 @@
+{% load humanize %}
+<div class="verdict {{ r.result }}">
+  <div class="big">{% if r.result == 'ok' %}✓ {% elif r.result == 'unknown' or r.result == 'not_released' %}! {% else %}✕ {% endif %}{{ r.label }}</div>
+  {% if r.product %}
+  <p style="margin:8px 0 0"><b>{{ r.product.trade_name }} {{ r.product.strength }}</b> — {{ r.product.form }}، {{ r.product.pack }}
+    <br><span class="mut">المادة الفعالة: {{ r.product.substance.name }} · رقم التسجيل: {{ r.product.reg_no|default:"—" }} · الصانع: {{ r.product.site.manufacturer.name }} ({{ r.product.site.manufacturer.country }}) · الوكيل: {{ r.product.agent.name }}</span></p>
+  {% if r.batch %}<p class="small">التشغيلة {{ r.batch.number }} · تنتهي {{ r.batch.exp_date|date:"Y/m/d" }} · <span class="tag {{ r.batch.status }}">{{ r.batch.get_status_display }}</span></p>{% endif %}
+  {% if r.price %}<p>السعر الرسمي للمستهلك: <b>{{ r.price.public_price|intcomma }} ريال</b> <span class="mut small">(قرار {{ r.price.decision_no }})</span> — إذا دفعت أكثر فأبلغ الهيئة.</p>{% endif %}
+  {% if r.result == 'recalled' %}<p class="red"><b>لا تستخدم هذه العبوة.</b> أعدها للصيدلية. سبب السحب: {{ r.recall.reason }} (قرار {{ r.recall.number }}).</p>{% endif %}
+  {% if r.result == 'ok' and r.recalls and not r.batch %}<p class="small mut">لهذا الدواء تشغيلات مسحوبة: {% for x in r.recalls %}{{ x.batch.number }}{% if not forloop.last %}، {% endif %}{% endfor %}. اكتب رقم التشغيلة المطبوع على العلبة للتأكد.</p>{% endif %}
+  {% endif %}
+</div>

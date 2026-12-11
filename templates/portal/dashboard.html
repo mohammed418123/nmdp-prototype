@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>لوحات المؤشرات</h1>
+<p class="sub">تُحسب مباشرة من البيانات التشغيلية. في التشغيل الفعلي تُبنى على Superset بالمؤشرات الست في وثيقة التصميم.</p>
+<h2>أداء الخدمات</h2>
+<div class="grid"><div class="kpi"><b>{{ kpi.open }}</b><span>طلبات مفتوحة</span></div><div class="kpi {% if kpi.late %}bad{% endif %}"><b>{{ kpi.late }}</b><span>متأخرة عن المهلة</span></div></div>
+<table style="margin-top:10px"><tr><th>الخدمة</th><th>مفتوحة</th><th>معتمدة</th></tr>{% for l, o, a in by_service %}<tr><td>{{ l }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</table>
+<h2>الأمن الدوائي والجودة</h2>
+<div class="grid"><div class="kpi ok"><b>{{ kpi.registered }}</b><span>أدوية مسجلة</span></div><div class="kpi"><b>{{ kpi.released }}</b><span>تشغيلات مفرج عنها</span></div>
+<div class="kpi {% if kpi.held %}bad{% endif %}"><b>{{ kpi.held }}</b><span>تشغيلات محجوزة</span></div><div class="kpi {% if kpi.recall_ack < 100 %}warn{% else %}ok{% endif %}"><b>{{ kpi.recall_ack }}%</b><span>تأكيد قرارات السحب</span></div></div>
+<table style="margin-top:10px"><tr><th>الدواء</th><th>المخزون المتاح في السوق (عبوة)</th></tr>{% for p, q in security %}<tr><td>{{ p }}</td><td>{% if q %}{{ q|intcomma }}{% else %}<span class="red">لا مخزون مفرج عنه</span>{% endif %}</td></tr>{% endfor %}</table>
+<h2>التفتيش والمنشآت</h2>
+<div class="grid"><div class="kpi"><b>{{ kpi.visits_done }} / {{ kpi.visits_today }}</b><span>زيارات اليوم المنفذة</span></div><div class="kpi warn"><b>{{ kpi.expiring }}</b><span>تراخيص تنتهي خلال 90 يومًا</span></div><div class="kpi bad"><b>{{ kpi.expired }}</b><span>تراخيص منتهية</span></div></div>
+<table style="margin-top:10px"><tr><th>المحافظة</th><th>منشآت</th><th>مخالفات مفتوحة</th></tr>{% for g in by_gov %}<tr><td>{{ g.governorate__name }}</td><td>{{ g.n }}</td><td>{{ g.v }}</td></tr>{% endfor %}</table>
+<h2>اليقظة الدوائية والإيرادات</h2>
+<div class="grid"><div class="kpi"><b>{{ kpi.reports }}</b><span>بلاغات</span></div><div class="kpi {% if kpi.serious %}bad{% endif %}"><b>{{ kpi.serious }}</b><span>بلاغات خطيرة</span></div>
+<div class="kpi ok"><b>{{ kpi.fees|intcomma }}</b><span>رسوم محصلة (ريال)</span></div><div class="kpi warn"><b>{{ kpi.fines_due|intcomma }}</b><span>غرامات غير مسددة (ريال)</span></div></div>
+{% endblock %}

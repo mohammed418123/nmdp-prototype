@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>المنافذ</h1>
+<p class="sub">وصول الشحنات، مطابقة العبوات والحرارة، سحب العينات، والإفراج. لا إفراج عن تشغيلة دون نتيجة مختبر مطابقة (BR-02) أو بصلاحية متبقية أقل من الثلثين (BR-03).</p>
+<h2>الشحنات</h2>
+<table><tr><th>الشحنة</th><th>الدواء</th><th>المستورد</th><th>المنفذ</th><th>الوصول</th><th>التشغيلات</th><th>الحالة</th></tr>
+{% for s in shipments %}<tr><td><a href="{% url 'portal:shipment' s.pk %}">{{ s.number }}</a></td><td>{{ s.permit.product }}</td><td>{{ s.permit.establishment.name }}</td><td>{{ s.port }}</td><td>{{ s.arrived_at|date:"Y/m/d" }}</td>
+<td>{% for b in s.batches.all %}<span class="tag {{ b.status }}">{{ b.number }}: {{ b.get_status_display }}</span> {% endfor %}</td><td>{{ s.get_status_display }}</td></tr>{% endfor %}</table>
+<h2>أذونات استيراد سارية (لتسجيل وصول شحنة)</h2>
+<table><tr><th>الإذن</th><th>الدواء</th><th>المستورد</th><th>المتبقي</th><th>يسري حتى</th><th></th></tr>
+{% for p in permits %}<tr><td>{{ p.number }}{% if p.exceptional %} <span class="tag warn">استثنائي</span>{% endif %}</td><td>{{ p.product }}</td><td>{{ p.establishment.name }}</td><td>{{ p.remaining|intcomma }} من {{ p.quantity|intcomma }}</td><td>{{ p.valid_until|date:"Y/m/d" }}</td>
+<td>{% if me.role == 'port' %}<a class="btn o" href="{% url 'portal:shipment_new' p.pk %}">سجّل وصول شحنة</a>{% endif %}</td></tr>{% endfor %}</table>
+{% endblock %}

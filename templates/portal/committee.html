@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>لجنة تسجيل الأدوية</h1>
+{% if session %}<p class="sub">{{ session.title }} · {{ session.date|date:"Y/m/d" }}. يلزم صوتان موافقان وأغلبية قبل الاعتماد. من له صلة بالجهة مقدمة الطلب يُستبعد آليًا (BR-07).</p>
+{% for row in rows %}<div class="card">
+<h2 style="margin-top:0"><a href="{% url 'portal:staff_app' row.app.pk %}">{{ row.app.number }}</a> — {{ row.app.title }} <span class="small mut">({{ row.app.establishment.name }})</span></h2>
+<p>الأصوات: {{ row.res.yes }} موافق، {{ row.res.no }} غير موافق — {% if row.res.passed %}<span class="tag ok">مُقرّ</span>{% else %}<span class="tag warn">لم يُقرّ بعد</span>{% endif %}
+ <span class="small mut">({% for v in row.votes %}{{ v.member.profile.full_name }}: {{ v.get_choice_display }}{% if not forloop.last %}، {% endif %}{% endfor %})</span></p>
+{% if me.role == 'committee' %}
+  {% if row.can %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="app" value="{{ row.app.pk }}">
+  <label style="margin:0"><input type="checkbox" name="declare" value="1"> أقرّ بأنه لا تضارب مصالح لي في هذا الملف</label>
+  <button name="choice" value="yes">موافق</button> <button class="r" name="choice" value="no">غير موافق</button> <button class="o" name="choice" value="abstain">ممتنع</button>
+  {% if row.mine %}<span class="small mut">صوتك الحالي: {{ row.mine.get_choice_display }}</span>{% endif %}</form>
+  {% else %}<p class="red"><b>{{ row.why }}</b></p>{% endif %}
+{% endif %}</div>
+{% empty %}<p class="mut">جدول الأعمال فارغ.</p>{% endfor %}
+{% else %}<p class="mut">لا جلسة مفتوحة.</p>{% endif %}
+<h2>ملفات بانتظار القرار</h2><ul>{% for a in pending %}<li><a href="{% url 'portal:staff_app' a.pk %}">{{ a.number }} — {{ a.title }}</a></li>{% empty %}<li class="mut">لا شيء.</li>{% endfor %}</ul>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>قرار السحب {{ r.number }}</h1>
+<p class="sub">{{ r.batch.product }} · التشغيلة <a href="{% url 'portal:batch' r.batch.pk %}">{{ r.batch.number }}</a> · {{ r.get_grade_display }} · {{ r.reason }} · {{ r.at|date:"Y/m/d H:i" }}</p>
+<div class="grid">
+<div class="kpi"><b>{{ notices.count }}</b><span>منشأة أُشعرت</span></div>
+<div class="kpi {% if pending %}warn{% else %}ok{% endif %}"><b>{{ r.ack_count }} / {{ notices.count }}</b><span>أكدت الاستلام</span></div>
+<div class="kpi"><b>{{ stopped|intcomma }} / {{ held|intcomma }}</b><span>عبوة أُوقفت من الموجود</span></div></div>
+{% if notices.count %}<div class="bar" style="margin:10px 0"><i style="width:{% widthratio r.ack_count notices.count 100 %}%"></i></div>{% endif %}
+<table><tr><th>المنشأة</th><th>المحافظة</th><th>الكمية لديها</th><th>أُشعرت</th><th>أكدت</th><th>أوقفت</th></tr>
+{% for n in notices %}<tr class="{% if not n.acknowledged_at %}late{% endif %}"><td><a href="{% url 'portal:establishment' n.establishment.pk %}">{{ n.establishment.name }}</a></td><td>{{ n.establishment.governorate }}</td><td>{{ n.quantity_held|intcomma }}</td><td>{{ n.notified_at|date:"m/d H:i" }}</td>
+<td>{% if n.acknowledged_at %}{{ n.acknowledged_at|date:"m/d H:i" }}{% else %}<b>لم تؤكد — للمتابعة بالتفتيش</b>{% endif %}</td><td>{{ n.quantity_stopped|default_if_none:"—"|intcomma }}</td></tr>{% endfor %}</table>
+{% endblock %}

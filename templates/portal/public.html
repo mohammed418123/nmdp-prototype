@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>تحقق من دوائك</h1>
+<p class="sub">اكتب اسم الدواء أو رقم التشغيلة أو الرقم المطبوع تحت الباركود. تعمل البحث مع اختلاف الهمزات والتاء المربوطة.</p>
+<form class="card row" method="get">
+  <div style="flex:1"><input name="q" value="{{ q }}" placeholder="مثال: سيتافين أو B2405" style="width:100%;font-size:17px"></div>
+  <button>تحقق</button>
+</form>
+<div class="pill-links small mut">جرّب: {% for e in examples %}<a href="?q={{ e|urlencode }}">{{ e }}</a>{% endfor %}</div>
+{% if r %}{% include "portal/_verdict.html" %}{% endif %}
+
+<h2 id="recalls">آخر قرارات السحب</h2>
+<table><tr><th>القرار</th><th>الدواء</th><th>التشغيلة</th><th>الدرجة</th><th>السبب</th><th>التاريخ</th></tr>
+{% for x in recalls %}<tr><td>{{ x.number }}</td><td>{{ x.batch.product }}</td><td><a href="?q={{ x.batch.number }}">{{ x.batch.number }}</a></td>
+<td><span class="tag bad">{{ x.get_grade_display }}</span></td><td>{{ x.reason }}</td><td>{{ x.at|date:"Y/m/d" }}</td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا توجد قرارات سحب.</td></tr>{% endfor %}</table>
+
+<h2 id="report">أبلغ عن مشكلة</h2>
+<form class="card" method="post" action="{% url 'portal:report' %}" enctype="multipart/form-data">{% csrf_token %}
+  <div class="grid">
+    <div><label>نوع البلاغ</label><select name="kind"><option value="adverse">عرض جانبي بعد استخدام دواء</option><option value="suspect">دواء مشكوك فيه أو مغشوش</option><option value="price">سعر أعلى من الرسمي</option></select></div>
+    <div><label>اسم الدواء</label><input name="product" required placeholder="كما هو على العلبة"></div>
+    <div><label>رقم التشغيلة (إن وُجد)</label><input name="batch"></div>
+    <div><label>المحافظة</label><input name="governorate"></div>
+    <div><label>هل أدى إلى</label><select name="outcome"><option value="">لا شيء مما يلي</option><option>تنويم</option><option>إعاقة</option><option>وفاة</option></select></div>
+    <div><label>صفتك</label><select name="reporter"><option>مواطن</option><option>صيدلي</option><option>طبيب</option></select></div>
+  </div>
+  <label>ماذا حدث؟</label><textarea name="description" required></textarea>
+  <label>صورة العلبة (اختياري)</label><input type="file" name="photo" accept="image/*">
+  <p><button>أرسل البلاغ</button> <span class="small mut">لا نطلب اسمك. البلاغ الخطير يصل للمقيّم فورًا.</span></p>
+</form>
+{% endblock %}

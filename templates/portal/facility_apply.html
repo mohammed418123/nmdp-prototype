@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ service.label }}</h1>
+<p class="sub">رسوم الخدمة {{ fee|intcomma }} ريال تُسدد بعد التقديم. يُحفظ الطلب مسودة، ثم ترفق المستندات وتقدّمه.</p>
+<form class="card" method="post">{% csrf_token %}
+{% if service == 'REG' %}
+  <div class="grid">
+    <div><label>الاسم التجاري</label><input name="trade_name" required></div>
+    <div><label>المادة الفعالة</label><select name="substance">{% for s in substances %}<option value="{{ s.pk }}">{{ s.name }}{% if s.control != 'normal' %} ({{ s.get_control_display }}){% endif %}</option>{% endfor %}</select></div>
+    <div><label>التركيز</label><input name="strength" placeholder="500 ملغ"></div>
+    <div><label>الشكل الصيدلاني</label><select name="form"><option>أقراص</option><option>كبسولات</option><option>شراب</option><option>حقن</option><option>مرهم</option></select></div>
+    <div><label>العبوة</label><input name="pack" placeholder="علبة 20 قرصًا"></div>
+    <div><label>طريقة الإعطاء</label><input name="route" value="فموي"></div>
+    <div><label>الصرف</label><select name="dispense"><option value="rx">بوصفة</option><option value="otc">دون وصفة</option><option value="controlled">خاضع للرقابة</option><option value="hospital">مستشفيات</option></select></div>
+    <div><label>مدة الصلاحية (شهر)</label><input name="shelf_life_months" type="number" value="36"></div>
+    <div><label>موقع التصنيع</label><select name="site">{% for s in sites %}<option value="{{ s.pk }}">{{ s.manufacturer.name }} — {{ s.name }}{% if not s.gmp_valid %} (شهادة GMP منتهية){% endif %}</option>{% empty %}<option value="">لا مصانع مسجلة باسمك</option>{% endfor %}</select></div>
+  </div>
+  <p class="small mut">لا يُقبل التقديم إن كانت شهادة GMP لموقع التصنيع منتهية (BR-05)، أو كانت المنشأة ليست وكيل المصنع (MFR-01).</p>
+{% else %}
+  {% if service != 'EST' %}
+  <label>الصنف</label><select name="product" required>{% for p in products %}<option value="{{ p.pk }}">{{ p }} — {{ p.get_status_display }}{% if not p.current_price %} — بلا سعر معتمد{% endif %}</option>{% empty %}<option value="">لا أصناف مسجلة باسمك</option>{% endfor %}</select>
+  {% endif %}
+  {% if service == 'IMP' %}
+  <div class="grid"><div><label>الكمية (عبوة)</label><input name="quantity" type="number" value="10000"></div>
+  <div><label>منفذ الدخول</label><select name="port"><option>ميناء عدن</option><option>منفذ الوديعة</option><option>ميناء المكلا</option></select></div>
+  <div><label>المورد</label><input name="supplier"></div></div>
+  <p class="small mut">لا يُقبل استيراد دواء غير مسجل أو بلا سعر معتمد (BR-01).</p>
+  {% elif service == 'PRC' %}
+  <div class="grid"><div><label>سعر CIF للعبوة (دولار)</label><input name="cif_usd" type="number" step="0.01" value="1.10"></div>
+  <div><label>السعر في بلد المنشأ</label><input name="origin_price"></div>
+  <div><label>أسعار الدول المرجعية</label><input name="reference_prices" placeholder="مصر 1.0، الأردن 1.3"></div></div>
+  {% elif service == 'EST' %}
+  <p>تجديد ترخيص {{ est.name }} لسنة. ينتهي الترخيص الحالي في {{ est.license_expiry|date:"Y/m/d" }}.</p>
+  {% endif %}
+{% endif %}
+<p><button>احفظ مسودة</button> <a href="{% url 'portal:facility' %}">رجوع</a></p>
+</form>
+{% endblock %}

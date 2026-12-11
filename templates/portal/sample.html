@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>العينة {{ s.code }}</h1>
+<p class="sub">{{ s.batch.product }} · التشغيلة {{ s.batch.number }} <span class="tag {{ s.batch.status }}">{{ s.batch.get_status_display }}</span> · {{ s.get_reason_display }}</p>
+{% if res %}
+<table><tr><th>الفحص</th><th>الحد</th><th>النتيجة</th><th></th></tr>{% for t in res.tests %}<tr><td>{{ t.name }}</td><td>{{ t.min }}–{{ t.max }} {{ t.unit }}</td><td>{{ t.value }}</td><td>{% if t.pass %}<span class="tag ok">مطابق</span>{% else %}<span class="tag bad">خارج الحد</span>{% endif %}</td></tr>{% endfor %}</table>
+<p>أدخلها {{ res.analyst.profile.full_name }} في {{ res.entered_at|date:"Y/m/d H:i" }}.
+{% if res.approved %} اعتمدها {{ res.reviewer.profile.full_name }} — شهادة {{ res.certificate_no }}.{% elif me.role == 'lab' %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><button>اعتمد النتيجة (محلل ثانٍ)</button></form>{% endif %}</p>
+{% endif %}
+{% if me.role == 'lab' and not res.approved %}
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="action" value="enter"><h2 style="margin-top:0">إدخال النتائج</h2>
+<div class="grid">{% for t in tests %}<div><label>{{ t.name }} ({{ t.min }}–{{ t.max }} {{ t.unit }})</label><input name="t{{ forloop.counter0 }}" type="number" step="0.1" required></div>{% endfor %}</div>
+<p><button>احفظ النتائج</button></p></form>{% endif %}
+{% endblock %}

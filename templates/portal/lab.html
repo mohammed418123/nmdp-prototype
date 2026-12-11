@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>المختبر المرجعي</h1>
+<p class="sub">يُدخل محلل النتائج، ويعتمدها محلل ثانٍ غير الأول (LAB-03). النتيجة غير المطابقة تحجز التشغيلة فورًا.</p>
+<h2>عينات بانتظار التحليل</h2>
+<table><tr><th>العينة</th><th>الدواء والتشغيلة</th><th>السبب</th><th>سُحبت</th></tr>{% for s in waiting %}<tr><td><a href="{% url 'portal:sample' s.pk %}">{{ s.code }}</a></td><td>{{ s.batch.product }} · {{ s.batch.number }}</td><td>{{ s.get_reason_display }}</td><td>{{ s.taken_at|date:"Y/m/d" }}</td></tr>{% empty %}<tr><td colspan="4" class="mut">لا عينات.</td></tr>{% endfor %}</table>
+<h2>نتائج بانتظار مراجعة المحلل الثاني</h2>
+<table><tr><th>العينة</th><th>الدواء</th><th>النتيجة</th><th>أدخلها</th></tr>{% for r in review %}<tr><td><a href="{% url 'portal:sample' r.sample.pk %}">{{ r.sample.code }}</a></td><td>{{ r.sample.batch.product }} · {{ r.sample.batch.number }}</td><td>{% if r.conforming %}<span class="tag ok">مطابقة</span>{% else %}<span class="tag bad">غير مطابقة</span>{% endif %}</td><td>{{ r.analyst.profile.full_name }}</td></tr>{% empty %}<tr><td colspan="4" class="mut">لا شيء.</td></tr>{% endfor %}</table>
+<h2>شهادات تحليل معتمدة</h2>
+<table><tr><th>الشهادة</th><th>الدواء</th><th>النتيجة</th><th>اعتُمدت</th></tr>{% for r in done %}<tr><td><a href="{% url 'portal:sample' r.sample.pk %}">{{ r.certificate_no }}</a></td><td>{{ r.sample.batch.product }} · {{ r.sample.batch.number }}</td><td>{% if r.conforming %}<span class="tag ok">مطابقة</span>{% else %}<span class="tag bad">غير مطابقة</span>{% endif %}</td><td>{{ r.approved_at|date:"Y/m/d" }}</td></tr>{% endfor %}</table>
+{% endblock %}

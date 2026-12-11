@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ app.number }} — {{ app.get_service_display }}</h1>
+<p class="sub">{{ app.title }} · {% if side == 'staff' %}<a href="{% url 'portal:establishment' app.establishment.pk %}">{{ app.establishment.name }}</a>{% else %}{{ app.establishment.name }}{% endif %}
+ · <span class="tag {{ app.status }}">{{ app.get_status_display }}</span>
+ {% if app.days_left is not None and app.status != 'awaiting_applicant' %}· {% if app.days_left < 0 %}<span class="tag bad">متأخر {{ app.days_left|stringformat:"d"|cut:"-" }} يومًا عن المهلة</span>{% else %}متبقٍ للهيئة {{ app.days_left }} يومًا (حتى {{ app.due_date|date:"Y/m/d" }}){% endif %}{% endif %}
+ {% if app.paused_days %}· <span class="small mut">توقفت المهلة {{ app.paused_days }} يومًا بانتظار المنشأة</span>{% endif %}</p>
+<div class="steps">{% for l, s in steps %}<span class="{{ s }}">{{ l }}</span>{% endfor %}</div>
+{% if app.status == 'under_review' %}<p>المرحلة الحالية: <b>{{ stage_label|default:app.stage }}</b>{% if app.assigned_to %} · المقيّم: {{ app.assigned_to.profile.full_name }}{% endif %}</p>{% endif %}
+
+<div class="grid2">
+<div>
+{% if side == 'facility' %}
+  {% if app.status == 'draft' %}
+  <div class="card"><h2 style="margin-top:0">المستندات المطلوبة</h2>
+  <table>{% for a in attachments %}<tr><td>{{ a.name }}</td><td>{% if a.provided %}<span class="tag ok">مرفق: {{ a.file_name }}</span>{% else %}
+  <form method="post" enctype="multipart/form-data" class="row">{% csrf_token %}<input type="hidden" name="action" value="attach"><input type="hidden" name="att" value="{{ a.pk }}"><input type="file" name="file"><button class="o">أرفق</button></form>{% endif %}</td></tr>{% endfor %}</table>
+  <form method="post" class="row" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="attach_all"><button class="o">أرفق الكل (محاكاة)</button></form>
+  <form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="submit"><button>قدّم الطلب</button>
+  {% if not me.can_submit %}<span class="small red">يقدّم الطلب مدير المنشأة أو صيدليها المسؤول، لا الموظف.</span>{% endif %}</form></div>
+  {% elif app.status == 'awaiting_payment' %}
+  <div class="card"><h2 style="margin-top:0">سداد الرسوم</h2><p>الفاتورة {{ invoice.reference }} بمبلغ <b>{{ invoice.amount|intcomma }} ريال</b>. في التشغيل الفعلي يتم السداد عبر بوابة الدفع أو البنك ويصل التأكيد آليًا.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="pay"><button>محاكاة السداد</button></form></div>
+  {% elif app.status == 'awaiting_applicant' %}
+  <div class="card"><h2 style="margin-top:0" class="red">الهيئة تطلب استيضاحًا</h2>
+  {% for c in clars %}{% if not c.answered_at %}<p><b>{{ c.question }}</b></p>{% endif %}{% endfor %}
+  <p class="small">ردك مطلوب قبل {{ app.reply_deadline|date:"Y/m/d" }}، وإلا يُغلق الطلب (BR-10). مهلة الهيئة متوقفة حتى ترد.</p>
+  <table>{% for a in attachments %}{% if not a.provided %}<tr><td>{{ a.name }}</td><td><form method="post" enctype="multipart/form-data" class="row">{% csrf_token %}<input type="hidden" name="action" value="attach"><input type="hidden" name="att" value="{{ a.pk }}"><input type="file" name="file"><button class="o">أرفق</button></form></td></tr>{% endif %}{% endfor %}</table>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer"><label>ردك</label><textarea name="answer" required></textarea><button>أرسل الرد</button></form></div>
+  {% endif %}
+{% else %}
+  {% if app.status == 'completeness' %}
+  <div class="card"><h2 style="margin-top:0">فحص الاكتمال</h2>
+  <table>{% for a in attachments %}<tr><td>{{ a.name }}</td><td>{% if a.provided %}<span class="tag ok">{{ a.file_name }} (ن{{ a.version }})</span>{% else %}<span class="tag bad">ناقص</span>{% endif %}</td></tr>{% endfor %}</table>
+  <form method="post" class="row" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="complete">
+  <div><label>أسنده إلى</label><select name="reviewer">{% for r in reviewers %}<option value="{{ r.pk }}">{{ r.profile.full_name }}</option>{% endfor %}</select></div>
+  <button>افحص الاكتمال</button></form><p class="small mut">إن نقص مستند يُرسل استيضاح آليًا وتتوقف المهلة.</p></div>
+  {% elif app.status == 'under_review' %}
+  <div class="card"><h2 style="margin-top:0">تقييم مرحلة «{{ stage_label }}»</h2>
+  {% if app.service == 'REG' %}<p class="small">موقع التصنيع: {{ site }} — GMP {% if site.gmp_valid %}<span class="tag ok">سارية حتى {{ site.gmp_expiry|date:"Y/m/d" }}</span>{% else %}<span class="tag bad">منتهية</span>{% endif %} · المادة الفعالة: {{ substance.name }} ({{ substance.get_control_display }})</p>{% endif %}
+  {% if pricing %}<table class="small"><tr><th>بحسب المعادلة {{ formula.decision_no }}</th><th>ريال</th></tr>
+  <tr><td>CIF ({{ app.data.cif_usd }} دولار × {{ formula.fx_rate }})</td><td>{{ pricing.cif_local|intcomma }}</td></tr>
+  <tr><td>بعد الشحن والجمارك</td><td>{{ pricing.landed|intcomma }}</td></tr>
+  <tr><td>سعر الصيدلي</td><td><b>{{ pricing.pharmacist|intcomma }}</b></td></tr><tr><td>سعر المستهلك</td><td><b>{{ pricing.public|intcomma }}</b></td></tr>
+  {% if current_price %}<tr><td>السعر الحالي للمستهلك</td><td>{{ current_price.public_price|intcomma }}</td></tr>{% endif %}</table>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="review">
+  <label>التوصية</label><select name="rec"><option value="approve">موافقة على المرحلة</option><option value="reject">رفض</option></select>
+  <label>ملاحظات المقيّم</label><textarea name="note"></textarea><button>سجّل التوصية</button></form>
+  <form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="clarify"><label>طلب استيضاح من المنشأة</label><textarea name="question"></textarea><button class="o">أرسل الاستيضاح وأوقف المهلة</button></form>
+  {% if me.role == 'head' or me.role == 'admin' %}<form method="post" class="row" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="action" value="assign"><select name="reviewer">{% for r in reviewers %}<option value="{{ r.pk }}">{{ r.profile.full_name }}</option>{% endfor %}</select><button class="o">أعد الإسناد</button></form>{% endif %}
+  </div>
+  {% elif app.status == 'awaiting_decision' %}
+  <div class="card"><h2 style="margin-top:0">القرار</h2>
+  {% if committee %}<p>تصويت اللجنة: {{ committee.yes }} موافق، {{ committee.no }} غير موافق من {{ committee.total }} صوت —
+   {% if committee.passed %}<span class="tag ok">أقرّت اللجنة الملف</span>{% else %}<span class="tag warn">لم يكتمل إقرار اللجنة</span>{% endif %}
+   <a href="{% url 'portal:committee' %}">جلسة اللجنة</a>{% if me.role == 'head' or me.role == 'dg' %} · <a href="{% url 'portal:committee_add' app.pk %}">أدرجه في جدول الأعمال</a>{% endif %}</p>{% endif %}
+  {% if reviewed_by_me %}<p class="small red">قيّمتَ هذا الملف، فلا يعتمده إلا مستوى آخر (BR-07).</p>{% endif %}
+  <form method="post">{% csrf_token %}<label>نص القرار أو سبب الرفض</label><textarea name="note"></textarea>
+  <button name="action" value="approve">اعتمد وأصدر الشهادة</button> <button class="r" name="action" value="reject">ارفض</button></form></div>
+  {% endif %}
+{% endif %}
+
+{% if decisions %}<div class="card"><h2 style="margin-top:0">القرارات</h2>
+{% for d in decisions %}<p><b>{{ d.number }}</b> — {{ d.get_kind_display }} بواسطة {{ d.by.profile.full_name }} في {{ d.at|date:"Y/m/d" }}{% if d.note %}: {{ d.note }}{% endif %}{% if d.supersedes %} <span class="small mut">(يلغي {{ d.supersedes.number }})</span>{% endif %}
+{% if side == 'staff' and d.kind == 'approve' and not d.superseded_by.exists and me.role == 'dg' %}
+<form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="decision" value="{{ d.pk }}"><input name="note" placeholder="سبب الإلغاء" required><button class="r">ألغِ بقرار لاحق</button></form>{% endif %}</p>{% endfor %}
+<p class="small mut">القرار لا يُعدّل بعد صدوره؛ أي تغيير يكون بقرار لاحق يشير إليه (BR-08).</p></div>{% endif %}
+{% if certs %}<div class="card"><h2 style="margin-top:0">الوثائق الصادرة</h2><ul>{% for c in certs %}<li><a href="{% url 'portal:certificate' c.code %}">{{ c.get_kind_display }}: {{ c.title }}</a>{% if not c.is_valid %} <span class="tag bad">غير سارية</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+</div>
+
+<div>
+<div class="card"><h2 style="margin-top:0">بيانات الطلب</h2>
+<table class="small">{% for k, v in app.data.items %}{% if k|first != '_' %}<tr><td class="mut">{{ k }}</td><td>{{ v }}</td></tr>{% endif %}{% endfor %}
+{% if invoice %}<tr><td class="mut">الفاتورة</td><td>{{ invoice.reference }} · {{ invoice.amount|intcomma }} ريال · {% if invoice.paid_at %}مسددة{% else %}غير مسددة{% endif %}</td></tr>{% endif %}</table></div>
+{% if reviews %}<div class="card"><h2 style="margin-top:0">توصيات المراحل</h2><ul>{% for r in reviews %}<li>{{ r.stage }}: <b>{{ r.get_recommendation_display }}</b> — {{ r.reviewer.profile.full_name }}{% if r.note %}: {{ r.note }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if clars %}<div class="card"><h2 style="margin-top:0">الاستيضاحات</h2>{% for c in clars %}<p><b>س:</b> {{ c.question }}<br>{% if c.answered_at %}<b>ج:</b> {{ c.answer }}{% else %}<span class="tag warn">لم ترد المنشأة بعد</span>{% endif %}</p>{% endfor %}</div>{% endif %}
+<div class="card"><h2 style="margin-top:0">سجل الطلب</h2><ul class="timeline">{% for e in events %}<li>{{ e.text }}<small>{{ e.at|date:"Y/m/d H:i" }}{% if e.user %} · {{ e.user.profile.full_name }}{% endif %}</small></li>{% endfor %}</ul></div>
+</div>
+</div>
+{% endblock %}

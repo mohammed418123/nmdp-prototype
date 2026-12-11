@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>حاسبة التسعير</h1>
+<p class="sub">المعادلة النافذة: قرار {{ f.decision_no }} من {{ f.effective_from|date:"Y/m/d" }} — سعر الصرف {{ f.fx_rate }}، شحن {{ f.freight_pct }}%، جمارك {{ f.customs_pct }}%، هامش المستورد {{ f.importer_margin_pct }}%، هامش الصيدلي {{ f.pharmacist_margin_pct }}%. تُعدل المعادلة بقرار جديد له تاريخ نفاذ دون برمجة.</p>
+<form class="card row" method="get"><div><label>سعر CIF للعبوة (دولار)</label><input name="cif" value="{{ cif|default:'1.00' }}" type="number" step="0.01"></div><button>احسب</button></form>
+{% if res %}<div class="grid"><div class="kpi"><b>{{ res.cif_local|intcomma }}</b><span>CIF بالريال</span></div><div class="kpi"><b>{{ res.landed|intcomma }}</b><span>بعد الشحن والجمارك</span></div>
+<div class="kpi ok"><b>{{ res.pharmacist|intcomma }}</b><span>سعر الصيدلي</span></div><div class="kpi ok"><b>{{ res.public|intcomma }}</b><span>سعر المستهلك</span></div></div>{% endif %}
+<h2>قرارات المعادلة</h2><table><tr><th>القرار</th><th>النفاذ</th><th>الصرف</th></tr>{% for x in formulas %}<tr><td>{{ x.decision_no }}</td><td>{{ x.effective_from|date:"Y/m/d" }}</td><td>{{ x.fx_rate }}</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>سجل التدقيق</h1>
+<p class="sub">سجل لا يُعدّل ولا يُحذف: من فعل ماذا ومتى. آخر 200 عملية.</p>
+<table><tr><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>الكائن</th></tr>
+{% for l in logs %}<tr><td class="small">{{ l.at|date:"Y/m/d H:i:s" }}</td><td>{{ l.user.profile.full_name|default:"النظام" }}</td><td>{{ l.action }}{% if l.detail %} <span class="small mut">{{ l.detail }}</span>{% endif %}</td><td class="small">{{ l.object_type }} #{{ l.object_id }}</td></tr>{% endfor %}</table>
+{% endblock %}

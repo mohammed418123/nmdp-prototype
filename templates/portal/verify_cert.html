@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>التحقق من وثيقة صادرة عن الهيئة</h1>
+{% if cert %}
+<div class="verdict {% if cert.is_valid %}ok{% else %}recalled{% endif %}">
+  <div class="big">{% if cert.is_valid %}✓ وثيقة صحيحة وسارية{% elif cert.revoked %}✕ وثيقة ملغاة بقرار لاحق{% else %}✕ وثيقة منتهية الصلاحية{% endif %}</div>
+  <p>{{ cert.get_kind_display }}: <b>{{ cert.title }}</b><br>
+  الرمز {{ cert.code }} · صدرت {{ cert.issued_on|date:"Y/m/d" }}{% if cert.valid_until %} · تسري حتى {{ cert.valid_until|date:"Y/m/d" }}{% endif %}
+  {% if cert.establishment %}<br>الجهة: {{ cert.establishment.name }}{% endif %}</p>
+</div>
+{% else %}
+<div class="verdict unknown"><div class="big">! لا توجد وثيقة بالرمز {{ code }}</div><p>قد تكون الوثيقة مزورة. أبلغ الهيئة.</p></div>
+{% endif %}
+{% endblock %}

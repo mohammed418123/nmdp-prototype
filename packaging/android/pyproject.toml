@@ -1,0 +1,19 @@
+# بناء نسخة أندرويد بـ Briefcase:  bash build_apk.sh
+[tool.briefcase]
+project_name = "NMDP"
+bundle = "ye.gov.nmdp"
+version = "0.1.0"
+license.text = "Prototype"
+author = "NMDP"
+
+[tool.briefcase.app.nmdp_app]
+formal_name = "منصة الدواء الوطنية"
+description = "نموذج تجريبي لنظام الهيئة العليا للأدوية"
+sources = ["src/nmdp_app"]
+requires = ["Django>=5.2,<7", "djangorestframework>=3.15", "qrcode>=7.4", "waitress>=3.0"]
+
+[tool.briefcase.app.nmdp_app.android]
+requires = ["toga-android~=0.5"]
+base_theme = "Theme.MaterialComponents.Light.DarkActionBar"
+android_manifest_application_attrs_extra_content = 'android:usesCleartextTraffic="true"'
+permission."android.permission.INTERNET" = true

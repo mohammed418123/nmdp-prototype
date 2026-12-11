@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>قرارات السحب</h1>
+<p class="sub">لإصدار قرار جديد افتح التشغيلة من <a href="{% url 'portal:registry' %}">السجل الوطني</a>.</p>
+<table><tr><th>القرار</th><th>الدواء والتشغيلة</th><th>الدرجة</th><th>التأكيد</th><th>التاريخ</th></tr>
+{% for r in recalls %}<tr><td><a href="{% url 'portal:recall' r.pk %}">{{ r.number }}</a></td><td>{{ r.batch.product }} · {{ r.batch.number }}</td><td>{{ r.get_grade_display }}</td><td>{{ r.ack_count }} من {{ r.notices.all|length }}</td><td>{{ r.at|date:"Y/m/d" }}</td></tr>{% empty %}<tr><td colspan="5" class="mut">لا قرارات.</td></tr>{% endfor %}</table>
+{% endblock %}

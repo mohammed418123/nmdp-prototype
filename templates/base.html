@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}منصة الدواء الوطنية{% endblock %} — الهيئة العليا للأدوية</title>
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{% url 'portal:public' %}">منصة الدواء الوطنية</a>
+  <nav>
+  {% if me and me.is_facility_role %}
+    <a href="{% url 'portal:facility' %}">لوحة المنشأة</a>
+    <a href="{% url 'portal:facility_movement' %}">حركة الأدوية</a>
+  {% elif me and me.role == 'inspector' %}
+    <a href="{% url 'portal:inspector' %}">زياراتي</a>
+  {% elif me %}
+    <a href="{% url 'portal:inbox' %}">صندوق المهام</a>
+    <a href="{% url 'portal:committee' %}">اللجنة</a>
+    <a href="{% url 'portal:port' %}">المنفذ</a>
+    <a href="{% url 'portal:lab' %}">المختبر</a>
+    <a href="{% url 'portal:registry' %}">السجل الوطني</a>
+    <a href="{% url 'portal:recalls' %}">السحب</a>
+    <a href="{% url 'portal:reports' %}">اليقظة الدوائية</a>
+    <a href="{% url 'portal:pricing' %}">التسعير</a>
+    <a href="{% url 'portal:dashboard' %}">اللوحات</a>
+    {% if me.role == "auditor" or me.role == "admin" or me.role == "dg" or me.role == "head" %}<a href="{% url 'portal:audit' %}">سجل التدقيق</a>{% endif %}
+  {% else %}
+    <a href="{% url 'portal:public' %}">تحقق من دوائك</a>
+    <a href="{% url 'portal:public' %}#recalls">قرارات السحب</a>
+    <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
+  {% endif %}
+  </nav>
+  <div class="who">
+  {% if me %}{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}
+    · <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="o" style="padding:0 8px;font-size:12px">خروج</button></form>
+  {% else %}<a href="{% url 'portal:login' %}">دخول المنشآت والموظفين</a>{% endif %}
+  </div>
+</header>
+<main>
+{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

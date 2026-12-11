@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>وصول شحنة على الإذن {{ p.number }}</h1>
+<p class="sub">{{ p.product }} · {{ p.establishment.name }} · المتبقي في الإذن {{ p.remaining }} عبوة</p>
+<form class="card" method="post">{% csrf_token %}<div class="grid">
+<div><label>بوليصة الشحن</label><input name="bl" value="BL-{{ p.pk }}-NEW"></div>
+<div><label>رقم التشغيلة</label><input name="number" required></div>
+<div><label>تاريخ الإنتاج</label><input name="mfg" type="date" required></div>
+<div><label>تاريخ الانتهاء</label><input name="exp" type="date" required></div>
+<div><label>الكمية</label><input name="qty" type="number" required></div></div>
+<p><button>سجّل الوصول</button></p></form>
+{% endblock %}

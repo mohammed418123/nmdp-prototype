@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="phone">
+<h1>{{ v.establishment.name }}</h1>
+<p class="sub">{{ v.get_kind_display }} · {{ v.establishment.get_kind_display }} · {{ v.establishment.governorate }}</p>
+<form method="post" class="card">{% csrf_token %}
+{% for i, item in items %}<label style="color:inherit;font-size:15px"><input type="checkbox" name="c{{ i }}" value="1"> {{ item }}</label>{% endfor %}
+<label>الملاحظات</label><textarea name="findings"></textarea>
+<label>مادة المخالفة (إن وُجدت)</label><input name="article" placeholder="مثال: م 12 — أدوية منتهية" style="width:100%">
+<label><input type="checkbox" name="critical" value="1"> مخالفة جسيمة</label>
+<label>الغرامة (ريال)</label><input name="fine" type="number" value="0">
+<p><button>احفظ المحضر</button></p></form>
+</div>
+{% endblock %}

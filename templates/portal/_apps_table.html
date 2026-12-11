@@ -1,0 +1,7 @@
+<h2>{{ title }}</h2>
+<table><tr><th>الرقم</th><th>الخدمة</th><th>الموضوع</th><th>المنشأة</th><th>الحالة</th><th>المقيّم</th><th>المهلة</th></tr>
+{% for a in rows %}<tr class="{% if a.days_left is not None and a.days_left < 0 and a.status != 'awaiting_applicant' %}late{% endif %}">
+<td><a href="{% url 'portal:staff_app' a.pk %}">{{ a.number }}</a></td><td>{{ a.get_service_display }}</td><td>{{ a.title }}</td><td>{{ a.establishment.name }}</td>
+<td><span class="tag {{ a.status }}">{{ a.get_status_display }}</span></td><td>{{ a.assigned_to.profile.full_name|default:"—" }}</td>
+<td>{% if a.status == 'awaiting_applicant' %}<span class="mut">متوقفة</span>{% elif a.days_left is not None %}{% if a.days_left < 0 %}متأخر {{ a.days_left|stringformat:"d"|cut:"-" }} يوم{% else %}{{ a.days_left }} يوم{% endif %}{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا شيء هنا.</td></tr>{% endfor %}</table>

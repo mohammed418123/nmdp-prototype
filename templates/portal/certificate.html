@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="noprint"><button onclick="window.print()">طباعة</button></p>
+<div class="cert">
+  <div class="mut">الجمهورية اليمنية · الهيئة العليا للأدوية والمستلزمات الطبية</div>
+  <h1 style="margin:16px 0">{{ cert.get_kind_display }}</h1>
+  <p style="font-size:19px"><b>{{ cert.title }}</b></p>
+  {% if cert.establishment %}<p>الجهة: {{ cert.establishment.name }} ({{ cert.establishment.uid }})</p>{% endif %}
+  {% if cert.product %}<p>رقم التسجيل: {{ cert.product.reg_no }} · الباركود: {{ cert.product.gtin }}</p>{% endif %}
+  <p>تاريخ الإصدار: {{ cert.issued_on|date:"Y/m/d" }}{% if cert.valid_until %} · تسري حتى: {{ cert.valid_until|date:"Y/m/d" }}{% endif %}</p>
+  {% if cert.application %}<p class="small mut">صدرت بناءً على الطلب {{ cert.application.number }}</p>{% endif %}
+  <div class="qr">{{ qr }}</div>
+  <p class="small">امسح الرمز للتحقق، أو افتح:<br><span dir="ltr">{{ url }}</span></p>
+  {% if not cert.is_valid %}<p class="red"><b>هذه الوثيقة غير سارية.</b></p>{% endif %}
+  <p class="small mut">نموذج تجريبي ببيانات وهمية — ليست وثيقة رسمية.</p>
+</div>
+{% endblock %}

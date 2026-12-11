@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>السجل الوطني</h1>
+<form class="row card" method="get"><input name="q" value="{{ q }}" placeholder="ابحث باسم الدواء أو المادة أو الرقم" style="flex:1"><button>ابحث</button></form>
+<h2>الأدوية</h2>
+<table><tr><th>رقم التسجيل</th><th>الدواء</th><th>المادة</th><th>الوكيل</th><th>الحالة</th><th>التجديد</th><th>التشغيلات</th></tr>
+{% for p in products %}<tr><td>{{ p.reg_no|default:"—" }}</td><td><a href="{% url 'portal:product' p.pk %}">{{ p }}</a></td><td>{{ p.substance.name }}</td><td>{{ p.agent.name }}</td>
+<td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td><td>{{ p.renewal_date|date:"Y/m/d"|default:"—" }}</td>
+<td>{% for b in p.batches.all %}<a class="tag {{ b.status }}" href="{% url 'portal:batch' b.pk %}">{{ b.number }}</a> {% endfor %}</td></tr>{% endfor %}</table>
+<h2>المنشآت</h2>
+<table><tr><th>الرقم</th><th>المنشأة</th><th>النوع</th><th>المحافظة</th><th>الترخيص</th><th>المخاطر</th></tr>
+{% for e in establishments %}<tr><td>{{ e.uid }}</td><td><a href="{% url 'portal:establishment' e.pk %}">{{ e.name }}</a></td><td>{{ e.get_kind_display }}</td><td>{{ e.governorate }}</td>
+<td><span class="tag {% if e.license_valid %}{% if e.days_to_expiry <= 90 %}warn{% else %}ok{% endif %}{% else %}bad{% endif %}">{% if e.license_valid %}ساري حتى {{ e.license_expiry|date:"Y/m/d" }}{% else %}{{ e.get_license_status_display }}{% if e.license_status == 'active' %} — منتهٍ{% endif %}{% endif %}</span></td><td>{{ e.risk_score }}</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ est.name }}</h1>
+<p class="sub">{{ est.uid }} · {{ est.get_kind_display }} · {{ est.governorate }} · الترخيص <span class="tag {{ est.license_status }}">{{ est.get_license_status_display }}</span>
+ حتى {{ est.license_expiry|date:"Y/m/d" }}{% if est.license_valid and est.days_to_expiry <= 90 %} <span class="tag warn">ينتهي بعد {{ est.days_to_expiry }} يومًا</span>{% endif %}
+ {% if est.pharmacist %}· الصيدلي المسؤول: {{ est.pharmacist.name }}{% endif %}</p>
+
+<div class="grid">
+  <div class="kpi"><b>{{ open|length }}</b><span>طلبات قيد المعالجة</span></div>
+  <div class="kpi {% if need %}warn{% endif %}"><b>{{ need|length }}</b><span>تنتظر إجراءً منك</span></div>
+  <div class="kpi {% if pending_notices %}bad{% endif %}"><b>{{ pending_notices|length }}</b><span>قرارات سحب لم تؤكدها</span></div>
+  <div class="kpi {% if fines %}bad{% endif %}"><b>{{ fines|length }}</b><span>غرامات غير مسددة</span></div>
+</div>
+
+{% if pending_notices %}<h2 class="red">قرارات سحب تخصك</h2>
+<table><tr><th>القرار</th><th>الدواء والتشغيلة</th><th>لديك</th><th>السبب</th><th></th></tr>
+{% for n in pending_notices %}<tr><td>{{ n.recall.number }} <span class="tag bad">{{ n.recall.get_grade_display }}</span></td><td>{{ n.recall.batch.product }} · {{ n.recall.batch.number }}</td>
+<td>{{ n.quantity_held|intcomma }} عبوة</td><td>{{ n.recall.reason }}</td>
+<td><form method="post" action="{% url 'portal:facility_ack' n.pk %}" class="row">{% csrf_token %}<input name="qty" type="number" value="{{ n.quantity_held }}" style="width:90px"><button>أوقفت البيع وأؤكد</button></form></td></tr>{% endfor %}</table>{% endif %}
+
+{% if fines %}<div class="msg error">لديك غرامات غير مسددة ({% for f in fines %}{{ f.amount|intcomma }} ريال — {{ f.reason }}{% if not forloop.last %}، {% endif %}{% endfor %}). لا يُقبل منك طلب تجديد ترخيص قبل سدادها (BR-12).</div>{% endif %}
+
+<h2>خدمة جديدة</h2>
+<div class="row">{% for code, label in services %}<a class="btn o" href="{% url 'portal:facility_apply' code %}">{{ label }}</a>{% endfor %}</div>
+
+<h2>طلباتي</h2>
+<table><tr><th>الرقم</th><th>الخدمة</th><th>الموضوع</th><th>الحالة</th><th>آخر موعد للهيئة</th></tr>
+{% for a in apps %}<tr><td><a href="{% url 'portal:facility_app' a.pk %}">{{ a.number }}</a></td><td>{{ a.get_service_display }}</td><td>{{ a.title }}</td>
+<td><span class="tag {{ a.status }}">{{ a.get_status_display }}</span>{% if a.status == 'awaiting_applicant' %} <span class="small red">ردك مطلوب قبل {{ a.reply_deadline|date:"Y/m/d" }}</span>{% endif %}</td>
+<td>{{ a.due_date|date:"Y/m/d"|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا طلبات بعد.</td></tr>{% endfor %}</table>
+
+<div class="grid2">
+<div><h2>أصنافي المسجلة</h2>
+<table><tr><th>الدواء</th><th>رقم التسجيل</th><th>الحالة</th><th>التجديد</th></tr>
+{% for p in products %}<tr><td>{{ p }}</td><td>{{ p.reg_no }}</td><td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td><td>{{ p.renewal_date|date:"Y/m/d"|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="4" class="mut">لا أصناف باسم المنشأة.</td></tr>{% endfor %}</table></div>
+<div><h2>رصيدي من التشغيلات (من سجل التتبع)</h2>
+<table><tr><th>الدواء</th><th>التشغيلة</th><th>الكمية</th><th>الحالة</th></tr>
+{% for b, q in stock %}<tr><td>{{ b.product }}</td><td>{{ b.number }}</td><td>{{ q|intcomma }}</td><td><span class="tag {{ b.status }}">{{ b.get_status_display }}</span></td></tr>
+{% empty %}<tr><td colspan="4" class="mut">لا رصيد.</td></tr>{% endfor %}</table></div>
+</div>
+
+<div class="grid2">
+<div><h2>شهاداتي</h2><ul>{% for c in certs %}<li><a href="{% url 'portal:certificate' c.code %}">{{ c.get_kind_display }}: {{ c.title }}</a>{% if not c.is_valid %} <span class="tag bad">غير سارية</span>{% endif %}</li>{% empty %}<li class="mut">لا شهادات.</li>{% endfor %}</ul></div>
+<div><h2>تنبيهات</h2><ul>{% for al in alerts %}<li>{{ al.message }}</li>{% empty %}<li class="mut">لا تنبيهات مفتوحة.</li>{% endfor %}</ul>
+<h3>قرارات السحب السابقة</h3><ul class="small">{% for n in notices %}{% if n.acknowledged_at %}<li>{{ n.recall.number }} — أكدتَ إيقاف {{ n.quantity_stopped|intcomma }} عبوة في {{ n.acknowledged_at|date:"Y/m/d" }}</li>{% endif %}{% endfor %}</ul></div>
+</div>
+{% endblock %}

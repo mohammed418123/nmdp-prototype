@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ p }}</h1>
+<p class="sub">{{ p.reg_no|default:"بلا رقم تسجيل" }} · {{ p.form }}، {{ p.pack }} · الباركود {{ p.gtin }} · <span class="tag {{ p.status }}">{{ p.get_status_display }}</span> · {{ p.get_dispense_display }}</p>
+<div class="grid2">
+<div class="card"><h2 style="margin-top:0">البيانات</h2><table class="small">
+<tr><td class="mut">المادة الفعالة</td><td>{{ p.substance.name }} ({{ p.substance.get_control_display }})</td></tr>
+<tr><td class="mut">الصانع والموقع</td><td>{{ p.site.manufacturer.name }} — {{ p.site.name }}، GMP {% if p.site.gmp_valid %}سارية{% else %}<span class="red">منتهية</span>{% endif %}</td></tr>
+<tr><td class="mut">الوكيل</td><td><a href="{% url 'portal:establishment' p.agent.pk %}">{{ p.agent.name }}</a></td></tr>
+<tr><td class="mut">الصلاحية والتخزين</td><td>{{ p.shelf_life_months }} شهرًا · {{ p.storage }}</td></tr>
+<tr><td class="mut">التجديد</td><td>{{ p.renewal_date|date:"Y/m/d"|default:"—" }}</td></tr></table>
+<h3>الوثائق</h3><ul class="small">{% for c in p.certificates.all %}<li><a href="{% url 'portal:certificate' c.code %}">{{ c.get_kind_display }}</a>{% if not c.is_valid %} <span class="tag bad">غير سارية</span>{% endif %}</li>{% endfor %}</ul></div>
+<div class="card"><h2 style="margin-top:0">الأسعار</h2><table class="small"><tr><th>القرار</th><th>النفاذ</th><th>الصيدلي</th><th>المستهلك</th></tr>
+{% for x in prices %}<tr><td>{{ x.decision_no }}</td><td>{{ x.effective_from|date:"Y/m/d" }}</td><td>{{ x.pharmacist_price|intcomma }}</td><td>{{ x.public_price|intcomma }}</td></tr>{% empty %}<tr><td colspan="4" class="mut">لا سعر معتمد.</td></tr>{% endfor %}</table>
+<h3>الطلبات</h3><ul class="small">{% for a in apps %}<li><a href="{% url 'portal:staff_app' a.pk %}">{{ a.number }}</a> {{ a.get_service_display }} — {{ a.get_status_display }}</li>{% endfor %}</ul></div>
+</div>
+<h2>التشغيلات</h2>
+<table><tr><th>التشغيلة</th><th>الكمية</th><th>الانتهاء</th><th>الحالة</th></tr>{% for b in batches %}<tr><td><a href="{% url 'portal:batch' b.pk %}">{{ b.number }}</a></td><td>{{ b.quantity|intcomma }}</td><td>{{ b.exp_date|date:"Y/m/d" }}</td><td><span class="tag {{ b.status }}">{{ b.get_status_display }}</span></td></tr>{% endfor %}</table>
+<div class="grid2">
+<div><h2>نتائج المختبر</h2><ul class="small">{% for r in results %}<li>{{ r.sample.batch.number }}: {% if r.conforming %}مطابقة{% else %}<span class="red">غير مطابقة</span>{% endif %} {{ r.certificate_no }}</li>{% empty %}<li class="mut">لا نتائج.</li>{% endfor %}</ul></div>
+<div><h2>البلاغات والسحب</h2><ul class="small">{% for r in reports %}<li>{{ r.number }} — {{ r.get_kind_display }} ({{ r.get_severity_display }})</li>{% endfor %}{% for r in recalls %}<li><a href="{% url 'portal:recall' r.pk %}">{{ r.number }}</a> سحب {{ r.batch.number }}</li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

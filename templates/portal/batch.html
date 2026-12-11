@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>التشغيلة {{ b.number }}</h1>
+<p class="sub"><a href="{% url 'portal:product' b.product.pk %}">{{ b.product }}</a> · {{ b.quantity|intcomma }} عبوة · انتهاء {{ b.exp_date|date:"Y/m/d" }} · <span class="tag {{ b.status }}">{{ b.get_status_display }}</span></p>
+<div class="grid2">
+<div><h2>أين هي الآن؟ (من سجل التتبع)</h2>
+<table><tr><th>المنشأة</th><th>المحافظة</th><th>الرصيد</th></tr>{% for e, q in holders %}<tr><td><a href="{% url 'portal:establishment' e.pk %}">{{ e.name }}</a></td><td>{{ e.governorate }}</td><td>{{ q|intcomma }}</td></tr>{% empty %}<tr><td colspan="3" class="mut">لا رصيد لدى أي منشأة.</td></tr>{% endfor %}</table>
+{% if can_recall and b.status != 'recalled' %}<form class="card" method="post" style="margin-top:14px">{% csrf_token %}<h3 style="margin-top:0" class="red">إصدار قرار سحب</h3>
+<label>الدرجة</label><select name="grade">{% for k, l in grades %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+<label>السبب</label><input name="reason" required style="width:100%"><p><button class="r">اسحب وأشعر كل من يملكها</button></p>
+<p class="small mut">يصل الإشعار فورًا لكل منشأة في القائمة أعلاه، وتتحول نتيجة التحقق العام إلى «مسحوب».</p></form>{% endif %}
+{% for r in b.recalls.all %}<p><a href="{% url 'portal:recall' r.pk %}">قرار السحب {{ r.number }}</a></p>{% endfor %}
+</div>
+<div><h2>الحركات</h2><table class="small"><tr><th>الوقت</th><th>النوع</th><th>من</th><th>إلى</th><th>الكمية</th></tr>
+{% for m in moves %}<tr><td>{{ m.at|date:"m/d H:i" }}</td><td>{{ m.get_kind_display }}</td><td>{{ m.from_est.name|default:"—" }}</td><td>{{ m.to_est.name|default:"—" }}</td><td>{{ m.quantity|intcomma }}</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

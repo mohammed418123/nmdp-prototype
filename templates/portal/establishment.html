@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>{{ e.name }}</h1>
+<p class="sub">{{ e.uid }} · {{ e.get_kind_display }} · {{ e.governorate }} · السجل التجاري {{ e.cr_number|default:"—" }} · الصيدلي المسؤول: {{ e.pharmacist.name|default:"—" }}
+ · الترخيص <span class="tag {% if e.license_valid %}ok{% else %}bad{% endif %}">{% if e.license_valid %}ساري حتى {{ e.license_expiry|date:"Y/m/d" }}{% else %}غير ساري{% endif %}</span> · درجة المخاطر {{ e.risk_score }}</p>
+<div class="grid2">
+<div><h2>الطلبات</h2><ul class="small">{% for a in apps %}<li><a href="{% url 'portal:staff_app' a.pk %}">{{ a.number }}</a> {{ a.get_service_display }} — {{ a.get_status_display }}</li>{% empty %}<li class="mut">لا طلبات.</li>{% endfor %}</ul>
+<h2>الأصناف</h2><ul class="small">{% for p in products %}<li><a href="{% url 'portal:product' p.pk %}">{{ p }}</a> — {{ p.get_status_display }}</li>{% empty %}<li class="mut">لا أصناف.</li>{% endfor %}</ul>
+<h2>الوثائق</h2><ul class="small">{% for c in certs %}<li><a href="{% url 'portal:certificate' c.code %}">{{ c.get_kind_display }}: {{ c.title }}</a></li>{% endfor %}</ul></div>
+<div><h2>التفتيش والمخالفات</h2><ul class="small">{% for v in visits %}<li>{{ v.get_kind_display }} — {{ v.planned_for|date:"Y/m/d" }} {% if v.done_at %}(نُفذت){% else %}(مخططة){% endif %}{% if v.findings %}: {{ v.findings }}{% endif %}</li>{% endfor %}</ul>
+<ul class="small">{% for v in violations %}<li class="{% if v.is_open %}red{% endif %}">{{ v.article }} — {{ v.description }}{% if v.critical %} (جسيمة){% endif %}{% if v.is_open %} — مفتوحة{% endif %}</li>{% empty %}<li class="mut">لا مخالفات.</li>{% endfor %}</ul>
+<h3>الغرامات</h3><ul class="small">{% for f in fines %}<li>{{ f.amount|intcomma }} ريال — {{ f.reason }} — {% if f.paid_at %}مسددة{% else %}<span class="red">غير مسددة</span>{% endif %}</li>{% empty %}<li class="mut">لا غرامات.</li>{% endfor %}</ul>
+<h3>إشعارات السحب</h3><ul class="small">{% for n in notices %}<li>{{ n.recall.number }} — {% if n.acknowledged_at %}أكدت{% else %}<span class="red">لم تؤكد</span>{% endif %}</li>{% endfor %}</ul>
+<h3>التنبيهات</h3><ul class="small">{% for a in alerts %}<li>{{ a.message }}</li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

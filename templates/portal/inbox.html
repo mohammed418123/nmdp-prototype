@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>صندوق المهام</h1>
+<p class="sub">مرتبة بأقرب موعد. المهلة تتوقف تلقائيًا ما دام الطلب بانتظار رد المنشأة.</p>
+<div class="grid">
+  <div class="kpi"><b>{{ mine|length }}</b><span>مهامي الآن</span></div>
+  <div class="kpi"><b>{{ all_open.count }}</b><span>طلبات مفتوحة في الهيئة</span></div>
+  <div class="kpi {% if late %}bad{% endif %}"><b>{{ late|length }}</b><span>متأخرة عن المهلة</span></div>
+  <div class="kpi warn"><b>{{ waiting }}</b><span>بانتظار رد المنشآت</span></div>
+  <div class="kpi ok"><b>{{ closed }}</b><span>مغلقة بقرار</span></div>
+</div>
+{% include "portal/_apps_table.html" with rows=mine title="مهامي" %}
+{% include "portal/_apps_table.html" with rows=all_open title="كل الطلبات المفتوحة" %}
+{% endblock %}

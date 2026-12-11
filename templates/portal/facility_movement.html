@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>تسجيل حركة دواء</h1>
+<p class="sub">كل بيع أو استلام أو صرف يُسجل هنا (أو عبر الواجهة البرمجية من نظام المخزون). يرفض النظام بيع تشغيلة مسحوبة أو محجوزة أو منتهية، أو أكثر مما لديك، وينبّه عند السعر الأعلى من الرسمي.</p>
+<form class="card row" method="post">{% csrf_token %}
+  <div><label>نوع الحركة</label><select name="kind"><option value="sale">بيع لمنشأة</option><option value="dispense">صرف لمريض</option><option value="return">إرجاع</option><option value="destruction">إتلاف</option></select></div>
+  <div><label>رقم التشغيلة</label><input name="batch" required placeholder="B2405"></div>
+  <div><label>الكمية</label><input name="qty" type="number" required style="width:100px"></div>
+  <div><label>إلى (عند البيع)</label><select name="to"><option value="">—</option>{% for t in targets %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></div>
+  <div><label>سعر الوحدة (ريال)</label><input name="price" type="number" style="width:110px"></div>
+  <button>سجّل</button>
+</form>
+<h2>آخر الحركات</h2>
+<table><tr><th>الوقت</th><th>النوع</th><th>الدواء والتشغيلة</th><th>من</th><th>إلى</th><th>الكمية</th><th>السعر</th></tr>
+{% for m in moves %}<tr><td>{{ m.at|date:"Y/m/d H:i" }}</td><td>{{ m.get_kind_display }}</td><td>{{ m.batch.product }} · {{ m.batch.number }}</td><td>{{ m.from_est.name|default:"—" }}</td><td>{{ m.to_est.name|default:"—" }}</td><td>{{ m.quantity|intcomma }}</td><td>{{ m.unit_price|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا حركات.</td></tr>{% endfor %}</table>
+{% endblock %}
