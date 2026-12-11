@@ -157,13 +157,14 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
   table.rt tr{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:6px 12px}
   table.rt tr.late{border-color:#f1c4c0;background:var(--red2)}
   table.rt tr.late td{background:none}
-  table.rt td{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);text-align:left;white-space:normal}
+  table.rt td{padding:7px 0;border-bottom:1px dashed var(--line);text-align:left;white-space:normal;overflow-wrap:anywhere;display:flow-root}
   table.rt td:last-child{border-bottom:0}
-  table.rt td::before{content:attr(data-label);color:var(--mut);font-size:13px;font-weight:700;text-align:right;flex:0 0 38%}
+  table.rt td::before{content:attr(data-label);float:right;width:38%;margin-left:10px;color:var(--mut);font-size:13px;font-weight:700;text-align:right}
   table.rt td[data-label=""]::before{display:none}
-  table.rt td[data-label=""]{justify-content:flex-start;text-align:right}
+  table.rt td[data-label=""]{text-align:right}
+  table.rt td .tag{margin:2px 0 2px 4px}
   table.rt td:first-child{font-weight:700}
-  table.rt td form{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+  table.rt td form{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;clear:both;padding-top:6px}
   table:not(.rt){display:block;overflow-x:auto}
   .cert{padding:18px}
 }
