@@ -16,8 +16,8 @@ main{max-width:1200px;margin:0 auto;padding:22px}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15px;margin:14px 0 6px}
 .sub{color:var(--mut);margin:0 0 16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:13px}
 .kpi.bad b{color:var(--red)}.kpi.warn b{color:var(--amb)}.kpi.ok b{color:var(--g)}
@@ -58,3 +58,18 @@ label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
 .pill-links a{display:inline-block;margin:3px;padding:2px 10px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:13px}
 .inline{display:inline}
 @media print{header.top,.noprint{display:none}body{background:#fff}main{padding:0}}
+
+/* شاشات الجوال */
+@media (max-width:640px){
+  body{overflow-x:hidden}
+  main{padding:12px}
+  header.top{padding:8px 12px;gap:6px}
+  header.top nav{flex-basis:100%;overflow-x:auto;flex-wrap:nowrap}
+  header.top nav a{white-space:nowrap;font-size:13px}
+  .card{padding:12px}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+  .row>*{flex:1 1 100%}
+  .row input,.row select{width:100%}
+  .steps span{min-width:88px;font-size:12px}
+  h1{font-size:20px}
+}

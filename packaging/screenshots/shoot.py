@@ -79,7 +79,7 @@ def shoot(base, out):
         browser = p.chromium.launch()
         for name, user, url, mobile in SHOTS:
             size = {"width": 412, "height": 915} if mobile else {"width": 1366, "height": 900}
-            ctx = browser.new_context(viewport=size, device_scale_factor=2 if mobile else 1, locale="ar")
+            ctx = browser.new_context(viewport=size, device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile, locale="ar")
             page = ctx.new_page()
             if user:
                 page.goto(base + "/login/")
