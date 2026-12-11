@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="phone">
+<h1>محضر ضبط: {{ v.establishment.name }}</h1>
+<p class="sub">تُحجز الكمية وتُسحب عينة للمختبر. لا يُباع المحجوز قبل الإفراج.</p>
+<form method="post" class="card">{% csrf_token %}
+<label>رقم التشغيلة</label><input name="batch" required style="width:100%">
+<label>الكمية المحجوزة</label><input name="qty" type="number" required>
+<label>سبب الضبط</label><textarea name="reason" required></textarea>
+<label>المخالفة من جدول اللائحة</label><select name="rule" style="width:100%"><option value="">—</option>{% for r in rules %}<option value="{{ r.pk }}">{{ r.title }}</option>{% endfor %}</select>
+<label>إغلاق المنشأة (أيام، {{ max_closure }} على الأكثر)</label><input name="closure" type="number" value="0" min="0" max="{{ max_closure }}">
+<label style="color:inherit"><input type="checkbox" name="signed" value="1" checked> وقّع المخالف على المحضر</label>
+<label>إن رفض التوقيع: اكتب ذلك</label><input name="refusal" style="width:100%">
+<p><button>احفظ المحضر</button></p></form>
+<p><a href="{% url 'portal:visit' v.pk %}">رجوع للزيارة</a></p>
+</div>
+{% endblock %}

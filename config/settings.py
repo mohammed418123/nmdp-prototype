@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.registry",
     "apps.workflow",
     "apps.supply",
+    "apps.compliance",
     "apps.portal",
     "apps.api",
 ]
@@ -105,4 +106,16 @@ NMDP = {
     "MIN_SHELF_LIFE_FRACTION": 2 / 3,  # BR-03
     "REPLY_DEADLINE_DAYS": 30,  # BR-10
     "LICENSE_ALERT_DAYS": [90, 30, 7],  # EST-07
+    # من لائحة صناعة وتجارة الأدوية 333/2004
+    "PRODUCT_REGISTRATION_YEARS": 5,  # م23
+    "COMPANY_REGISTRATION_YEARS": 5,  # م16
+    "IMPORTER_REGISTRATION_YEARS": 3,  # م44
+    "RENEWAL_WINDOW_DAYS": 60,  # م16 وم23 وم44
+    "NOT_MARKETED_CANCEL_YEARS": 2,  # م25
+    "MAX_DISTRIBUTORS_PER_GOVERNORATE": 5,  # م51
+    # من اللائحة الضبطية للرقابة والتفتيش 3/2014
+    "MAX_CLOSURE_DAYS": 3,  # م19
+    "COMPLAINT_DECISION_DAYS": 5,  # م17
+    "STRATEGIC_STOCK_MONTHS": 3,  # م4
+    "INSPECTOR_INCENTIVE_PCT": 10,  # م23
 }

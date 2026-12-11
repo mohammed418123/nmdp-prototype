@@ -1,6 +1,8 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
+from apps.compliance import views as c
+
 from . import views as v
 
 app_name = "portal"
@@ -38,4 +40,15 @@ urlpatterns = [
     path("staff/audit/", v.audit, name="audit"),
     path("inspector/", v.inspector, name="inspector"),
     path("inspector/visit/<int:pk>/", v.visit, name="visit"),
+    # الامتثال للوائح
+    path("staff/penalties/", c.penalties, name="penalties"),
+    path("staff/seizures/", c.seizures, name="seizures"),
+    path("staff/seizure/<int:pk>/", c.seizure, name="seizure"),
+    path("staff/destruction/<int:pk>/", c.destruction, name="destruction"),
+    path("staff/complaints/", c.complaints, name="complaints"),
+    path("staff/renewals/", c.renewals, name="renewals"),
+    path("staff/establishment/<int:pk>/statement/", c.statement, name="statement"),
+    path("staff/establishment/<int:pk>/appoint/", c.appoint, name="appoint"),
+    path("facility/statement/", c.facility_statement, name="facility_statement"),
+    path("inspector/visit/<int:pk>/seize/", c.seize, name="seize"),
 ]

@@ -57,9 +57,23 @@ def sampling_advice(batch):
     return Sample.Reason.RANDOM, "منتج بسجل جيد: العينة اختيارية (اختيار عشوائي)."
 
 
+# لائحة 333 م22: البيانات الإلزامية على العبوة والنشرة
+LABEL_ITEMS = ["الاسم التجاري والمادة الفعالة وتركيزها", "الشكل الصيدلاني والمواد غير الفعالة", "رقم التشغيلة",
+               "شهر وسنة الإنتاج والانتهاء", "ظروف التخزين", "اسم الشركة المالكة وبلد المنشأ",
+               "تحذير: يحفظ بعيدًا عن متناول الأطفال", "النشرة الداخلية", "ختم المستورد واسم الوكيل وسعر الهيئة"]
+# لائحة 333 م6: مستندات الفسح لكل شحنة
+RELEASE_DOCS = ["الفاتورة الأصلية", "شهادة المنشأ مصدقة من الجهة الصحية والسفارة اليمنية", "قائمة التعبئة",
+                "شهادة تحليل لكل تشغيلة", "بوليصة الشحن"]
+
+
 @transaction.atomic
-def inspect_shipment(shipment, user, label_ok, temperature_ok, note=""):
+def inspect_shipment(shipment, user, label_ok, temperature_ok, note="", label_checks=None, docs=None):
+    """المطابقة في المنفذ. إن أُرسلت قائمة بيانات العبوة فمطابقة العبوة نتيجتها، وتُحفظ مستندات الفسح المقدمة."""
     _need(user, "port")
+    if label_checks is not None:
+        shipment.label_checks = {i: bool(label_checks.get(i)) for i in LABEL_ITEMS}
+        label_ok = all(shipment.label_checks.values())
+    shipment.release_docs = {d: bool((docs if docs is not None else {}).get(d, docs is None)) for d in RELEASE_DOCS}
     shipment.label_ok, shipment.temperature_ok, shipment.inspection_note = label_ok, temperature_ok, note
     shipment.status = Shipment.Status.INSPECTED
     shipment.save()
@@ -144,6 +158,10 @@ def release_blockers(batch):
         reasons.append(("BR-03", f"المتبقي من صلاحية التشغيلة {batch.remaining_fraction:.0%} أقل من الحد الأدنى {frac:.0%}."))
     if batch.shipment and batch.shipment.label_ok is None:
         reasons.append(("IMP-05", "لم تُسجَّل مطابقة الشحنة في المنفذ بعد."))
+    elif batch.shipment:
+        missing = [d for d, ok in batch.shipment.release_docs.items() if not ok]
+        if missing:
+            reasons.append(("T-6", "ينقص من مستندات الفسح: " + "، ".join(missing) + "."))
     return reasons
 
 
@@ -188,8 +206,8 @@ def holdings(batch):
     return sorted(((ests[k], v) for k, v in h.items() if v > 0), key=lambda x: -x[1])
 
 
-def record_movement(batch, kind, from_est, to_est, quantity, unit_price=None, idempotency_key=None):
-    """TRK-02/TRK-03/TRK-04 وBR-09 وBR-14."""
+def record_movement(batch, kind, from_est, to_est, quantity, unit_price=None, idempotency_key=None, invoice_no=""):
+    """TRK-02/TRK-03/TRK-04 وBR-09 وBR-14، وقيود البيع في لائحة 333 ولائحة التفتيش."""
     if idempotency_key:
         prev = Movement.objects.filter(idempotency_key=idempotency_key).first()
         if prev:
@@ -198,6 +216,13 @@ def record_movement(batch, kind, from_est, to_est, quantity, unit_price=None, id
     if quantity <= 0:
         raise RuleViolation("TRK-03", "الكمية يجب أن تكون أكبر من صفر.")
     outgoing = kind in (Movement.Kind.SALE, Movement.Kind.DISPENSE)
+    if kind == Movement.Kind.DISPENSE and from_est is not None and from_est.kind != Establishment.Kind.PHARMACY:
+        raise RuleViolation("T-30", "البيع للجمهور للصيدليات فقط؛ المستورد والوكيل ومخزن الأدوية يبيعون للمنشآت المرخصة.")
+    if kind == Movement.Kind.SALE and to_est is not None and not to_est.license_valid:
+        raise RuleViolation("T-27", f"لا يُباع إلا لمنشأة مرخصة، وترخيص «{to_est.name}» غير ساري.")
+    if (kind == Movement.Kind.SALE and to_est is not None and to_est.kind == Establishment.Kind.WAREHOUSE
+            and batch.product.substance.control != "normal"):
+        raise RuleViolation("I-11", "الأدوية النفسية والمخدرة لا تُباع لتجار الجملة.")
     if outgoing and batch.status in (Batch.Status.RECALLED, Batch.Status.HELD, Batch.Status.DESTROYED):
         raise RuleViolation("BR-09", f"حالة التشغيلة {batch.number} «{batch.get_status_display()}»، فلا تقبل البيع أو الصرف، بل الإرجاع أو الإتلاف فقط.")
     if outgoing and batch.status != Batch.Status.RELEASED:
@@ -214,9 +239,15 @@ def record_movement(batch, kind, from_est, to_est, quantity, unit_price=None, id
             Alert.objects.create(kind=Alert.Kind.TRACKING, batch=batch, establishment=from_est,
                                  message=f"{from_est} سجّلت خروج {quantity:,} عبوة ورصيدها {held:,} من {batch}")
             raise RuleViolation("TRK-04", f"الكمية ({quantity:,}) أكبر من رصيد المنشأة من هذه التشغيلة ({held:,}).")
+        if outgoing:
+            from apps.compliance.services import seized_quantity
+
+            seized = seized_quantity(batch, from_est)
+            if seized and quantity > held - seized:
+                raise RuleViolation("I-28-23", f"{seized:,} عبوة من هذه التشغيلة محجوزة بمحضر ضبط، ولا تُباع قبل الإفراج عنها.")
     with transaction.atomic():  # التنبيهات أعلاه تُحفظ حتى إن رُفضت الحركة
         m = Movement.objects.create(batch=batch, kind=kind, from_est=from_est, to_est=to_est, quantity=quantity,
-                                    unit_price=unit_price, idempotency_key=idempotency_key or None)
+                                    unit_price=unit_price, idempotency_key=idempotency_key or None, invoice_no=invoice_no or "")
     price = batch.product.current_price
     if unit_price and price:
         ceiling = price.public_price if kind == Movement.Kind.DISPENSE else price.pharmacist_price
@@ -316,21 +347,37 @@ def create_report(kind, product_text, description, batch_text="", serious_outcom
 
 # ---------- التفتيش ----------
 
+# قوائم الزيارة، ومنها شروط المقر في لائحة 333 (م5 وم27) ومهام التفتيش في لائحة 3/2014 (م4 وم5)
+_SUPPLIER = ["الصيدلي المسؤول حاضر", "مساحة المخزن لا تقل عن 36 مترًا مربعًا", "الحرارة لا تتجاوز 24 درجة ومقياس حرارة ثابت",
+             "خزائن مقفلة للأدوية الخطرة والمخدرة", "ثلاجة للقاحات والأصناف المبردة", "مكان منفصل للمواد القابلة للاشتعال",
+             "أدوات إطفاء الحريق", "أرفف وطبليات مناسبة", "وسيلة نقل مناسبة للأدوية", "عزل المنتهي والمحجوز في مكان مستقل",
+             "سجلات الوارد والمنصرف محدثة", "فواتير رسمية مكتملة البيانات", "ختم المستورد واسم الوكيل وسعر الهيئة على العبوات",
+             "لا عينات مجانية ولا أدوية حكومية أو معونات معروضة للبيع"]
 INSPECTION_CHECKLIST = {
+    "agent": _SUPPLIER + ["مكتب علمي ومكان للإدارة والعرض", "مخزون استراتيجي يكفي ثلاثة أشهر للأصناف الأساسية"],
+    "importer": _SUPPLIER + ["مكتب علمي ومكان للإدارة والعرض", "مخزون استراتيجي يكفي ثلاثة أشهر للأصناف الأساسية"],
+    "manufacturer": ["الصيدلي المسؤول حاضر", "سجلات الإنتاج مرقمة ومختومة من الهيئة ومحدثة يوميًا",
+                     "شهادة تحليل لكل تشغيلة", "تطبيق أسس التصنيع الجيد", "عزل المرفوض والمرتجع"],
     "pharmacy": ["الصيدلي المسؤول حاضر", "الترخيص معلّق في مكان ظاهر", "ثلاجة الأدوية بين 2 و8 درجات", "لا أدوية منتهية على الرفوف",
                  "الأسعار المعروضة مطابقة", "دفتر الأدوية الخاضعة للرقابة محدث"],
-    "warehouse": ["الصيدلي المسؤول حاضر", "تسجيل الحرارة والرطوبة يومي", "فصل المرتجعات والمحجوز", "لا أدوية منتهية في المخزون",
-                  "مطابقة الرصيد مع سجل التتبع"],
+    "warehouse": ["الصيدلي المسؤول حاضر", "مكان عرض لا يقل عن 12 مترًا مربعًا", "مساحة المخزن لا تقل عن 36 مترًا مربعًا",
+                  "تسجيل الحرارة والرطوبة يومي", "فصل المرتجعات والمحجوز", "لا أدوية منتهية في المخزون",
+                  "مطابقة الرصيد مع سجل التتبع", "فواتير رسمية مكتملة البيانات", "وسيلة نقل مناسبة للأدوية"],
 }
 
 
 @transaction.atomic
-def complete_visit(visit, user, checks, findings="", violation_article="", critical=False, fine_amount=0):
-    """INS-04/INS-06: تنفيذ الزيارة وتحرير المحضر."""
+def complete_visit(visit, user, checks, findings="", violation_article="", critical=False, fine_amount=0,
+                   rule=None, value=None, items=1):
+    """INS-04/INS-06: تنفيذ الزيارة وتحرير المحضر. المخالفة تُختار من جدول اللائحة فتُحسب الغرامة آليًا."""
     if visit.inspector_id != user.id:
         raise RuleViolation("ROLE", "الزيارة مسندة لمفتش آخر.")
     visit.checklist, visit.findings, visit.done_at = checks, findings, timezone.now()
-    if violation_article:
+    if rule is not None:
+        from apps.compliance.services import record_violation
+
+        visit.violation, _ = record_violation(visit.establishment, user, rule, findings, value, items)
+    elif violation_article:
         v = Violation.objects.create(establishment=visit.establishment, article=violation_article,
                                      description=findings or "مخالفة من زيارة تفتيش", critical=critical)
         visit.violation = v

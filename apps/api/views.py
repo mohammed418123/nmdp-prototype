@@ -117,7 +117,8 @@ def movements(request):
     if not batch:
         return Response({"code": "NOT_FOUND", "message": "لا توجد تشغيلة بهذا الباركود ورقم التشغيلة."}, status=404)
     to = Establishment.objects.filter(uid=d["to"]).first() if d.get("to") else None
-    m, created = sup.record_movement(batch, d.get("kind", "sale"), est, to, d.get("quantity", 0), d.get("unit_price"), key)
+    m, created = sup.record_movement(batch, d.get("kind", "sale"), est, to, d.get("quantity", 0), d.get("unit_price"), key,
+                                     invoice_no=str(d.get("invoice_no", "")))
     return Response({"id": m.pk, "duplicate": not created, "batch": batch.number, "kind": m.kind, "quantity": m.quantity},
                     status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 

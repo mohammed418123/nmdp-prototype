@@ -12,6 +12,9 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
+from apps.compliance import services as comp
+from apps.compliance.catalogue import load_catalogue
+from apps.compliance.models import Complaint, PenaltyRule
 from apps.core.models import Establishment as E, Fine, Governorate, Pharmacist, Profile, Violation
 from apps.registry.models import ActiveSubstance, Manufacturer, ManufacturingSite, Price, PricingFormula, Product
 from apps.supply import services as sup
@@ -40,6 +43,7 @@ class Command(BaseCommand):
     def build(self):
         today = timezone.localdate()
         d = lambda n: today + timedelta(days=n)
+        load_catalogue(PenaltyRule)
         G = {n: Governorate.objects.create(name=n) for n in ["أمانة العاصمة", "عدن", "تعز", "حضرموت", "الحديدة", "إب"]}
 
         ph = iter(Pharmacist.objects.create(name=n, practice_license=f"PH-{1000 + i}") for i, n in enumerate([
@@ -100,11 +104,15 @@ class Command(BaseCommand):
             ("باراسيتامول", "N02BE01", "normal"), ("أموكسيسيلين", "J01CA04", "normal"), ("ميتفورمين", "A10BA02", "normal"),
             ("أوميبرازول", "A02BC01", "normal"), ("سالبوتامول", "R03AC02", "normal"), ("ديكلوفيناك صوديوم", "M01AB05", "normal"),
             ("ميلوكسيكام", "M01AC06", "normal"), ("ترامادول", "N02AX02", "psychotropic")]}
-        delta = Manufacturer.objects.create(name="دلتا فارما", country="الهند", agent=noor)
-        nahr = Manufacturer.objects.create(name="مختبرات النهرين", country="مصر", agent=noor)
-        pline = Manufacturer.objects.create(name="فارمالاين", country="تركيا", agent=bayan)
-        resp = Manufacturer.objects.create(name="ريسبيرا", country="الأردن", agent=noor)
-        wadim = Manufacturer.objects.create(name="مصنع الوادي للأدوية", country="اليمن", agent=wadi)
+        def company(name, country, agent, since, expiry):
+            return Manufacturer.objects.create(name=name, country=country, agent=agent, registered_on=d(since),
+                                               registration_expiry=d(expiry))
+
+        delta = company("دلتا فارما", "الهند", noor, -2200, 1450)
+        nahr = company("مختبرات النهرين", "مصر", noor, -1800, 25)  # نافذة تجديد تسجيل الشركة مفتوحة
+        pline = company("فارمالاين", "تركيا", bayan, -1300, 525)
+        resp = company("ريسبيرا", "الأردن", noor, -2400, -75)  # انتهى تسجيل الشركة
+        wadim = company("مصنع الوادي للأدوية", "اليمن", wadi, -2600, 1050)
         s_delta = ManufacturingSite.objects.create(manufacturer=delta, name="المصنع 2", city="أحمد آباد", gmp_expiry=d(400))
         s_nahr = ManufacturingSite.objects.create(manufacturer=nahr, name="المصنع الرئيسي", city="العاشر من رمضان", gmp_expiry=d(600))
         s_pline = ManufacturingSite.objects.create(manufacturer=pline, name="مصنع غبزة", city="غبزة", gmp_expiry=d(300))
@@ -117,17 +125,24 @@ class Command(BaseCommand):
             FeeSchedule.objects.create(service=svc, amount=amt, decision_no="ق-2026-004", effective_from=d(-300))
 
         def product(no, name, sub, strength, form, pack, gtin, site, agent, cif, status="registered", renew=None, **kw):
+            renew = renew or d(900)
             p = Product.objects.create(reg_no=no, trade_name=name, substance=S[sub], strength=strength, form=form, pack=pack, gtin=gtin,
-                                       site=site, agent=agent, status=status, renewal_date=renew or d(900), **kw)
+                                       site=site, agent=agent, status=status, renewal_date=renew,
+                                       registered_on=renew.replace(year=renew.year - 5), **kw)
             if cif:
                 r = PricingFormula.current().compute(cif)
                 Price.objects.create(product=p, cif_usd=cif, pharmacist_price=r["pharmacist"], public_price=r["public"],
                                      decision_no="ق-2026-020", effective_from=d(-150))
             return p
 
-        citafen = product("REG-2021-0412", "سيتافين", "باراسيتامول", "500 ملغ", "أقراص", "علبة 20 قرصًا", "6291234500018", s_delta, noor, 0.8, renew=d(820))
-        amoxal = product("REG-2022-1187", "أموكسال", "أموكسيسيلين", "500 ملغ", "كبسولات", "علبة 16 كبسولة", "6291234500025", s_nahr, noor, 1.2, renew=d(540))
-        gluco = product("REG-2020-0933", "غلوكوفيت", "ميتفورمين", "850 ملغ", "أقراص", "علبة 30 قرصًا", "6291234500032", s_wadi, wadi, 1.5, renew=d(60))
+        citafen = product("REG-2021-0412", "سيتافين", "باراسيتامول", "500 ملغ", "أقراص", "علبة 20 قرصًا", "6291234500018", s_delta, noor, 0.8, renew=d(820),
+                          essential=True, strategic=True)
+        amoxal = product("REG-2022-1187", "أموكسال", "أموكسيسيلين", "500 ملغ", "كبسولات", "علبة 16 كبسولة", "6291234500025", s_nahr, noor, 1.2, renew=d(540),
+                         essential=True, strategic=True)
+        gluco = product("REG-2020-0933", "غلوكوفيت", "ميتفورمين", "850 ملغ", "أقراص", "علبة 30 قرصًا", "6291234500032", s_wadi, wadi, 1.5, renew=d(45),
+                        essential=True, strategic=True)
+        # مسجل منذ ثلاث سنوات ولم تدخل منه تشغيلة: مرشح للإلغاء (لائحة 333 م25)
+        product("REG-2023-0310", "ميلوكام", "ميلوكسيكام", "7.5 ملغ", "أقراص", "علبة 20 قرصًا", "6291234500063", s_pline, bayan, 1.1, renew=d(5 * 365 - 3 * 365))
         omez = product("REG-2023-0071", "أوميزول", "أوميبرازول", "20 ملغ", "كبسولات", "علبة 14 كبسولة", "6291234500049", s_pline, bayan, 1.8, renew=d(1150))
         product("REG-2019-0540", "سالبوتين", "سالبوتامول", "100 مكغ/بخة", "بخاخ", "عبوة 200 بخة", "6291234500056", s_resp, noor, 2.6,
                 status="suspended", renew=d(-11))
@@ -184,8 +199,11 @@ class Command(BaseCommand):
                                  status=Batch.Status.RELEASED)
         Movement.objects.create(batch=g, kind="release", to_est=wadi, quantity=9000)
 
-        # ---- التوزيع عبر السلسلة ----
-        mv = sup.record_movement
+        # ---- التوزيع عبر السلسلة (بأرقام فواتير رسمية، لائحة التفتيش م10) ----
+        inv = iter(range(7001, 9000))
+
+        def mv(batch, kind, frm, to, qty, price=None, invoice=True):
+            return sup.record_movement(batch, kind, frm, to, qty, price, invoice_no=f"F-{next(inv)}" if invoice and kind == "sale" else "")
         for code in ("B2405", "B2409"):
             b = Batch.objects.get(number=code)
             mv(b, "sale", noor, salam, 6000, 480)
@@ -194,7 +212,7 @@ class Command(BaseCommand):
             mv(b, "sale", salam, hikma, 200, 530)
             mv(b, "sale", salam, shifa, 150, 530)
             mv(b, "sale", rayyan, amal, 250, 530)
-            mv(b, "sale", rayyan, nakheel, 200, 530)
+            mv(b, "sale", rayyan, nakheel, 200, 530, invoice=code != "B2409")  # بيع بلا فاتورة يظهر في البيان الدوري
         a = Batch.objects.get(number="A1132")
         mv(a, "sale", noor, salam, 3000, 760)
         mv(a, "sale", salam, rahma, 200, 800)
@@ -247,10 +265,23 @@ class Command(BaseCommand):
 
         draft = wf.create_application(U["noor_staff"], noor, Service.IMPORT, amoxal, {"quantity": 5000, "port": "ميناء عدن"})
 
-        # ---- مخالفات وغرامات ----
-        v = Violation.objects.create(establishment=hikma, article="المادة 37: البيع بأعلى من السعر المعتمد", description="فرق سعر في صنفين", critical=False)
-        Fine.objects.create(establishment=hikma, violation=v, amount=50000, reason=v.article)
-        Violation.objects.create(establishment=ibnsina, article="المادة 21: مزاولة النشاط بترخيص منتهٍ", description="الترخيص منتهٍ", critical=True)
+        # ---- مخالفات وغرامات من جدول اللائحة ----
+        rule = lambda code: PenaltyRule.objects.get(code=code)
+        v, _ = comp.record_violation(hikma, U["inspector"], rule("I28-03"), "بيع صنفين بأعلى من سعر الهيئة", items=2)
+        comp.record_violation(ibnsina, U["inspector"], rule("I33"), "مزاولة النشاط بترخيص منتهٍ")
+        comp.record_violation(salam, U["inspector"], rule("I28-05"), "الرطوبة غير مسجلة وأرفف ملاصقة للجدار")  # مهلة أسبوع
+        # تعيين الموزعين (لائحة 333 م51)
+        comp.appoint_distributor(U["head"], noor, salam, G["أمانة العاصمة"])
+        comp.appoint_distributor(U["head"], noor, rayyan, G["عدن"])
+        comp.appoint_distributor(U["head"], wadi, rayyan, G["عدن"])
+        # الشكاوى والتظلمات (لائحة التفتيش م15 إلى م17 وم8)
+        comp.receive_complaint(U["reception"], Complaint.Kind.COMPLAINT, "عبدالله سيف", "777000111", "تعز، شارع جمال",
+                               "رفض صرف دواء بوصفة", "الصيدلية رفضت صرف وصفة أموكسال وطلبت سعرًا أعلى من المكتوب على العبوة",
+                               establishment=shifa)
+        g = comp.receive_complaint(U["reception"], Complaint.Kind.GRIEVANCE, "مدير صيدلية الحكمة", "771234567", "أمانة العاصمة",
+                                   "تظلم من غرامة فرق السعر", "الفرق ناتج عن قائمة أسعار قديمة وصلت من المورد، ونطلب الإعفاء",
+                                   violation=v)
+        comp.refer_complaint(g, U["head"], "ثبت البيع بسعر أعلى في صنف واحد فقط من الصنفين")
 
         # ---- سحب سابق للعرض في البوابة العامة ----
         old = Batch.objects.create(product=amoxal, number="A1101", mfg_date=d(-400), exp_date=d(330), quantity=4000, status="released")
@@ -261,7 +292,12 @@ class Command(BaseCommand):
             sup.acknowledge_recall(n, n.quantity_held)
 
         # ---- التفتيش والبلاغات ----
-        for e, k in [(shifa, "routine"), (ibnsina, "follow"), (hikma, "complaint")]:
+        for e, k in [(shifa, "routine"), (ibnsina, "follow"), (hikma, "complaint"), (bayan, "routine")]:
             InspectionVisit.objects.create(establishment=e, inspector=U["inspector"], kind=k, planned_for=today)
+        # محضر ضبط في صيدلية الحكمة والعينة في المختبر (لائحة التفتيش م18)
+        comp.open_seizure(U["inspector"], hikma, [(Batch.objects.get(number="B2409"), 50)],
+                          "عبوات بلون باهت ومشكوك في ظروف تخزينها", rule=rule("I28-13"), violator_signed=True)
+        # طلب إتلاف من مخزن السلام للكمية المسحوبة لديه (لائحة التفتيش م42)
+        comp.request_destruction(salam, U["salam"], [(old, 860)])
         sup.create_report("adverse", "أموكسال", "طفح جلدي وحكة بعد الجرعة الثانية", "A1132", reporter_type="صيدلي", governorate="عدن")
         sup.create_report("suspect", "سيتافين", "عبوة بلون مختلف ورقم تشغيلة غير مقروء في سوق شعبي", "", governorate="تعز")

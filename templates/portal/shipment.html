@@ -4,9 +4,12 @@
 <p class="sub">{{ sh.permit.product }} · المستورد {{ sh.permit.establishment.name }} · الإذن {{ sh.permit.number }} · {{ sh.port }} · وصلت {{ sh.arrived_at|date:"Y/m/d" }} · <span class="tag">{{ sh.get_status_display }}</span></p>
 <div class="card"><h2 style="margin-top:0">المطابقة في المنفذ</h2>
 {% if sh.label_ok is None %}{% if me.role == 'port' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="inspect">
-<label><input type="checkbox" name="label" value="1" checked> العبوات والنشرة مطابقة للمسجل</label><label><input type="checkbox" name="temp" value="1" checked> سجل حرارة النقل ضمن الحدود</label>
+<p><b>بيانات العبوة (لائحة 333 م22)</b></p>{% for n, i in label_items %}<label><input type="checkbox" name="l{{ n }}" value="1" checked> {{ i }}</label>{% endfor %}
+<p><b>مستندات الفسح (لائحة 333 م6)</b></p>{% for n, d in release_docs %}<label><input type="checkbox" name="d{{ n }}" value="1" checked> {{ d }}</label>{% endfor %}
+<p><b>النقل</b></p><label><input type="checkbox" name="temp" value="1" checked> سجل حرارة النقل ضمن الحدود</label>
 <label>ملاحظات</label><input name="note" style="width:100%"><p><button>سجّل المطابقة</button></p></form>{% else %}<p class="mut">لم تُسجل بعد.</p>{% endif %}
 {% else %}<p>العبوات: {% if sh.label_ok %}<span class="tag ok">مطابقة</span>{% else %}<span class="tag bad">غير مطابقة</span>{% endif %} · الحرارة: {% if sh.temperature_ok %}<span class="tag ok">ضمن الحدود</span>{% else %}<span class="tag bad">خارج الحدود</span>{% endif %} {{ sh.inspection_note }}</p>{% endif %}</div>
+{% if missing_docs %}<p class="red">مستندات فسح ناقصة: {{ missing_docs|join:"، " }} — لا يُفرج عن الشحنة قبل استكمالها (لائحة 333 م6).</p>{% endif %}
 {% for row in rows %}<div class="card">
 <h2 style="margin-top:0">التشغيلة {{ row.b.number }} <span class="tag {{ row.b.status }}">{{ row.b.get_status_display }}</span></h2>
 <p>{{ row.b.quantity|intcomma }} عبوة · إنتاج {{ row.b.mfg_date|date:"Y/m/d" }} · انتهاء {{ row.b.exp_date|date:"Y/m/d" }} · المتبقي من الصلاحية {% widthratio row.b.remaining_fraction 1 100 %}%</p>

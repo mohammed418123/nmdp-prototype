@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>محضر الإتلاف {{ d.number }}</h1>
+<p class="sub">{{ d.get_source_display }} · <a href="{% url 'portal:establishment' d.establishment.pk %}">{{ d.establishment.name }}</a>{% if d.seizure %} · محضر الضبط <a href="{% url 'portal:seizure' d.seizure.pk %}">{{ d.seizure.number }}</a>{% endif %}</p>
+<table><tr><th>الصنف والتشغيلة</th><th>الكمية</th></tr>{% for b, q in rows %}<tr><td>{{ b.product }} · {{ b.number }}</td><td>{{ q|intcomma }}</td></tr>{% endfor %}</table>
+{% if d.done_at %}<div class="card"><p class="green">نُفذ الإتلاف في {{ d.done_at|date:"Y/m/d" }}.</p>
+<p>مندوب النيابة: {{ d.prosecution_rep }} · مندوب صحة البيئة: {{ d.env_health_rep }} · مندوب وزارة التجارة: {{ d.trade_rep }} · صاحب المنشأة {% if d.trader_present %}حضر{% else %}لم يحضر{% endif %} · التكلفة على المنشأة {{ d.cost|intcomma }} ريال</p></div>
+{% elif me.role == 'head' or me.role == 'dg' %}<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">تنفيذ الإتلاف بحضور اللجنة</h2>
+<div class="row"><div><label>مندوب النيابة</label><input name="prosecution"></div><div><label>مندوب صحة البيئة</label><input name="env"></div><div><label>مندوب وزارة التجارة</label><input name="trade"></div>
+<div><label>التكلفة على المنشأة (ريال)</label><input name="cost" type="number" value="0"></div></div>
+<label><input type="checkbox" name="trader" value="1" checked> حضر صاحب المنشأة أو مندوبه</label><p><button class="r">نفّذ الإتلاف</button></p></form>{% endif %}
+{% endblock %}

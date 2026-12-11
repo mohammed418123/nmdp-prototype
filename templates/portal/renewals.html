@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>متابعة التسجيل والتجديد</h1>
+<p class="sub">حسب لائحة 333: تسجيل الصنف والشركة خمس سنوات، وقيد المستورد ثلاث سنوات، والتجديد خلال {{ cfg.RENEWAL_WINDOW_DAYS }} يومًا من الانتهاء. الصنف الذي لم يُسوَّق خلال سنتين من تسجيله يُلغى، والذي لم يُستورد لأكثر من سنة يُعرّض وكيله لغرامة وإلزام بتوفيره.</p>
+<table><tr><th>السجل</th><th>الحالة</th><th>المادة</th><th>الإجراء</th></tr>
+{% for kind, obj, why, ref, action in rows %}<tr class="{% if kind == 'expired' or kind == 'company_expired' %}late{% endif %}">
+<td>{% if obj.reg_no %}<a href="{% url 'portal:product' obj.pk %}">{{ obj }}</a> <span class="small mut">{{ obj.reg_no }} · {{ obj.agent.name }}</span>{% else %}{{ obj.name }} — {{ obj.country }} <span class="small mut">الوكيل {{ obj.agent.name }}</span>{% endif %}</td>
+<td>{{ why }}</td><td>{{ ref }}</td>
+<td>{% if action == 'cancel' and me.role == 'dg' or action == 'cancel' and me.role == 'head' %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="product" value="{{ obj.pk }}"><input type="hidden" name="reason" value="{{ why }}"><button class="r">ألغِ التسجيل</button></form>
+{% elif action == 'fine' %}<span class="small">مخالفة البند 9 من المادة 28 (لائحة التفتيش) عند الزيارة</span>{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="mut">لا شيء مستحق اليوم.</td></tr>{% endfor %}</table>
+{% endblock %}

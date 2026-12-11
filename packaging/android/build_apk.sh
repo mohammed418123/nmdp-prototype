@@ -32,12 +32,21 @@ ALIGNER=$(dirname "$SIGNER")/zipalign
 IN="$RUNNER_TEMP/aligned.apk"
 "$ALIGNER" -f -P 16 4 "$UNSIGNED" "$IN"
 rm -f dist/*.apk
-KS="$RUNNER_TEMP/sign.keystore"
-PW=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
-keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
-  -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
+# مفتاح التوقيع ثابت بين النسخ: يُنشأ مرة واحدة ويُحفظ خارج المستودع، حتى يقبل الهاتف تثبيت النسخة الجديدة فوق القديمة.
+KSDIR="${NMDP_SIGNING_DIR:-$HOME/.nmdp-signing}"
+KS="$KSDIR/sign.keystore"
+mkdir -p "$KSDIR" && chmod 700 "$KSDIR"
+if [ ! -s "$KS" ] || [ ! -s "$KSDIR/pass" ]; then
+  head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$KSDIR/pass"
+  PW=$(cat "$KSDIR/pass")
+  keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
+    -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
+  echo "signing key: created"
+else
+  echo "signing key: reused"
+fi
+PW=$(cat "$KSDIR/pass")
 "$SIGNER" sign --ks "$KS" --ks-key-alias nmdp --ks-pass "pass:$PW" --key-pass "pass:$PW" \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --min-sdk-version 24 \
   --out dist/NMDP.apk "$IN"
-rm -f "$KS"
-"$SIGNER" verify --verbose dist/NMDP.apk | head -8
+"$SIGNER" verify --verbose --print-certs dist/NMDP.apk | grep -E "Verified|SHA-256"

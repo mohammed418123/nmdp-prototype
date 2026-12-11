@@ -55,7 +55,7 @@ def _check_establishment_can_apply(est, service):
         raise RuleViolation("BR-04", "ترخيص المنشأة منتهٍ أو موقوف، والمتاح فقط طلب تجديد الترخيص.")
     if service == Service.EST_RENEW:
         # BR-12: لا يُجدَّد ترخيص منشأة عليها غرامة غير مسددة أو مخالفة حرجة مفتوحة
-        unpaid = est.fines.filter(paid_at=None)
+        unpaid = est.fines.filter(paid_at=None, waived_at=None)
         if unpaid.exists():
             total = sum(f.amount for f in unpaid)
             raise RuleViolation("BR-12", f"على المنشأة غرامات غير مسددة بمبلغ {total:,} ريال، وتُسدَّد قبل طلب التجديد.")
@@ -75,6 +75,9 @@ def check_import_allowed(product, exceptional=False):
         raise RuleViolation("BR-01", f"لا يمكن طلب إذن استيراد: لا يوجد سعر نافذ لـ«{product}». قدّم طلب تسعير أولًا.")
     if not product.site.gmp_valid:
         raise RuleViolation("MFR-03", f"شهادة GMP لموقع التصنيع «{product.site}» منتهية، فلا تصدر أذونات استيراد جديدة.")
+    m = product.site.manufacturer
+    if m.registration_expiry and m.registration_expiry < _today():  # لائحة 333 م16
+        raise RuleViolation("T-16", f"تسجيل الشركة «{m.name}» انتهى في {m.registration_expiry:%Y/%m/%d} ولم يُجدد، فلا تصدر أذونات استيراد لأصنافها.")
 
 
 def _precheck(app):
@@ -316,7 +319,8 @@ def _apply_effects(app, user):
             pack=d["pack"], substance=ActiveSubstance.objects.get(pk=d["substance_id"]),
             site=ManufacturingSite.objects.get(pk=d["site_id"]), agent=app.establishment,
             dispense=d.get("dispense", Product.Dispense.RX), shelf_life_months=int(d.get("shelf_life_months", 36)),
-            status=Product.Status.REGISTERED, renewal_date=today.replace(year=today.year + 5), gtin=_new_gtin(),
+            status=Product.Status.REGISTERED, gtin=_new_gtin(), registered_on=today,
+            renewal_date=today.replace(year=today.year + settings.NMDP["PRODUCT_REGISTRATION_YEARS"]),  # لائحة 333 م23
         )
         app.product = product
         app.save()
@@ -347,7 +351,9 @@ def _apply_effects(app, user):
     elif app.service == Service.EST_RENEW:
         est = app.establishment
         start = max(today, est.license_expiry)
-        est.license_expiry = start.replace(year=start.year + 1)
+        # لائحة 333 م44: قيد المستورد والوكيل يُجدد كل ثلاث سنوات؛ وبقية المنشآت سنويًا كما في التصميم
+        years = settings.NMDP["IMPORTER_REGISTRATION_YEARS"] if est.kind in (Establishment.Kind.AGENT, Establishment.Kind.IMPORTER) else 1
+        est.license_expiry = start.replace(year=start.year + years)
         est.license_status = Establishment.License.ACTIVE
         est.save()
         Certificate.objects.create(code=Certificate.new_code(), kind=Certificate.Kind.LICENSE, application=app,

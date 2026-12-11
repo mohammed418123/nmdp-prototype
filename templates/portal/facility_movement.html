@@ -8,6 +8,7 @@
   <div><label>الكمية</label><input name="qty" type="number" required style="width:100px"></div>
   <div><label>إلى (عند البيع)</label><select name="to"><option value="">—</option>{% for t in targets %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select></div>
   <div><label>سعر الوحدة (ريال)</label><input name="price" type="number" style="width:110px"></div>
+  <div><label>رقم الفاتورة</label><input name="invoice" style="width:120px"></div>
   <button>سجّل</button>
 </form>
 <h2>آخر الحركات</h2>

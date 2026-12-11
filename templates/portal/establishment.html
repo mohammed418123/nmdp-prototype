@@ -13,4 +13,16 @@
 <h3>إشعارات السحب</h3><ul class="small">{% for n in notices %}<li>{{ n.recall.number }} — {% if n.acknowledged_at %}أكدت{% else %}<span class="red">لم تؤكد</span>{% endif %}</li>{% endfor %}</ul>
 <h3>التنبيهات</h3><ul class="small">{% for a in alerts %}<li>{{ a.message }}</li>{% endfor %}</ul></div>
 </div>
+<div class="grid2">
+<div><h2>الموزعون (لائحة 3/2014 م51–52)</h2>
+{% if can_appoint %}<ul class="small">{% for a in appointments %}<li>{{ a.distributor.name }} — {{ a.governorate }} منذ {{ a.since|date:"Y/m/d" }}</li>{% empty %}<li class="mut">لا موزعين معيّنين.</li>{% endfor %}</ul>
+{% if me.role in 'head dg reviewer' %}<form method="post" action="{% url 'portal:appoint' e.pk %}" class="row">{% csrf_token %}
+<select name="distributor">{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }} ({{ w.governorate }})</option>{% endfor %}</select>
+<select name="gov">{% for g in governorates %}<option value="{{ g.pk }}">{{ g }}</option>{% endfor %}</select><button>عيّن موزعًا</button></form>
+<p class="mut small">خمسة موزعين على الأكثر في المحافظة، وللموزع موقع واحد فيها.</p>{% endif %}
+{% else %}<ul class="small">{% for a in served %}<li>يوزّع لـ{{ a.principal.name }} في {{ a.governorate }}</li>{% empty %}<li class="mut">لا يوزّع لأي جهة.</li>{% endfor %}</ul>{% endif %}
+<p><a href="{% url 'portal:statement' e.pk %}">البيان الدوري للوارد والمنصرف</a></p></div>
+<div><h2>الضبط والشكاوى</h2><ul class="small">{% for s in seizures %}<li><a href="{% url 'portal:seizure' s.pk %}">{{ s.number }}</a> — {{ s.get_status_display }}</li>{% empty %}<li class="mut">لا محاضر ضبط.</li>{% endfor %}</ul>
+<ul class="small">{% for c in complaints %}<li>{{ c.number }} — {{ c.get_kind_display }}: {{ c.subject }} — {{ c.get_status_display }}</li>{% empty %}<li class="mut">لا شكاوى أو تظلمات.</li>{% endfor %}</ul></div>
+</div>
 {% endblock %}

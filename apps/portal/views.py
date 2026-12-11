@@ -5,6 +5,7 @@ from functools import wraps
 
 import qrcode
 import qrcode.image.svg
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -16,7 +17,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
-from apps.core.models import AuditLog, Establishment, Fine, Profile
+from apps.compliance import services as comp
+from apps.compliance.models import PenaltyRule
+from apps.core.models import AuditLog, Establishment, Fine, Governorate, Profile
 from apps.core.rules import RuleViolation
 from apps.registry.models import ActiveSubstance, ManufacturingSite, PricingFormula, Product
 from apps.supply import services as sup
@@ -133,7 +136,7 @@ def facility(request):
     est = request.est
     apps = est.applications.select_related("product").all()
     notices = RecallNotice.objects.filter(establishment=est).select_related("recall__batch__product")
-    fines = est.fines.filter(paid_at=None)
+    fines = est.fines.filter(paid_at=None, waived_at=None)
     stock = []
     for b in Batch.objects.filter(movements__in=Movement.objects.filter(Q(to_est=est) | Q(from_est=est))).distinct().select_related("product"):
         q = dict((e.pk, n) for e, n in sup.holdings(b)).get(est.pk, 0)
@@ -218,7 +221,7 @@ def facility_movement(request):
         else:
             to = Establishment.objects.filter(pk=f.get("to")).first() if f.get("to") else None
             res = rule_guard(request, sup.record_movement, b, f.get("kind", "sale"), est, to, f.get("qty") or 0,
-                             int(f.get("price") or 0) or None)
+                             int(f.get("price") or 0) or None, invoice_no=f.get("invoice", "").strip())
             if res:
                 messages.success(request, "سُجّلت الحركة في سجل التتبع.")
         return redirect("portal:facility_movement")
@@ -364,7 +367,9 @@ def shipment(request, pk):
         a, f = request.POST.get("action"), request.POST
         b = Batch.objects.filter(pk=f.get("batch"), shipment=sh).first()
         if a == "inspect":
-            rule_guard(request, sup.inspect_shipment, sh, request.user, f.get("label") == "1", f.get("temp") == "1", f.get("note", ""),
+            rule_guard(request, sup.inspect_shipment, sh, request.user, True, f.get("temp") == "1", f.get("note", ""),
+                       label_checks={i: f.get(f"l{n}") == "1" for n, i in enumerate(sup.LABEL_ITEMS)},
+                       docs={d: f.get(f"d{n}") == "1" for n, d in enumerate(sup.RELEASE_DOCS)},
                        ok="سُجّلت المطابقة في المنفذ.")
         elif a == "sample" and b:
             rule_guard(request, sup.take_sample, b, request.user, f.get("reason", "random"), ok="سُحبت العينة وأُحيلت للمختبر.")
@@ -375,7 +380,10 @@ def shipment(request, pk):
         return redirect("portal:shipment", sh.pk)
     rows = [{"b": b, "advice": sup.sampling_advice(b), "blockers": sup.release_blockers(b), "samples": b.samples.all()}
             for b in sh.batches.all()]
-    return render(request, "portal/shipment.html", {"sh": sh, "rows": rows, "reasons": Sample.Reason.choices})
+    return render(request, "portal/shipment.html", {"sh": sh, "rows": rows, "reasons": Sample.Reason.choices,
+                                                   "label_items": list(enumerate(sup.LABEL_ITEMS)),
+                                                   "release_docs": list(enumerate(sup.RELEASE_DOCS)),
+                                                   "missing_docs": [d for d, ok in (sh.release_docs or {}).items() if not ok]})
 
 
 @staff_only("port")
@@ -468,7 +476,13 @@ def establishment(request, pk):
     return render(request, "portal/establishment.html", {
         "e": e, "apps": e.applications.all()[:20], "visits": e.visits.all(), "violations": e.violations.all(), "fines": e.fines.all(),
         "certs": e.certificates.all()[:10], "notices": e.recall_notices.select_related("recall")[:10],
-        "products": e.products.all(), "alerts": e.alerts.all()[:10]})
+        "products": e.products.all(), "alerts": e.alerts.all()[:10],
+        "appointments": e.distributors.filter(active=True).select_related("distributor", "governorate"),
+        "served": e.principals_served.filter(active=True).select_related("principal", "governorate"),
+        "can_appoint": e.kind in ("agent", "importer", "manufacturer"),
+        "warehouses": Establishment.objects.filter(kind="warehouse", license_status="active").order_by("name"),
+        "governorates": Governorate.objects.order_by("name"),
+        "seizures": e.seizures.all()[:10], "complaints": e.complaints.all()[:10]})
 
 
 @staff_only()
@@ -503,13 +517,17 @@ def dashboard(request):
                 "registered": Product.objects.filter(status="registered").count(),
                 "released": released.count(), "held": Batch.objects.filter(status="held").count(),
                 "recall_ack": round(100 * ack / notices.count()) if notices.count() else 100,
-                "fees": fees, "fines_due": Fine.objects.filter(paid_at=None).aggregate(s=Sum("amount"))["s"] or 0,
+                "fees": fees, "fines_due": Fine.objects.filter(paid_at=None, waived_at=None).aggregate(s=Sum("amount"))["s"] or 0,
                 "reports": Report.objects.count(), "serious": Report.objects.filter(severity="serious").count(),
                 "visits_today": InspectionVisit.objects.filter(planned_for=today).count(),
                 "visits_done": InspectionVisit.objects.filter(planned_for=today).exclude(done_at=None).count(),
                 "expiring": Establishment.objects.filter(license_expiry__lte=today + timedelta(days=90), license_expiry__gte=today).count(),
                 "expired": Establishment.objects.filter(license_expiry__lt=today).count()},
         "by_service": by_service,
+        "strategic": [(p, comp.stock_cover(p)) for p in Product.objects.filter(strategic=True, status="registered")],
+        "incentive": round((Fine.objects.exclude(paid_at=None).aggregate(s=Sum("amount"))["s"] or 0)
+                           * settings.NMDP["INSPECTOR_INCENTIVE_PCT"] / 100),
+        "incentive_pct": settings.NMDP["INSPECTOR_INCENTIVE_PCT"],
         "by_gov": Establishment.objects.values("governorate__name").annotate(n=Count("id"),
                                                                              v=Count("violations", filter=Q(violations__is_open=True))),
         "security": [(p, sum(q for _, q in sum((sup.holdings(b) for b in p.batches.filter(status="released")), [])))
@@ -540,7 +558,10 @@ def visit(request, pk):
     if request.method == "POST":
         f = request.POST
         checks = {i: f.get(f"c{n}") == "1" for n, i in enumerate(items)}
-        rule_guard(request, sup.complete_visit, v, request.user, checks, f.get("findings", ""), f.get("article", ""),
-                   f.get("critical") == "1", int(f.get("fine") or 0), ok="حُفظ المحضر ووصل للنظام المركزي.")
+        rule = PenaltyRule.objects.filter(pk=f.get("rule") or 0).first()
+        rule_guard(request, sup.complete_visit, v, request.user, checks, f.get("findings", ""), "", False, 0,
+                   rule=rule, value=int(f.get("value") or 0) or None, items=max(1, int(f.get("items") or 1)),
+                   ok="حُفظ المحضر ووصل للنظام المركزي.")
         return redirect("portal:inspector")
-    return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items))})
+    return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items)),
+                                                 "rules": PenaltyRule.objects.order_by("regulation", "code")})

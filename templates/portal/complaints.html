@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الشكاوى والتظلمات</h1>
+<p class="sub">الشكوى تُستلم ببيانات مقدمها والمنشأة المشكو منها، وتدرسها الإدارة المختصة وترفعها برأيها، ثم يبت رئيس الهيئة بقرار مسبب خلال {{ days }} أيام. قبول التظلم من محضر يغلق المخالفة ويعفي من غرامتها غير المسددة.</p>
+<table><tr><th>الرقم</th><th>النوع</th><th>مقدمها</th><th>المنشأة</th><th>الموضوع</th><th>الحالة</th><th>الإجراء</th></tr>
+{% for c in items %}<tr class="{% if c.is_late %}late{% endif %}"><td>{{ c.number }}</td><td>{{ c.get_kind_display }}</td><td>{{ c.complainant_name }}<br><span class="small mut">{{ c.complainant_phone }}</span></td>
+<td>{% if c.establishment %}<a href="{% url 'portal:establishment' c.establishment.pk %}">{{ c.establishment.name }}</a>{% endif %}{% if c.violation %}<br><span class="small mut">{{ c.violation.article }}</span>{% endif %}</td>
+<td>{{ c.subject }}<br><span class="small mut">{{ c.details }}</span>{% if c.study_note %}<br><span class="small">رأي الإدارة: {{ c.study_note }}</span>{% endif %}{% if c.decision_reason %}<br><span class="small">أسباب القرار: {{ c.decision_reason }}</span>{% endif %}</td>
+<td><span class="tag {% if c.status == 'accepted' %}ok{% elif c.status == 'rejected' %}bad{% elif c.status == 'referred' %}info{% else %}warn{% endif %}">{{ c.get_status_display }}</span>{% if c.decision_due and c.status == 'referred' %}<br><span class="small {% if c.is_late %}red{% endif %}">البت قبل {{ c.decision_due|date:"Y/m/d" }}</span>{% endif %}</td>
+<td>{% if c.status == 'received' and me.role == 'head' %}<form method="post">{% csrf_token %}<input type="hidden" name="complaint" value="{{ c.pk }}"><textarea name="note" placeholder="رأي الإدارة المختصة"></textarea><button name="action" value="refer" class="o">ارفع للرئيس</button></form>
+{% elif c.status == 'referred' and me.role == 'dg' %}<form method="post">{% csrf_token %}<input type="hidden" name="complaint" value="{{ c.pk }}"><textarea name="reason" placeholder="أسباب القرار"></textarea><div class="row"><button name="action" value="accept">اقبل</button><button name="action" value="reject" class="r">ارفض</button></div></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا شكاوى.</td></tr>{% endfor %}</table>
+{% if me.role == 'reception' or me.role == 'head' or me.role == 'admin' %}<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="new"><h2 style="margin-top:0">استلام شكوى أو تظلم</h2>
+<div class="row"><div><label>النوع</label><select name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+<div><label>اسم مقدمها</label><input name="name"></div><div><label>الهاتف</label><input name="phone"></div><div><label>العنوان</label><input name="address"></div></div>
+<div class="row"><div><label>المنشأة المشكو منها</label><select name="est"><option value="">—</option>{% for e in ests %}<option value="{{ e.pk }}">{{ e.name }}</option>{% endfor %}</select></div>
+<div><label>أو المحضر المتظلم منه</label><select name="violation"><option value="">—</option>{% for v in violations %}<option value="{{ v.pk }}">{{ v.establishment.name }}: {{ v.article|truncatechars:60 }}</option>{% endfor %}</select></div></div>
+<label>الموضوع</label><input name="subject" style="width:100%"><label>التفاصيل</label><textarea name="details"></textarea><p><button>استلم</button></p></form>{% endif %}
+{% endblock %}

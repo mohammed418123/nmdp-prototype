@@ -43,6 +43,8 @@ class Shipment(models.Model):
     inspection_note = models.TextField("ملاحظات المطابقة", blank=True)
     temperature_ok = models.BooleanField("ظروف النقل والحرارة سليمة", null=True)
     label_ok = models.BooleanField("العبوة والملصق مطابقان", null=True)
+    label_checks = models.JSONField("بيانات العبوة الإلزامية (لائحة 333 م22)", default=dict, blank=True)
+    release_docs = models.JSONField("مستندات الفسح (لائحة 333 م6)", default=dict, blank=True)
 
     class Meta:
         ordering = ["-arrived_at"]
@@ -87,6 +89,7 @@ class Sample(models.Model):
         SUPPLIER = "supplier", "مورد بسجل سيئ"
         RANDOM = "random", "اختيار عشوائي"
         COMPLAINT = "complaint", "بناءً على بلاغ"
+        SEIZURE = "seizure", "محضر ضبط"
 
     code = models.CharField(max_length=20, unique=True)
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="samples")
@@ -128,6 +131,7 @@ class Movement(models.Model):
     to_est = models.ForeignKey(Establishment, on_delete=models.PROTECT, null=True, blank=True, related_name="in_movements")
     quantity = models.PositiveIntegerField()
     unit_price = models.PositiveIntegerField(null=True, blank=True)
+    invoice_no = models.CharField("رقم الفاتورة الرسمية", max_length=40, blank=True)
     at = models.DateTimeField(default=timezone.now)
     idempotency_key = models.CharField(max_length=80, unique=True, null=True, blank=True)
 

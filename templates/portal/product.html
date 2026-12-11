@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<h1>{{ p }}</h1>
+<h1>{{ p }}{% if p.essential %} <span class="tag ok">قائمة الأدوية الأساسية</span>{% endif %}{% if p.strategic %} <span class="tag warn">مخزون استراتيجي</span>{% endif %}</h1>
 <p class="sub">{{ p.reg_no|default:"بلا رقم تسجيل" }} · {{ p.form }}، {{ p.pack }} · الباركود {{ p.gtin }} · <span class="tag {{ p.status }}">{{ p.get_status_display }}</span> · {{ p.get_dispense_display }}</p>
 <div class="grid2">
 <div class="card"><h2 style="margin-top:0">البيانات</h2><table class="small">

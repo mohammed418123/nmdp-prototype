@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>محضر الضبط {{ s.number }}</h1>
+<p class="sub"><a href="{% url 'portal:establishment' s.establishment.pk %}">{{ s.establishment.name }}</a> · المفتش {{ s.inspector.profile.full_name }} · {{ s.at|date:"Y/m/d H:i" }} · <span class="tag">{{ s.get_status_display }}</span></p>
+<div class="card"><p><b>السبب:</b> {{ s.reason }}</p>
+{% if s.rule %}<p><b>المخالفة:</b> {{ s.rule.title }} ({{ s.rule.reference }})</p>{% endif %}
+<p><b>التوقيع:</b> {% if s.violator_signed %}وقّع المخالف{% else %}لم يوقّع: {{ s.refusal_note }}{% endif %}{% if s.closure_days %} · إغلاق {{ s.closure_days }} أيام{% endif %}</p></div>
+<table><tr><th>التشغيلة</th><th>الكمية المحجوزة</th><th>العينة</th><th>نتيجة المختبر</th></tr>
+{% for x in lines %}<tr><td><a href="{% url 'portal:batch' x.l.batch.pk %}">{{ x.l.batch.product }} · {{ x.l.batch.number }}</a></td><td>{{ x.l.quantity|intcomma }}</td>
+<td><a href="{% url 'portal:sample' x.l.sample.pk %}">{{ x.l.sample.code }}</a></td>
+<td>{% if x.res.approved %}{% if x.res.conforming %}<span class="tag ok">مطابقة</span>{% else %}<span class="tag bad">غير مطابقة</span>{% endif %}{% elif x.res %}بانتظار المراجعة{% else %}في المختبر{% endif %}</td></tr>{% endfor %}</table>
+{% if me.role == 'head' or me.role == 'dg' %}
+{% if s.status == 'at_lab' or s.status == 'reanalysis' and state != 'pending' %}{% if s.status == 'at_lab' %}<div class="card">{% if state == 'pending' %}<p class="mut">يُحسم المحضر بعد اعتماد نتائج كل العينات.</p>{% else %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="settle"><button>احسم حسب نتيجة المختبر</button></form>{% endif %}</div>{% endif %}{% endif %}
+{% if s.status == 'confiscated' and not d.done_at %}<div class="card"><h2 style="margin-top:0">طلب إعادة التحليل (على نفقة الطالب)</h2>
+<form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="reanalysis"><div><label>اسم الطالب</label><input name="by"></div><div><label>المختبر الإقليمي المعتمد</label><input name="lab"></div><button class="o">سجّل الطلب</button></form></div>{% endif %}
+{% if s.status == 'reanalysis' %}<div class="card"><p>طلب {{ s.reanalysis_requested_by }} إعادة التحليل في {{ s.reanalysis_lab }}.</p>
+<form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="reanalysis_result"><button name="conforming" value="1">مطابقة: أفرج</button><button name="conforming" value="0" class="r">غير مطابقة: تبقى المصادرة</button></form></div>{% endif %}
+{% endif %}
+{% if d %}<p>محضر الإتلاف: <a href="{% url 'portal:destruction' d.pk %}">{{ d.number }}</a>{% if d.done_at %} (نُفذ){% endif %}</p>{% endif %}
+{% endblock %}

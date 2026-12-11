@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>محاضر الضبط والإتلاف</h1>
+<p class="sub">الضبط يحجز الكمية ويرسل عينة للمختبر، فإن طابقت أُفرج عنها فورًا، وإلا صودرت وأُتلفت بحضور النيابة وصحة البيئة والتجارة على نفقة المنشأة. المحجوز لا يُباع قبل الإفراج.</p>
+<h2>محاضر الضبط</h2>
+<table><tr><th>الرقم</th><th>المنشأة</th><th>المحجوز</th><th>السبب</th><th>التاريخ</th><th>الحالة</th></tr>
+{% for s in seizures %}<tr><td><a href="{% url 'portal:seizure' s.pk %}">{{ s.number }}</a></td><td>{{ s.establishment.name }}</td>
+<td>{% for l in s.lines.all %}{{ l.batch.product }} · {{ l.batch.number }} ({{ l.quantity|intcomma }}){% if not forloop.last %}، {% endif %}{% endfor %}</td>
+<td class="small">{{ s.reason }}</td><td>{{ s.at|date:"Y/m/d" }}</td><td><span class="tag {% if s.status == 'released' %}ok{% elif s.status == 'destroyed' %}{% elif s.is_open %}warn{% endif %}">{{ s.get_status_display }}</span></td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا محاضر.</td></tr>{% endfor %}</table>
+<h2>محاضر الإتلاف</h2>
+<table><tr><th>الرقم</th><th>المصدر</th><th>المنشأة</th><th>الحالة</th></tr>
+{% for d in destructions %}<tr><td><a href="{% url 'portal:destruction' d.pk %}">{{ d.number }}</a></td><td>{{ d.get_source_display }}</td><td>{{ d.establishment.name }}</td>
+<td>{% if d.done_at %}<span class="tag ok">نُفذ {{ d.done_at|date:"Y/m/d" }}</span>{% else %}<span class="tag warn">بانتظار اللجنة</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="mut">لا محاضر.</td></tr>{% endfor %}</table>
+{% endblock %}

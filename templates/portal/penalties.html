@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>جدول المخالفات والجزاءات</h1>
+<p class="sub">البنود كما وردت في لائحة صناعة وتجارة الأدوية 333/2004 ولائحة الرقابة والتفتيش 3/2014. يختار المفتش البند فيحسب النظام الغرامة ويضاعفها عند التكرار ويطبق مهلة التصحيح.{% if unconfirmed %} <span class="tag warn">{{ unconfirmed }} بنود مبلغها غير مؤكد من النص</span>{% endif %}</p>
+{% if pending %}<h2>مخالفات بمهلة تصحيح</h2>
+<table><tr><th>المنشأة</th><th>المخالفة</th><th>آخر موعد</th><th>الغرامة إن لم تصحح</th><th></th></tr>
+{% for v in pending %}<tr><td><a href="{% url 'portal:establishment' v.establishment.pk %}">{{ v.establishment.name }}</a></td><td>{{ v.rule.title|default:v.article }}</td>
+<td>{% if v.fix_by < today %}<span class="red">{{ v.fix_by|date:"Y/m/d" }} (انتهت)</span>{% else %}{{ v.fix_by|date:"Y/m/d" }}{% endif %}</td><td>{{ v.assessed_amount|default:0|intcomma }} ريال</td>
+<td>{% if me.role == 'head' or me.role == 'dg' %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="violation" value="{{ v.pk }}"><button name="action" value="fixed" class="o">صُححت</button><button name="action" value="fine" class="r">لم تُصحح</button></form>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+{% for label, rules in groups %}<h2>{{ label }}</h2>
+<table><tr><th>المادة</th><th>المخالفة</th><th>الغرامة</th><th>عند التكرار</th><th>المهلة</th><th>إجراءات أخرى</th></tr>
+{% for r in rules %}<tr><td>{{ r.article }}{% if r.item %} / {{ r.item }}{% endif %}</td><td>{{ r.title }}{% if r.critical %} <span class="tag bad">جسيمة</span>{% endif %}</td>
+<td>{{ r.amount_text }}{% if not r.amount_confirmed %} <span class="tag warn">غير مؤكد</span>{% endif %}</td>
+<td>{% if r.doubles_on_repeat %}تُضاعف{% endif %}{% if r.repeat_action %}{% if r.doubles_on_repeat %}، {% endif %}{{ r.repeat_action }}{% endif %}{% if not r.doubles_on_repeat and not r.repeat_action %}—{% endif %}</td>
+<td>{% if r.grace_days %}{{ r.grace_days }} يومًا{% else %}—{% endif %}</td><td class="small">{% if r.confiscation %}مصادرة. {% endif %}{{ r.measures }}</td></tr>{% endfor %}</table>{% endfor %}
+{% endblock %}

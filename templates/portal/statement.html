@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load humanize %}
+{% block content %}
+<h1>البيان الدوري للكميات: {{ e.name }}</h1>
+<p class="sub">ما ورد للمنشأة وما خرج منها في الفترة، مع المشتري والسعر ورقم الفاتورة، والرصيد الحالي (لائحة التفتيش م5 وم10). يُحسب من سجل التتبع مباشرة.</p>
+<form class="row card" method="get"><div><label>من</label><input type="date" name="from" value="{{ start|date:'Y-m-d' }}"></div><div><label>إلى</label><input type="date" name="to" value="{{ end|date:'Y-m-d' }}"></div><button>اعرض</button></form>
+{% if missing %}<div class="msg error">{{ missing }} عملية بيع بلا رقم فاتورة رسمية.</div>{% endif %}
+{% for p, r in rows %}<div class="card"><h2 style="margin-top:0">{{ p }}</h2><p>الوارد {{ r.in|intcomma }} · الخارج {{ r.out|intcomma }} · الرصيد الحالي {{ r.balance|intcomma }}</p>
+{% if r.sales %}<table><tr><th>التاريخ</th><th>المشتري</th><th>المحافظة</th><th>الكمية</th><th>السعر</th><th>الفاتورة</th></tr>
+{% for m in r.sales %}<tr><td>{{ m.at|date:"Y/m/d" }}</td><td>{{ m.to_est.name }}</td><td>{{ m.to_est.governorate }}</td><td>{{ m.quantity|intcomma }}</td><td>{{ m.unit_price|default:"—" }}</td><td>{% if m.invoice_no %}{{ m.invoice_no }}{% else %}<span class="red">بلا فاتورة</span>{% endif %}</td></tr>{% endfor %}</table>{% endif %}</div>
+{% empty %}<p class="mut">لا حركات في الفترة.</p>{% endfor %}
+{% if facility %}<form method="post" class="card">{% csrf_token %}<h2 style="margin-top:0">طلب إتلاف أصناف منتهية أو قريبة الانتهاء</h2>
+<p class="small mut">يُرسل للهيئة بكشف الأصناف، ويُنفذ الإتلاف بحضور النيابة وصحة البيئة والتجارة وعلى نفقة المنشأة.</p>
+<div class="row"><div><label>رقم التشغيلة</label><input name="batch" required></div><div><label>الكمية</label><input name="qty" type="number" required></div><button class="o">أرسل الطلب</button></div></form>
+{% if destructions %}<ul class="small">{% for d in destructions %}<li>{{ d.number }} — {% if d.done_at %}نُفذ {{ d.done_at|date:"Y/m/d" }}{% else %}بانتظار اللجنة{% endif %}</li>{% endfor %}</ul>{% endif %}{% endif %}
+{% endblock %}

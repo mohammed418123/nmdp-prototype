@@ -15,4 +15,7 @@
 <h2>اليقظة الدوائية والإيرادات</h2>
 <div class="grid"><div class="kpi"><b>{{ kpi.reports }}</b><span>بلاغات</span></div><div class="kpi {% if kpi.serious %}bad{% endif %}"><b>{{ kpi.serious }}</b><span>بلاغات خطيرة</span></div>
 <div class="kpi ok"><b>{{ kpi.fees|intcomma }}</b><span>رسوم محصلة (ريال)</span></div><div class="kpi warn"><b>{{ kpi.fines_due|intcomma }}</b><span>غرامات غير مسددة (ريال)</span></div></div>
+<h2>المخزون الاستراتيجي (أشهر التغطية)</h2>
+<table><tr><th>الصنف</th><th>الرصيد الوطني</th><th>الاستهلاك الشهري</th><th>أشهر التغطية</th></tr>{% for p, c in strategic %}<tr><td><a href="{% url 'portal:product' p.pk %}">{{ p }}</a></td><td>{{ c.stock|intcomma }}</td><td>{{ c.monthly|intcomma }}</td><td class="{% if c.short %}red{% endif %}">{{ c.months|default:"—" }}{% if c.short %} — أقل من الحد{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="mut">لا أصناف مصنفة استراتيجية.</td></tr>{% endfor %}</table>
+<p class="mut small">حافز المفتشين ({{ incentive_pct }}% من الغرامات المحصلة): {{ incentive|intcomma }} ريال.</p>
 {% endblock %}

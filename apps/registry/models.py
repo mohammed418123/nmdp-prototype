@@ -14,6 +14,9 @@ class Manufacturer(models.Model):
     country = models.CharField("البلد", max_length=80)
     agent = models.ForeignKey(Establishment, on_delete=models.PROTECT, related_name="principals",
                               verbose_name="الوكيل المعتمد")
+    # لائحة 333 م16: تسجيل الشركة صالح خمس سنوات ويُجدد خلال ستين يومًا من انتهائه
+    registered_on = models.DateField("تاريخ تسجيل الشركة", null=True, blank=True)
+    registration_expiry = models.DateField("انتهاء تسجيل الشركة", null=True, blank=True)
 
     class Meta:
         verbose_name = "شركة مصنعة"
@@ -88,6 +91,9 @@ class Product(models.Model):
     storage = models.CharField("ظروف الحفظ", max_length=120, default="أقل من 25 درجة مئوية")
     status = models.CharField("الحالة", max_length=20, choices=Status.choices, default=Status.UNDER_REVIEW)
     renewal_date = models.DateField("تاريخ التجديد", null=True, blank=True)
+    registered_on = models.DateField("تاريخ التسجيل", null=True, blank=True)
+    essential = models.BooleanField("في القائمة الوطنية للأدوية الأساسية", default=False)
+    strategic = models.BooleanField("ضمن المخزون الاستراتيجي", default=False)
     search_text = models.TextField(editable=False, blank=True)
 
     class Meta:

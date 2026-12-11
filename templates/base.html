@@ -12,6 +12,7 @@
   {% if me and me.is_facility_role %}
     <a href="{% url 'portal:facility' %}">لوحة المنشأة</a>
     <a href="{% url 'portal:facility_movement' %}">حركة الأدوية</a>
+    <a href="{% url 'portal:facility_statement' %}">البيان الدوري</a>
   {% elif me and me.role == 'inspector' %}
     <a href="{% url 'portal:inspector' %}">زياراتي</a>
   {% elif me %}
@@ -23,6 +24,10 @@
     <a href="{% url 'portal:recalls' %}">السحب</a>
     <a href="{% url 'portal:reports' %}">اليقظة الدوائية</a>
     <a href="{% url 'portal:pricing' %}">التسعير</a>
+    <a href="{% url 'portal:penalties' %}">المخالفات والغرامات</a>
+    <a href="{% url 'portal:seizures' %}">الضبط والإتلاف</a>
+    <a href="{% url 'portal:complaints' %}">الشكاوى والتظلمات</a>
+    <a href="{% url 'portal:renewals' %}">التجديد والإلغاء</a>
     <a href="{% url 'portal:dashboard' %}">اللوحات</a>
     {% if me.role == "auditor" or me.role == "admin" or me.role == "dg" or me.role == "head" %}<a href="{% url 'portal:audit' %}">سجل التدقيق</a>{% endif %}
   {% else %}

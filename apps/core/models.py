@@ -142,6 +142,12 @@ class Violation(models.Model):
     critical = models.BooleanField("حرجة", default=False)
     is_open = models.BooleanField("مفتوحة", default=True)
     created_at = models.DateTimeField(default=timezone.now)
+    # البند من جدول الجزاءات في اللائحة، ورقم التكرار، ومهلة التصحيح إن وُجدت
+    rule = models.ForeignKey("compliance.PenaltyRule", on_delete=models.PROTECT, null=True, blank=True,
+                             related_name="violations", verbose_name="بند الجزاء")
+    repeat_no = models.PositiveSmallIntegerField("رقم التكرار", default=1)
+    fix_by = models.DateField("آخر موعد للتصحيح", null=True, blank=True)
+    assessed_amount = models.PositiveIntegerField("الغرامة المحسوبة", null=True, blank=True)
 
     class Meta:
         verbose_name = "مخالفة"
@@ -154,6 +160,7 @@ class Fine(models.Model):
     amount = models.PositiveIntegerField("المبلغ")
     reason = models.CharField("السبب", max_length=200)
     paid_at = models.DateTimeField(null=True, blank=True)
+    waived_at = models.DateTimeField("أُعفي منها بقبول التظلم", null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

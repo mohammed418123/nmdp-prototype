@@ -3,12 +3,15 @@
 <div class="phone">
 <h1>{{ v.establishment.name }}</h1>
 <p class="sub">{{ v.get_kind_display }} · {{ v.establishment.get_kind_display }} · {{ v.establishment.governorate }}</p>
+{% if v.done_at %}<div class="card"><p>نُفذت الزيارة {{ v.done_at|date:"Y/m/d H:i" }}.</p>{% if v.violation %}<p class="small">{{ v.violation.article }}</p>{% endif %}</div>{% else %}
 <form method="post" class="card">{% csrf_token %}
 {% for i, item in items %}<label style="color:inherit;font-size:15px"><input type="checkbox" name="c{{ i }}" value="1"> {{ item }}</label>{% endfor %}
 <label>الملاحظات</label><textarea name="findings"></textarea>
-<label>مادة المخالفة (إن وُجدت)</label><input name="article" placeholder="مثال: م 12 — أدوية منتهية" style="width:100%">
-<label><input type="checkbox" name="critical" value="1"> مخالفة جسيمة</label>
-<label>الغرامة (ريال)</label><input name="fine" type="number" value="0">
-<p><button>احفظ المحضر</button></p></form>
+<label>المخالفة من جدول اللائحة (إن وُجدت)</label><select name="rule" style="width:100%"><option value="">—</option>{% for r in rules %}<option value="{{ r.pk }}">{{ r.title }} — {{ r.amount_text }}</option>{% endfor %}</select>
+<label>عدد الأصناف (للبنود المحسوبة عن كل صنف)</label><input name="items" type="number" value="1" min="1">
+<label>قيمة البضاعة بالريال (للبنود المحسوبة نسبة)</label><input name="value" type="number">
+<p class="small mut">يحسب النظام الغرامة ويضاعفها عند التكرار، والبنود التي لها مهلة تصحيح لا تصدر غرامتها إلا بعد المتابعة.</p>
+<p><button>احفظ المحضر</button></p></form>{% endif %}
+<p><a class="btn o" href="{% url 'portal:seize' v.pk %}">حرّر محضر ضبط وحجز</a></p>
 </div>
 {% endblock %}
