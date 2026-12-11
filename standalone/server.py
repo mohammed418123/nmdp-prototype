@@ -4,6 +4,7 @@
 ثم يشغّل الخادم على 127.0.0.1 فقط، فلا يصل إليه أحد من خارج الجهاز.
 """
 
+import io
 import os
 import socket
 import sys
@@ -26,15 +27,15 @@ def prepare(data_dir):
     django.setup()
     from django.core.management import call_command
     first = not Path(os.environ["NMDP_DB"]).exists()
-    call_command("migrate", interactive=False, verbosity=0)
+    call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
     if first:
-        call_command("seed_demo", verbosity=0)
+        call_command("seed_demo", verbosity=0, stdout=io.StringIO())
 
 
 def reset(data_dir):
     """يعيد البيانات الوهمية إلى بدايتها."""
     from django.core.management import call_command
-    call_command("seed_demo", verbosity=0)
+    call_command("seed_demo", verbosity=0, stdout=io.StringIO())
 
 
 def free_port(preferred=8765):

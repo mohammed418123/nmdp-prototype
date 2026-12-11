@@ -5,6 +5,10 @@ import sys
 import webbrowser
 from pathlib import Path
 
+for _name in ("stdout", "stderr"):  # النافذة بلا طرفية، فنوجّه المخرجات إلى لا شيء
+    if getattr(sys, _name) is None:
+        setattr(sys, _name, open(os.devnull, "w", encoding="utf-8"))
+
 if getattr(sys, "frozen", False):  # داخل حزمة PyInstaller
     ROOT = Path(sys._MEIPASS)
 else:
