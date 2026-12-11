@@ -85,8 +85,8 @@ def shoot(base, out):
                 page.goto(base + "/login/")
                 page.fill("input[name=username]", user)
                 page.fill("input[name=password]", "demo1234")
-                page.click("form [type=submit]")
-                page.wait_for_load_state("networkidle")
+                with page.expect_navigation():
+                    page.press("input[name=password]", "Enter")
             page.goto(base + url)
             page.wait_for_load_state("networkidle")
             page.screenshot(path=str(out / f"{name}.png"), full_page=True)
