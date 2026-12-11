@@ -12,18 +12,18 @@
   <div class="kpi {% if fines %}bad{% endif %}"><b>{{ fines|length }}</b><span>غرامات غير مسددة</span></div>
 </div>
 
-{% if pending_notices %}<h2 class="red">قرارات سحب تخصك</h2>
+{% if pending_notices %}<h2 class="red" id="recalls">قرارات سحب تخصك</h2>
 <table><tr><th>القرار</th><th>الدواء والتشغيلة</th><th>لديك</th><th>السبب</th><th></th></tr>
 {% for n in pending_notices %}<tr><td>{{ n.recall.number }} <span class="tag bad">{{ n.recall.get_grade_display }}</span></td><td>{{ n.recall.batch.product }} · {{ n.recall.batch.number }}</td>
 <td>{{ n.quantity_held|intcomma }} عبوة</td><td>{{ n.recall.reason }}</td>
-<td><form method="post" action="{% url 'portal:facility_ack' n.pk %}" class="row">{% csrf_token %}<input name="qty" type="number" value="{{ n.quantity_held }}" style="width:90px"><button>أوقفت البيع وأؤكد</button></form></td></tr>{% endfor %}</table>{% endif %}
+<td><form method="post" action="{% url 'portal:facility_ack' n.pk %}" class="row">{% csrf_token %}<input name="qty" type="number" value="{{ n.quantity_held }}" class="narrow"><button>أوقفت البيع وأؤكد</button></form></td></tr>{% endfor %}</table>{% endif %}
 
 {% if fines %}<div class="msg error">لديك غرامات غير مسددة ({% for f in fines %}{{ f.amount|intcomma }} ريال — {{ f.reason }}{% if not forloop.last %}، {% endif %}{% endfor %}). لا يُقبل منك طلب تجديد ترخيص قبل سدادها (BR-12).</div>{% endif %}
 
-<h2>خدمة جديدة</h2>
+<h2 id="services">خدمة جديدة</h2>
 <div class="row">{% for code, label in services %}<a class="btn o" href="{% url 'portal:facility_apply' code %}">{{ label }}</a>{% endfor %}</div>
 
-<h2>طلباتي</h2>
+<h2 id="apps">طلباتي</h2>
 <table><tr><th>الرقم</th><th>الخدمة</th><th>الموضوع</th><th>الحالة</th><th>آخر موعد للهيئة</th></tr>
 {% for a in apps %}<tr><td><a href="{% url 'portal:facility_app' a.pk %}">{{ a.number }}</a></td><td>{{ a.get_service_display }}</td><td>{{ a.title }}</td>
 <td><span class="tag {{ a.status }}">{{ a.get_status_display }}</span>{% if a.status == 'awaiting_applicant' %} <span class="small red">ردك مطلوب قبل {{ a.reply_deadline|date:"Y/m/d" }}</span>{% endif %}</td>
@@ -35,7 +35,7 @@
 <table><tr><th>الدواء</th><th>رقم التسجيل</th><th>الحالة</th><th>التجديد</th></tr>
 {% for p in products %}<tr><td>{{ p }}</td><td>{{ p.reg_no }}</td><td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td><td>{{ p.renewal_date|date:"Y/m/d"|default:"—" }}</td></tr>
 {% empty %}<tr><td colspan="4" class="mut">لا أصناف باسم المنشأة.</td></tr>{% endfor %}</table></div>
-<div><h2>رصيدي من التشغيلات (من سجل التتبع)</h2>
+<div><h2 id="stock">رصيدي من التشغيلات (من سجل التتبع)</h2>
 <table><tr><th>الدواء</th><th>التشغيلة</th><th>الكمية</th><th>الحالة</th></tr>
 {% for b, q in stock %}<tr><td>{{ b.product }}</td><td>{{ b.number }}</td><td>{{ q|intcomma }}</td><td><span class="tag {{ b.status }}">{{ b.get_status_display }}</span></td></tr>
 {% empty %}<tr><td colspan="4" class="mut">لا رصيد.</td></tr>{% endfor %}</table></div>

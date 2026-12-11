@@ -1,50 +1,57 @@
 {% load static %}<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}منصة الدواء الوطنية{% endblock %} — الهيئة العليا للأدوية</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6e4f">
+<title>{% block title %}{% if crumb %}{{ crumb.label }}{% else %}منصة الدواء الوطنية{% endif %}{% endblock %} — الهيئة العليا للأدوية</title>
 <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body>
+<body class="{% if nav_groups %}has-side{% endif %}">
+{% if nav_groups %}<input type="checkbox" id="navt" class="navt" aria-label="فتح القائمة">{% endif %}
 <header class="top">
-  <a class="brand" href="{% url 'portal:public' %}">منصة الدواء الوطنية</a>
-  <nav>
-  {% if me and me.is_facility_role %}
-    <a href="{% url 'portal:facility' %}">لوحة المنشأة</a>
-    <a href="{% url 'portal:facility_movement' %}">حركة الأدوية</a>
-    <a href="{% url 'portal:facility_statement' %}">البيان الدوري</a>
-  {% elif me and me.role == 'inspector' %}
-    <a href="{% url 'portal:inspector' %}">زياراتي</a>
-  {% elif me %}
-    <a href="{% url 'portal:inbox' %}">صندوق المهام</a>
-    <a href="{% url 'portal:committee' %}">اللجنة</a>
-    <a href="{% url 'portal:port' %}">المنفذ</a>
-    <a href="{% url 'portal:lab' %}">المختبر</a>
-    <a href="{% url 'portal:registry' %}">السجل الوطني</a>
-    <a href="{% url 'portal:recalls' %}">السحب</a>
-    <a href="{% url 'portal:reports' %}">اليقظة الدوائية</a>
-    <a href="{% url 'portal:pricing' %}">التسعير</a>
-    <a href="{% url 'portal:penalties' %}">المخالفات والغرامات</a>
-    <a href="{% url 'portal:seizures' %}">الضبط والإتلاف</a>
-    <a href="{% url 'portal:complaints' %}">الشكاوى والتظلمات</a>
-    <a href="{% url 'portal:renewals' %}">التجديد والإلغاء</a>
-    <a href="{% url 'portal:dashboard' %}">اللوحات</a>
-    {% if me.role == "auditor" or me.role == "admin" or me.role == "dg" or me.role == "head" %}<a href="{% url 'portal:audit' %}">سجل التدقيق</a>{% endif %}
-  {% else %}
+  {% if nav_groups %}<label for="navt" class="burger" aria-label="القائمة" title="القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></label>{% endif %}
+  <a class="brand" href="{{ nav_home }}"><span class="logo">+</span><span class="t">منصة الدواء الوطنية</span></a>
+  {% if crumb %}<span class="ptitle">{{ crumb.label }}</span>{% elif nav_groups %}<span class="ptitle">منصة الدواء الوطنية</span>{% endif %}
+  {% if not me %}
+  <nav class="pub">
     <a href="{% url 'portal:public' %}">تحقق من دوائك</a>
     <a href="{% url 'portal:public' %}#recalls">قرارات السحب</a>
     <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
-  {% endif %}
   </nav>
+  {% endif %}
   <div class="who">
-  {% if me %}{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}
-    · <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="o" style="padding:0 8px;font-size:12px">خروج</button></form>
-  {% else %}<a href="{% url 'portal:login' %}">دخول المنشآت والموظفين</a>{% endif %}
+  {% if me %}<span>{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</span>
+    <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="btn">خروج</button></form>
+  {% else %}<a class="btn" href="{% url 'portal:login' %}">دخول المنشآت والموظفين</a>{% endif %}
   </div>
 </header>
-<main>
+{% if nav_groups %}
+<label for="navt" class="scrim" aria-hidden="true"></label>
+<aside class="side" aria-label="القائمة الرئيسية">
+  <div class="me-card"><span class="av"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
+    <div><b>{{ me.full_name }}</b><small>{{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</small></div></div>
+  {% if me.is_facility_role %}<form class="find" action="{% url 'portal:public' %}">
+  {% elif me.role == 'inspector' %}<form class="find" action="{% url 'portal:inspector' %}">
+  {% else %}<form class="find" action="{% url 'portal:registry' %}">{% endif %}
+    <input name="q" type="search" placeholder="{% if me.is_facility_role or me.role == 'inspector' %}تحقق من دواء بالاسم أو التشغيلة{% else %}ابحث عن صنف في السجل{% endif %}" aria-label="بحث">
+    <button aria-label="بحث"><svg class="ic" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5"/></svg></button>
+  </form>
+  {% for g in nav_groups %}<div class="grp">{% if g.label %}<div class="glabel">{{ g.label }}</div>{% endif %}
+    {% for it in g.items %}<a class="nl{% if it.on %} on{% endif %}" href="{{ it.url }}"{% if it.on %} aria-current="page"{% endif %}>{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt" title="{{ it.hint }}">{{ it.count }}</b>{% endif %}</a>{% endfor %}
+  </div>{% endfor %}
+  <form class="out" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></form>
+</aside>
+{% endif %}
+<main><div class="wrap">
+{% if crumb and crumb.group %}<div class="crumb"><a href="{{ nav_home }}">الرئيسية</a> › {{ crumb.group }} › <a href="{{ crumb.url }}">{{ crumb.label }}</a></div>{% endif %}
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}
-</main>
+</div></main>
+<nav class="tabs" aria-label="أهم الشاشات">
+  {% for t in nav_tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}">{{ t.icon }}<span>{{ t.label }}</span>{% if t.count %}<b class="cnt">{{ t.count }}</b>{% endif %}</a>{% endfor %}
+  {% if nav_groups %}<label for="navt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span></label>
+  {% elif not me %}<a href="{% url 'portal:login' %}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>دخول</span></a>{% endif %}
+</nav>
+<script src="{% static 'js/app.js' %}" defer></script>
 </body>
 </html>

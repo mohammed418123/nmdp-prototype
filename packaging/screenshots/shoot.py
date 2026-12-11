@@ -27,35 +27,42 @@ sample = Sample.objects.first()
 recalled_batch = recall.batch if recall else Batch.objects.first()
 good_batch = Batch.objects.exclude(pk=recalled_batch.pk).first()
 
-# (اسم الملف, المستخدم أو None, الرابط, عرض الجوال؟)
+# (اسم الملف, المستخدم أو None, الرابط, إجراء قبل التصوير)  — كل شاشة تُصوَّر بمقاسي الهاتف والكمبيوتر
 SHOTS = [
-    ("01-البوابة-العامة", None, "/", False),
-    ("02-التحقق-من-دواء-سليم", None, f"/?q={good_batch.number}", False),
-    ("03-التحقق-من-دواء-مسحوب", None, f"/?q={recalled_batch.number}", False),
-    ("05-الدخول", None, "/login/", False),
-    ("06-بوابة-المنشأة", "noor", "/facility/", False),
-    ("07-طلب-المنشأة", "noor", f"/facility/app/{noor_app.pk}/", False),
-    ("08-حركة-الأدوية-للمخزن", "salam", "/facility/movements/", False),
-    ("09-صندوق-المهام", "head", "/staff/", False),
-    ("10-تفاصيل-طلب-عند-الهيئة", "head", f"/staff/app/{app_reg.pk}/", False),
-    ("11-لجنة-التسجيل", "c1", "/staff/committee/", False),
-    ("12-لوحة-المدير-التنفيذي", "dg", "/staff/dashboard/", False),
-    ("13-سجل-الأدوية", "head", "/staff/registry/", False),
-    ("14-بطاقة-صنف", "head", f"/staff/product/{product.pk}/", False),
-    ("15-التسعير", "head", "/staff/pricing/", False),
-    ("16-المنفذ", "port", "/staff/port/", False),
-    ("17-شحنة", "port", f"/staff/shipment/{shipment.pk}/", False),
-    ("18-المختبر", "lab1", "/staff/lab/", False),
-    ("19-عينة", "lab1", f"/staff/sample/{sample.pk}/", False),
-    ("20-تشغيلة-مسحوبة", "head", f"/staff/batch/{recalled_batch.pk}/", False),
-    ("21-قرار-السحب", "head", f"/staff/recall/{recall.pk}/" if recall else "/staff/recalls/", False),
-    ("22-اليقظة-الدوائية", "pv", "/staff/reports/", False),
-    ("23-سجل-التدقيق", "auditor", "/staff/audit/", False),
-    ("24-المفتش-على-الجوال", "inspector", "/inspector/", True),
-    ("25-البوابة-على-الجوال", None, f"/?q={recalled_batch.number}", True),
+    ("01-البوابة-العامة", None, "/", None),
+    ("02-تحقق-دواء-سليم", None, f"/?q={good_batch.number}", None),
+    ("03-تحقق-دواء-مسحوب", None, f"/?q={recalled_batch.number}", None),
+    ("04-الدخول", None, "/login/", None),
+    ("05-رئيسية-رئيس-القسم", "head", "/home/", None),
+    ("06-قائمة-رئيس-القسم-مفتوحة", "head", "/home/", "menu"),
+    ("07-رئيسية-المنفذ", "port", "/home/", None),
+    ("08-قائمة-المنفذ-مفتوحة", "port", "/home/", "menu"),
+    ("09-رئيسية-المالية", "finance", "/home/", None),
+    ("10-لوحة-المنشأة", "noor", "/facility/", None),
+    ("11-قائمة-المنشأة-مفتوحة", "noor", "/facility/", "menu"),
+    ("12-طلب-المنشأة", "noor", f"/facility/app/{noor_app.pk}/", None),
+    ("13-حركة-الأدوية", "salam", "/facility/movements/", None),
+    ("14-صندوق-المهام", "head", "/staff/", None),
+    ("15-تفاصيل-طلب", "head", f"/staff/app/{app_reg.pk}/", None),
+    ("16-لجنة-التسجيل", "c1", "/staff/committee/", None),
+    ("17-اللوحات-والمؤشرات", "dg", "/staff/dashboard/", None),
+    ("18-السجل-الوطني", "head", "/staff/registry/", None),
+    ("19-بطاقة-صنف", "head", f"/staff/product/{product.pk}/", None),
+    ("20-المنفذ", "port", "/staff/port/", None),
+    ("21-شحنة", "port", f"/staff/shipment/{shipment.pk}/", None),
+    ("22-المختبر", "lab1", "/staff/lab/", None),
+    ("23-عينة", "lab1", f"/staff/sample/{sample.pk}/", None),
+    ("24-قرار-سحب", "head", f"/staff/recall/{recall.pk}/" if recall else "/staff/recalls/", None),
+    ("25-اليقظة-الدوائية", "pv", "/staff/reports/", None),
+    ("26-المخالفات-والغرامات", "head", "/staff/penalties/", None),
+    ("27-الضبط-والإتلاف", "head", "/staff/seizures/", None),
+    ("28-الشكاوى", "head", "/staff/complaints/", None),
+    ("29-سجل-التدقيق", "auditor", "/staff/audit/", None),
+    ("30-زيارات-المفتش", "inspector", "/inspector/", None),
 ]
 if cert:
-    SHOTS.insert(5, ("05b-شهادة-تسجيل", None, f"/certificate/{cert.code}/", False))
+    SHOTS.insert(4, ("04b-شهادة-تسجيل", None, f"/certificate/{cert.code}/", None))
+SIZES = {"هاتف": ({"width": 412, "height": 915}, True), "كمبيوتر": ({"width": 1366, "height": 900}, False)}
 
 
 def check():
@@ -77,21 +84,31 @@ def shoot(base, out):
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for name, user, url, mobile in SHOTS:
-            size = {"width": 412, "height": 915} if mobile else {"width": 1366, "height": 900}
-            ctx = browser.new_context(viewport=size, device_scale_factor=2 if mobile else 1, is_mobile=mobile, has_touch=mobile, locale="ar")
-            page = ctx.new_page()
-            if user:
-                page.goto(base + "/login/")
-                page.fill("input[name=username]", user)
-                page.fill("input[name=password]", "demo1234")
-                with page.expect_navigation():
-                    page.press("input[name=password]", "Enter")
-            page.goto(base + url)
-            page.wait_for_load_state("networkidle")
-            page.screenshot(path=str(out / f"{name}.png"), full_page=True)
-            print("shot", name)
-            ctx.close()
+        for size_name, (size, mobile) in SIZES.items():
+            for name, user, url, action in SHOTS:
+                if action == "menu" and not mobile:
+                    continue  # القائمة في الكمبيوتر ظاهرة دائمًا
+                ctx = browser.new_context(viewport=size, device_scale_factor=2 if mobile else 1, is_mobile=mobile,
+                                          has_touch=mobile, locale="ar")
+                page = ctx.new_page()
+                if user:
+                    page.goto(base + "/login/")
+                    page.fill("input[name=username]", user)
+                    page.fill("input[name=password]", "demo1234")
+                    with page.expect_navigation():
+                        page.press("input[name=password]", "Enter")
+                page.goto(base + url)
+                page.wait_for_load_state("networkidle")
+                if action == "menu":
+                    page.click("label.burger")
+                    page.wait_for_timeout(400)
+                    page.screenshot(path=str(out / f"{name}-{size_name}.png"))
+                else:
+                    page.screenshot(path=str(out / f"{name}-{size_name}.png"), full_page=True)
+                # فحص آلي: لا شيء في الصفحة أعرض من الشاشة
+                wide = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                print("shot", name, size_name, "overflow" if wide > 2 else "ok", wide)
+                ctx.close()
         browser.close()
 
 

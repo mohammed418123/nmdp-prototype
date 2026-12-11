@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}الرئيسية{% endblock %}
+{% block content %}
+<div class="hello">
+  <div><h1>مرحبًا {{ me.full_name }}</h1><p class="sub">{{ me.get_role_display }}{% if me.governorate %} · {{ me.governorate.name }}{% endif %}</p></div>
+</div>
+
+<h2>ما ينتظرك الآن</h2>
+{% if nav_waiting %}
+<div class="waiting">
+  {% for it in nav_waiting %}<a href="{{ it.url }}"><b>{{ it.count }}</b><span>{{ it.hint }}<small>{{ it.label }}</small></span></a>{% endfor %}
+</div>
+{% else %}<div class="allgood">لا شيء ينتظرك في شاشاتك الآن.</div>{% endif %}
+
+{% for g in nav_groups %}{% if g.label %}
+<h2>{{ g.label }}</h2>
+<div class="tiles">
+  {% for it in g.items %}<a href="{{ it.url }}">{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt">{{ it.count }}</b>{% endif %}</a>{% endfor %}
+</div>
+{% endif %}{% endfor %}
+{% endblock %}

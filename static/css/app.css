@@ -5,14 +5,8 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:"Tajawal","Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.7}
 a{color:var(--blu);text-decoration:none}a:hover{text-decoration:underline}
-header.top{background:var(--g);color:#fff;padding:10px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-header.top .brand{font-weight:700;font-size:18px;color:#fff}
-header.top nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
-header.top nav a{color:#fff;padding:4px 10px;border-radius:6px;font-size:14px}
-header.top nav a:hover,header.top nav a.on{background:rgba(255,255,255,.18);text-decoration:none}
-header.top .who{font-size:13px;opacity:.9}
-header.top .who a{color:#fff;text-decoration:underline}
 main{max-width:1200px;margin:0 auto;padding:22px}
+
 h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15px;margin:14px 0 6px}
 .sub{color:var(--mut);margin:0 0 16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
@@ -57,19 +51,117 @@ label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
 .cert .qr svg{width:150px;height:150px}
 .pill-links a{display:inline-block;margin:3px;padding:2px 10px;border:1px solid var(--line);border-radius:20px;background:#fff;font-size:13px}
 .inline{display:inline}
-@media print{header.top,.noprint{display:none}body{background:#fff}main{padding:0}}
+input.narrow{width:115px}
+@media print{header.top,.side,.tabs,.crumb,.noprint{display:none!important}body{background:#fff;padding:0!important}main{padding:0;margin:0!important}}
 
-/* شاشات الجوال */
-@media (max-width:640px){
-  body{overflow-x:hidden}
-  main{padding:12px}
-  header.top{padding:8px 12px;gap:6px}
-  header.top nav{flex-basis:100%;overflow-x:auto;flex-wrap:nowrap}
-  header.top nav a{white-space:nowrap;font-size:13px}
-  .card{padding:12px}
-  table{display:block;overflow-x:auto;white-space:nowrap}
-  .row>*{flex:1 1 100%}
-  .row input,.row select{width:100%}
-  .steps span{min-width:88px;font-size:12px}
-  h1{font-size:20px}
+
+/* ===== الهيكل: شريط علوي + قائمة جانبية (كمبيوتر) / قائمة منزلقة وشريط سفلي (هاتف) ===== */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header.top{position:sticky;top:0;z-index:40;height:56px;background:var(--g);color:#fff;padding:0 18px;display:flex;align-items:center;gap:14px}
+header.top .brand{font-weight:700;font-size:17px;color:#fff;display:flex;align-items:center;gap:8px;white-space:nowrap}
+header.top .brand:hover{text-decoration:none}
+header.top .logo{width:30px;height:30px;border-radius:8px;background:#fff;color:var(--g);display:grid;place-items:center;font-size:20px;font-weight:700;line-height:1}
+header.top .ptitle{display:none;font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+header.top .pub{display:flex;gap:4px;flex:1}
+header.top .pub a{color:#fff;padding:6px 12px;border-radius:7px;font-size:14px}
+header.top .pub a:hover{background:rgba(255,255,255,.18);text-decoration:none}
+header.top .who{margin-inline-start:auto;font-size:13px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+header.top .who a{color:#fff}
+header.top .who .btn{background:#fff;color:var(--g);border-color:#fff;padding:5px 14px}
+.burger{display:none;width:42px;height:42px;margin-inline-start:-8px;border-radius:10px;place-items:center;cursor:pointer}
+.burger .ic{width:24px;height:24px}
+.burger:active{background:rgba(255,255,255,.18)}
+.navt{position:absolute;opacity:0;pointer-events:none}
+
+.side{position:fixed;top:56px;right:0;bottom:0;width:260px;background:#fff;border-left:1px solid var(--line);overflow-y:auto;padding:12px 10px 24px;z-index:30}
+.side .me-card{display:flex;gap:10px;align-items:center;padding:6px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.side .me-card .av{width:38px;height:38px;border-radius:50%;background:var(--g2);color:var(--g);display:grid;place-items:center;flex:none}
+.side .me-card b{display:block;font-size:14px;line-height:1.4}.side .me-card small{color:var(--mut);font-size:12px;line-height:1.4;display:block}
+.side form.find{display:flex;gap:6px;margin:0 4px 10px}
+.side form.find input{flex:1;min-width:0;padding:7px 10px}
+.side form.find button{padding:6px 10px}
+.side .glabel{font-size:12px;font-weight:700;color:var(--mut);padding:12px 10px 4px}
+.side a.nl{display:flex;align-items:center;gap:10px;min-height:42px;padding:6px 10px;border-radius:9px;color:var(--ink);font-size:14.5px}
+.side a.nl:hover{background:#f0f4f5;text-decoration:none}
+.side a.nl.on{background:var(--g2);color:var(--g);font-weight:700}
+.side a.nl span{flex:1}
+.cnt{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;display:inline-grid;place-items:center;font-weight:700;line-height:1}
+.side .out{margin:14px 4px 0;padding-top:12px;border-top:1px solid var(--line)}
+.side .out button{width:100%;background:#fff;color:var(--red);border-color:#f1c4c0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px}
+.scrim{display:none}
+body.has-side main{margin-right:260px;margin-left:0;max-width:none}
+body.has-side main>.wrap{max-width:1180px;margin:0 auto}
+.crumb{font-size:13px;color:var(--mut);margin:-6px 0 10px}
+.crumb a{color:var(--mut)}
+.tabs{display:none}
+
+/* ===== الصفحة الرئيسية للدور ===== */
+.hello{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.waiting{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));margin-bottom:8px}
+.waiting a{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-right:4px solid var(--amb);border-radius:12px;padding:14px;color:var(--ink)}
+.waiting a:hover{text-decoration:none;border-color:var(--amb)}
+.waiting a b{font-size:26px;color:var(--amb);line-height:1;min-width:34px;text-align:center}
+.waiting a span{font-size:14px;line-height:1.4}.waiting a small{display:block;color:var(--mut);font-size:12px}
+.allgood{background:var(--g2);color:var(--g);border-radius:12px;padding:14px 16px;margin-bottom:8px;font-weight:700}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr))}
+.tiles a{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);min-height:96px;position:relative}
+.tiles a:hover{text-decoration:none;border-color:var(--g);box-shadow:0 2px 8px rgba(11,110,79,.08)}
+.tiles a .ic{width:26px;height:26px;color:var(--g)}
+.tiles a span{font-weight:700;font-size:14.5px;line-height:1.4}
+.tiles a .cnt{position:absolute;top:10px;left:10px}
+
+/* ===== الهاتف والأجهزة اللوحية الصغيرة ===== */
+@media (max-width:900px){
+  body{overflow-x:hidden;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  header.top{padding:0 10px;gap:8px}
+  .burger{display:grid}
+  body.has-side header.top .brand .t{display:none}
+  header.top .ptitle{display:block}
+  header.top .pub{display:none}
+  body.has-side header.top .who{display:none}
+  .side{top:0;width:min(86vw,320px);transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 24px rgba(0,0,0,.18);z-index:60;padding-top:16px}
+  .navt:checked~.side{transform:none}
+  .navt:checked~.scrim{display:block;position:fixed;inset:0;background:rgba(15,25,30,.45);z-index:55}
+  body.has-side main{margin-right:0}
+  .crumb{display:none}
+  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;bottom:0;left:0;right:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+  .tabs a,.tabs label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;border-radius:10px;color:var(--mut);font-size:11.5px;line-height:1.25;text-align:center;cursor:pointer;position:relative;padding:2px}
+  .tabs a:hover{text-decoration:none}
+  .tabs .ic{width:23px;height:23px}
+  .tabs .on{color:var(--g);font-weight:700}
+  .tabs .on .ic{stroke-width:2.3}
+  .tabs .cnt{position:absolute;top:2px;left:calc(50% - 26px);min-width:18px;height:18px;font-size:11px;padding:0 5px}
 }
+@media (max-width:700px){
+  main{padding:12px}
+  h1{font-size:20px}h2{font-size:16px}
+  .card{padding:12px;border-radius:12px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi{padding:10px 12px}.kpi b{font-size:21px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tiles a{min-height:88px;padding:12px}
+  .waiting{grid-template-columns:1fr}
+  /* الحقول والأزرار بحجم مريح للمس، و16px حتى لا يكبّر الهاتف الصفحة عند الكتابة */
+  input,select,textarea,input.narrow{font-size:16px;min-height:44px;width:100%}
+  input[type=checkbox],input[type=radio]{width:auto;min-height:0;transform:scale(1.25);margin:0 4px}
+  .btn,button{min-height:44px;padding:8px 16px}
+  .row{gap:8px}.row>*{flex:1 1 100%}
+  .steps span{min-width:88px;font-size:12px}
+  /* الجداول تتحول إلى بطاقات: كل صف بطاقة، وكل خانة سطر عليه اسم عموده */
+  table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%}
+  table.rt{background:none}
+  table.rt thead,table.rt tr.hd{display:none}
+  table.rt tr{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:6px 12px}
+  table.rt tr.late{border-color:#f1c4c0;background:var(--red2)}
+  table.rt tr.late td{background:none}
+  table.rt td{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);text-align:left;white-space:normal}
+  table.rt td:last-child{border-bottom:0}
+  table.rt td::before{content:attr(data-label);color:var(--mut);font-size:13px;font-weight:700;text-align:right;flex:0 0 38%}
+  table.rt td[data-label=""]::before{display:none}
+  table.rt td[data-label=""]{justify-content:flex-start;text-align:right}
+  table.rt td:first-child{font-weight:700}
+  table.rt td form{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+  table:not(.rt){display:block;overflow-x:auto}
+  .cert{padding:18px}
+}
+[id]{scroll-margin-top:70px}

@@ -118,6 +118,7 @@ class Login(auth_views.LoginView):
 
 @login_required
 def home(request):
+    """الصفحة الأولى بعد الدخول: المنشأة والمفتش لكل منهما لوحته، وموظف الهيئة يرى ما ينتظره واختصارات شاشاته."""
     p = getattr(request.user, "profile", None)
     if p is None:
         return redirect("portal:public")
@@ -125,8 +126,7 @@ def home(request):
         return redirect("portal:facility")
     if p.role == "inspector":
         return redirect("portal:inspector")
-    return redirect({"port": "portal:port", "lab": "portal:lab", "pv": "portal:reports", "committee": "portal:committee",
-                     "finance": "portal:dashboard", "auditor": "portal:audit", "dg": "portal:dashboard"}.get(p.role, "portal:inbox"))
+    return render(request, "portal/home.html")
 
 
 # ---------- بوابة المنشآت ----------
