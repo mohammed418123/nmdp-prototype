@@ -25,11 +25,37 @@ def prepare(data_dir):
     os.environ["DJANGO_SECRET_KEY"] = secret.read_text()
     import django
     django.setup()
+    with _LOCK:
+        _migrate_and_seed(data_dir)
+
+
+_LOCK = threading.Lock()
+
+
+def _migrate_and_seed(data_dir):
+    """ينشئ الجداول ويحمّل البيانات الوهمية مرة واحدة.
+
+    إذا انقطع تشغيل سابق في منتصفه (إغلاق التطبيق أثناء التجهيز) تبقى قاعدة بيانات ناقصة،
+    فنحذفها ونبدأ من جديد بدل أن يتوقف التطبيق.
+    """
     from django.core.management import call_command
-    first = not Path(os.environ["NMDP_DB"]).exists()
-    call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
-    if first:
-        call_command("seed_demo", verbosity=0, stdout=io.StringIO())
+    from django.db import connections
+    db = Path(os.environ["NMDP_DB"])
+    done = data_dir / "seeded.ok"
+    for attempt in range(2):
+        try:
+            call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
+            if not done.exists():
+                call_command("seed_demo", verbosity=0, stdout=io.StringIO())
+                done.write_text("1")
+            return
+        except Exception:
+            if attempt:
+                raise
+            connections.close_all()
+            done.unlink(missing_ok=True)
+            for suffix in ("", "-journal", "-wal", "-shm"):
+                Path(str(db) + suffix).unlink(missing_ok=True)
 
 
 def reset(data_dir):

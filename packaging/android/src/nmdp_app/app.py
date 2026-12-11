@@ -29,6 +29,10 @@ LOADING = """<html dir="rtl"><body style="font-family:sans-serif;text-align:cent
 <h2>منصة الدواء الوطنية</h2><p>جارٍ تجهيز النظام… قد يستغرق التشغيل الأول دقيقة.</p></body></html>"""
 
 
+_STATE = {"url": None, "booting": False}
+_STATE_LOCK = threading.Lock()
+
+
 class NMDP(toga.App):
     def startup(self):
         self.main_window = toga.MainWindow(title="منصة الدواء الوطنية")
@@ -36,8 +40,26 @@ class NMDP(toga.App):
         self.main_window.content = self.view
         self.main_window.show()
         self.view.set_content("http://127.0.0.1/", LOADING)
+        loop = asyncio.get_event_loop()
+        # قد يعيد أندرويد إنشاء الواجهة والخادم يعمل؛ نشغّله مرة واحدة فقط في العملية
+        with _STATE_LOCK:
+            if _STATE["url"]:
+                self.view.url = _STATE["url"]
+                return
+            if _STATE["booting"]:
+                threading.Thread(target=self.wait_for_url, args=(loop,), daemon=True).start()
+                return
+            _STATE["booting"] = True
         # Django لا يعمل مع قاعدة البيانات داخل حلقة asyncio الخاصة بالواجهة، فنشغّله في خيط مستقل
-        threading.Thread(target=self.boot, args=(asyncio.get_event_loop(),), daemon=True).start()
+        threading.Thread(target=self.boot, args=(loop,), daemon=True).start()
+
+    def wait_for_url(self, loop):
+        import time
+        for _ in range(600):
+            if _STATE["url"]:
+                loop.call_soon_threadsafe(setattr, self.view, "url", _STATE["url"])
+                return
+            time.sleep(0.5)
 
     def boot(self, loop):
         try:
@@ -50,6 +72,7 @@ class NMDP(toga.App):
             server.start(port)
             server.wait_ready(port)
             url = f"http://127.0.0.1:{port}/"
+            _STATE["url"] = url
             loop.call_soon_threadsafe(setattr, self.view, "url", url)
         except Exception as e:  # يظهر الخطأ في الشاشة بدل أن يُغلق التطبيق بصمت
             import html
