@@ -70,9 +70,9 @@
 
 <div>
 <div class="card"><h2 style="margin-top:0">بيانات الطلب</h2>
-<table class="small">{% for k, v in app.data.items %}{% if k|first != '_' %}<tr><td class="mut">{{ k }}</td><td>{{ v }}</td></tr>{% endif %}{% endfor %}
+<table class="small">{% for k, v in data_rows %}<tr><td class="mut">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
 {% if invoice %}<tr><td class="mut">الفاتورة</td><td>{{ invoice.reference }} · {{ invoice.amount|intcomma }} ريال · {% if invoice.paid_at %}مسددة{% else %}غير مسددة{% endif %}</td></tr>{% endif %}</table></div>
-{% if reviews %}<div class="card"><h2 style="margin-top:0">توصيات المراحل</h2><ul>{% for r in reviews %}<li>{{ r.stage }}: <b>{{ r.get_recommendation_display }}</b> — {{ r.reviewer.profile.full_name }}{% if r.note %}: {{ r.note }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if reviews %}<div class="card"><h2 style="margin-top:0">توصيات المراحل</h2><ul>{% for r in reviews %}<li>{{ r.stage_label }}: <b>{{ r.get_recommendation_display }}</b> — {{ r.reviewer.profile.full_name }}{% if r.note %}: {{ r.note }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
 {% if clars %}<div class="card"><h2 style="margin-top:0">الاستيضاحات</h2>{% for c in clars %}<p><b>س:</b> {{ c.question }}<br>{% if c.answered_at %}<b>ج:</b> {{ c.answer }}{% else %}<span class="tag warn">لم ترد المنشأة بعد</span>{% endif %}</p>{% endfor %}</div>{% endif %}
 <div class="card"><h2 style="margin-top:0">سجل الطلب</h2><ul class="timeline">{% for e in events %}<li>{{ e.text }}<small>{{ e.at|date:"Y/m/d H:i" }}{% if e.user %} · {{ e.user.profile.full_name }}{% endif %}</small></li>{% endfor %}</ul></div>
 </div>

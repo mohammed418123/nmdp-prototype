@@ -13,12 +13,12 @@
 {% for row in rows %}<div class="card">
 <h2 style="margin-top:0">التشغيلة {{ row.b.number }} <span class="tag {{ row.b.status }}">{{ row.b.get_status_display }}</span></h2>
 <p>{{ row.b.quantity|intcomma }} عبوة · إنتاج {{ row.b.mfg_date|date:"Y/m/d" }} · انتهاء {{ row.b.exp_date|date:"Y/m/d" }} · المتبقي من الصلاحية {% widthratio row.b.remaining_fraction 1 100 %}%</p>
-<p class="small">توصية السحب: <b>{{ row.advice }}</b></p>
+<p class="small">توصية سحب العينة: <b>{{ row.advice.1 }}</b></p>
 <p>العينات: {% for s in row.samples %}<a href="{% url 'portal:sample' s.pk %}">{{ s.code }}</a> ({{ s.get_reason_display }}{% if s.result.approved %} — {% if s.result.conforming %}<span class="green">مطابقة</span>{% else %}<span class="red">غير مطابقة</span>{% endif %}{% elif s.result %} — بانتظار المراجعة{% else %} — في المختبر{% endif %}){% if not forloop.last %}، {% endif %}{% empty %}<span class="mut">لم تُسحب عينة</span>{% endfor %}</p>
 {% if row.b.status == 'awaiting' %}
   {% if row.blockers %}<div class="msg error">لا يمكن الإفراج الآن:<ul style="margin:4px 0">{% for code, why in row.blockers %}<li>{{ why }} ({{ code }})</li>{% endfor %}</ul></div>{% else %}<div class="msg success">لا مانع من الإفراج.</div>{% endif %}
   {% if me.role == 'port' %}<div class="row">
-  <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="sample"><input type="hidden" name="batch" value="{{ row.b.pk }}"><select name="reason">{% for k, l in reasons %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select><button class="o">اسحب عينة</button></form>
+  <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="sample"><input type="hidden" name="batch" value="{{ row.b.pk }}"><select name="reason">{% for k, l in reasons %}<option value="{{ k }}"{% if k == row.advice.0 %} selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="o">اسحب عينة</button></form>
   <form method="post">{% csrf_token %}<input type="hidden" name="action" value="release"><input type="hidden" name="batch" value="{{ row.b.pk }}"><button>أفرج وأصدر إذن الفسح</button></form>
   <form method="post" class="row">{% csrf_token %}<input type="hidden" name="action" value="hold"><input type="hidden" name="batch" value="{{ row.b.pk }}"><input name="note" placeholder="سبب الحجز"><button class="r">احجز</button></form></div>{% endif %}
 {% endif %}

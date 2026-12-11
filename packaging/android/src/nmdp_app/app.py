@@ -14,6 +14,14 @@ sys.path.insert(0, str(HERE / "nmdp"))  # كود النظام يُنسخ هنا 
 
 from standalone import server  # noqa: E402
 
+from . import updater  # noqa: E402
+
+try:  # يُكتب عند البناء: رقم هذه النسخة
+    from .buildinfo import BUILD
+except ImportError:
+    BUILD = 0
+os.environ["NMDP_BUILD"] = str(BUILD or "")
+
 
 def write_data_files(target):
     """يكتب القوالب والتنسيق المضمّنة إلى مجلد بيانات التطبيق."""
@@ -74,12 +82,42 @@ class NMDP(toga.App):
             url = f"http://127.0.0.1:{port}/"
             _STATE["url"] = url
             loop.call_soon_threadsafe(setattr, self.view, "url", url)
+            try:
+                self.check_update(loop)
+            except Exception:
+                pass  # التحقق من التحديث لا يوقف التطبيق أبدًا
         except Exception as e:  # يظهر الخطأ في الشاشة بدل أن يُغلق التطبيق بصمت
             import html
             import traceback
             msg = html.escape(traceback.format_exc())
             loop.call_soon_threadsafe(self.view.set_content, "http://127.0.0.1/",
                                       f"<pre dir='ltr' style='white-space:pre-wrap'>تعذّر التشغيل: {html.escape(str(e))}\n{msg}</pre>")
+
+    def check_update(self, loop):
+        """يسأل عن آخر نسخة بعد أن يعمل النظام. بلا إنترنت أو عند أي خطأ لا يظهر شيء."""
+        try:
+            found = updater.latest()
+        except Exception:
+            return
+        if not updater.newer_than(BUILD, found):
+            return
+        seen = Path(self.paths.data) / "update_offered.txt"
+        if seen.exists() and seen.read_text().strip() == str(found[0]):
+            return  # عُرضت هذه النسخة من قبل، فلا نكرر السؤال
+        seen.write_text(str(found[0]))
+        asyncio.run_coroutine_threadsafe(self.offer_update(*found), loop)
+
+    async def offer_update(self, build, url):
+        ok = await self.main_window.dialog(toga.ConfirmDialog(
+            "يتوفر تحديث للتطبيق",
+            f"النسخة {build} متاحة (نسختك الحالية {BUILD}).\n"
+            "نزّلها ثم افتح الملف واختر «تحديث»، فتُثبَّت فوق النسخة الحالية دون حذف بياناتك.\n\n"
+            "هل تريد تنزيل التحديث الآن؟"))
+        if ok:
+            try:
+                updater.open_in_browser(url)
+            except Exception as e:
+                await self.main_window.dialog(toga.InfoDialog("تعذّر فتح المتصفح", f"نزّل التحديث من هذا الرابط:\n{url}\n\n{e}"))
 
 
 def main():

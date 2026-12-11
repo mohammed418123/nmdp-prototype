@@ -14,6 +14,11 @@ files = {f.relative_to(root).as_posix(): base64.b64encode(f.read_bytes()).decode
 pathlib.Path("src/nmdp_app/datafiles.py").write_text("FILES = " + repr(files) + "\n")
 print(len(files), "data files embedded")
 PY
+# رقم النسخة يزيد مع كل بناء، فيقبل أندرويد النسخة الجديدة تحديثًا فوق القديمة (رقم أقل أو مساوٍ يُرفض)
+BUILD="${NMDP_BUILD:-0}"
+echo "BUILD = $BUILD" > src/nmdp_app/buildinfo.py
+sed -i -E "s/^version = \".*\"/version = \"1.${BUILD}.0\"/" pyproject.toml
+grep '^version' pyproject.toml
 pip install "briefcase>=0.3.20"
 briefcase create android --no-input
 # نسخة إصدار (غير قابلة للتصحيح) بدل نسخة التطوير
@@ -50,3 +55,6 @@ PW=$(cat "$KSDIR/pass")
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --min-sdk-version 24 \
   --out dist/NMDP.apk "$IN"
 "$SIGNER" verify --verbose --print-certs dist/NMDP.apk | grep -E "Verified|SHA-256"
+# تأكيد رقم النسخة داخل الملف
+AAPT2=$(ls "$(dirname "$SIGNER")"/aapt2 2>/dev/null || true)
+[ -n "$AAPT2" ] && "$AAPT2" dump badging dist/NMDP.apk | head -1 || true

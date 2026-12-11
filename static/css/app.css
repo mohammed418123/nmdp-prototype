@@ -68,8 +68,8 @@ header.top .pub a:hover{background:rgba(255,255,255,.18);text-decoration:none}
 header.top .who{margin-inline-start:auto;font-size:13px;display:flex;align-items:center;gap:10px;white-space:nowrap}
 header.top .who a{color:#fff}
 header.top .who .btn{background:#fff;color:var(--g);border-color:#fff;padding:5px 14px}
-.burger{display:none;width:42px;height:42px;margin-inline-start:-8px;border-radius:10px;place-items:center;cursor:pointer}
-.burger .ic{width:24px;height:24px}
+.burger{color:#fff;display:none;width:42px;height:42px;margin-inline-start:-8px;border-radius:10px;place-items:center;cursor:pointer}
+.burger .ic{width:26px;height:26px;stroke-width:2.2}
 .burger:active{background:rgba(255,255,255,.18)}
 .navt{position:absolute;opacity:0;pointer-events:none}
 
@@ -165,3 +165,4 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
   .cert{padding:18px}
 }
 [id]{scroll-margin-top:70px}
+.side .ver{color:var(--mut);font-size:12px;text-align:center;margin:10px 0 0}

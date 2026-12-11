@@ -182,6 +182,22 @@ class AuditLog(models.Model):
     object_id = models.CharField(max_length=60)
     detail = models.TextField(blank=True)
 
+    @property
+    def object_label(self):
+        """اسم نوع السجل بالعربية بدل اسمه البرمجي."""
+        names = {"Application": "طلب", "Attachment": "مرفق", "Event": "حدث", "Invoice": "فاتورة", "StageReview": "تقييم مرحلة",
+                 "Clarification": "استيضاح", "Vote": "صوت لجنة", "Decision": "قرار", "Certificate": "شهادة",
+                 "ImportPermit": "إذن استيراد", "Shipment": "شحنة", "Batch": "تشغيلة", "Sample": "عينة",
+                 "LabResult": "نتيجة تحليل", "Movement": "حركة دواء", "Recall": "قرار سحب", "RecallNotice": "إخطار سحب",
+                 "Alert": "تنبيه", "Report": "بلاغ", "InspectionVisit": "زيارة تفتيش", "SeizureLine": "صنف مضبوط"}
+        if self.object_type in names:
+            return names[self.object_type]
+        from django.apps import apps
+        for m in apps.get_models():
+            if m.__name__ == self.object_type:
+                return m._meta.verbose_name
+        return self.object_type
+
     class Meta:
         ordering = ["-at"]
         verbose_name = "قيد تدقيق"

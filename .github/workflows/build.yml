@@ -43,6 +43,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.nmdp-signing, key: nmdp-signing-v1 }
       - run: bash packaging/android/build_apk.sh
+        env: { NMDP_BUILD: "${{ github.run_number }}" }
       - uses: actions/upload-artifact@v4
         with: { name: android, path: packaging/android/dist/NMDP.apk }
   release:

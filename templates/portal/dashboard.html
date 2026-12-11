@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
 <h1>لوحات المؤشرات</h1>
-<p class="sub">تُحسب مباشرة من البيانات التشغيلية. في التشغيل الفعلي تُبنى على Superset بالمؤشرات الست في وثيقة التصميم.</p>
+<p class="sub">تُحسب مباشرة من البيانات التشغيلية. في التشغيل الفعلي تُبنى على أداة لوحات متخصصة بالمؤشرات الست في وثيقة التصميم.</p>
 <h2>أداء الخدمات</h2>
 <div class="grid"><div class="kpi"><b>{{ kpi.open }}</b><span>طلبات مفتوحة</span></div><div class="kpi {% if kpi.late %}bad{% endif %}"><b>{{ kpi.late }}</b><span>متأخرة عن المهلة</span></div></div>
 <table style="margin-top:10px"><tr><th>الخدمة</th><th>مفتوحة</th><th>معتمدة</th></tr>{% for l, o, a in by_service %}<tr><td>{{ l }}</td><td>{{ o }}</td><td>{{ a }}</td></tr>{% endfor %}</table>

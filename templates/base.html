@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b6e4f">
 <title>{% block title %}{% if crumb %}{{ crumb.label }}{% else %}منصة الدواء الوطنية{% endif %}{% endblock %} — الهيئة العليا للأدوية</title>
-<link rel="stylesheet" href="{% static 'css/app.css' %}">
+<link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ app_build|default:'1' }}">
 </head>
 <body class="{% if nav_groups %}has-side{% endif %}">
 {% if nav_groups %}<input type="checkbox" id="navt" class="navt" aria-label="فتح القائمة">{% endif %}
@@ -40,6 +40,7 @@
     {% for it in g.items %}<a class="nl{% if it.on %} on{% endif %}" href="{{ it.url }}"{% if it.on %} aria-current="page"{% endif %}>{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt" title="{{ it.hint }}">{{ it.count }}</b>{% endif %}</a>{% endfor %}
   </div>{% endfor %}
   <form class="out" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></form>
+  {% if app_build %}<p class="ver">نسخة التطبيق {{ app_build }}</p>{% endif %}
 </aside>
 {% endif %}
 <main><div class="wrap">
@@ -52,6 +53,6 @@
   {% if nav_groups %}<label for="navt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span></label>
   {% elif not me %}<a href="{% url 'portal:login' %}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>دخول</span></a>{% endif %}
 </nav>
-<script src="{% static 'js/app.js' %}" defer></script>
+<script src="{% static 'js/app.js' %}?v={{ app_build|default:'1' }}" defer></script>
 </body>
 </html>

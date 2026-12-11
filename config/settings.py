@@ -11,6 +11,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "demo-only-not-for-production-change-me")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+# رقم نسخة التطبيق (يُضبط عند بناء نسخة الهاتف)
+APP_BUILD = os.environ.get("NMDP_BUILD", "")
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0,testserver").split(",")
 
 INSTALLED_APPS = [

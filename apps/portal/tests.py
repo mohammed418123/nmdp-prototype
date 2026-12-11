@@ -60,6 +60,7 @@ class Navigation(DemoData):
             t = tabs(c.get("/home/", follow=True).content.decode())
             self.assertLessEqual(len(t), 5, name)
             self.assertEqual(t[-1], "القائمة", name)
+            self.assertTrue(all(len(x) <= 12 for x in t), t)  # تتسع في سطر واحد
         t = tabs(Client().get("/").content.decode())
         self.assertEqual(t, ["تحقق", "السحب", "أبلغ", "دخول"])
 

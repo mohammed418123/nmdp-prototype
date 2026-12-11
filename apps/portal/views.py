@@ -232,8 +232,39 @@ def facility_movement(request):
 
 # ---------- بوابة الموظفين ----------
 
+DATA_LABELS = {
+    "trade_name": "الاسم التجاري", "strength": "التركيز", "form": "الشكل الصيدلاني", "pack": "العبوة",
+    "dispense": "فئة الصرف", "route": "مسار التسجيل", "substance_id": "المادة الفعالة", "site_id": "موقع التصنيع",
+    "shelf_life_months": "مدة الصلاحية (شهر)", "quantity": "الكمية المطلوبة", "port": "منفذ الدخول", "supplier": "المورّد",
+    "cif_usd": "سعر الشراء شاملًا الشحن والتأمين (دولار)", "origin_price": "السعر في بلد المنشأ",
+    "reference_prices": "الأسعار في الدول المرجعية", "exceptional": "طلب استثنائي",
+}
+
+
+def _data_rows(app):
+    """بيانات الطلب بأسماء عربية، والمعرّفات تُعرض بأسمائها."""
+    rows = []
+    for k, v in (app.data or {}).items():
+        if k.startswith("_"):
+            continue
+        if k == "substance_id":
+            v = ActiveSubstance.objects.filter(pk=v).first() or v
+        elif k == "site_id":
+            v = ManufacturingSite.objects.filter(pk=v).select_related("manufacturer").first() or v
+        elif k == "dispense":
+            v = dict(Product.Dispense.choices).get(v, v)
+        elif isinstance(v, bool):
+            v = "نعم" if v else "لا"
+        rows.append((DATA_LABELS.get(k, k), v))
+    return rows
+
+
 def _app_ctx(app):
-    return {"events": app.events.select_related("user__profile"), "reviews": app.reviews.select_related("reviewer__profile"),
+    names = dict(app.stages)
+    reviews = list(app.reviews.select_related("reviewer__profile"))
+    for r in reviews:
+        r.stage_label = names.get(r.stage, r.stage)
+    return {"events": app.events.select_related("user__profile"), "reviews": reviews, "data_rows": _data_rows(app),
             "clars": app.clarifications.all(), "attachments": app.attachments.all(), "decisions": app.decisions.all(),
             "certs": app.certificates.all(), "steps": _steps(app), "invoice": getattr(app, "invoice", None)}
 

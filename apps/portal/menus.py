@@ -182,6 +182,13 @@ PUBLIC_TABS = [("تحقق", "portal:public", "", "search"), ("السحب", "port
                ("أبلغ", "portal:public", "#report", "chat")]
 
 
+# أسماء قصيرة للشريط السفلي في الهاتف حتى لا ينكسر الاسم على سطرين
+TAB_SHORT = {"inbox": "المهام", "committee": "اللجنة", "registry": "السجل", "renewals": "التجديد",
+             "recalls": "السحب", "reports": "اليقظة", "penalties": "المخالفات", "seizures": "الضبط",
+             "complaints": "الشكاوى", "dashboard": "اللوحات", "audit": "التدقيق", "fac_home": "الرئيسية",
+             "fac_new": "طلب جديد", "fac_move": "الحركة", "fac_stmt": "البيان", "check": "افحص عبوة", "verify": "تحقق"}
+
+
 def _item(key, user, role, current, with_count=True):
     label, url, ic, match, counter, hint, *frag = ITEMS[key]
     n = counter(user, role) if (counter and with_count) else 0
@@ -223,5 +230,7 @@ def build(request):
                 crumb = {"group": g, "label": it["label"], "url": it["url"]}
         built.append({"label": g, "items": items})
     tab_items = [dict(seen[k]) if k in seen else _item(k, u, role, current) for k in tabs]
+    for t in tab_items:
+        t["label"] = TAB_SHORT.get(t["key"], t["label"])
     return {"nav_groups": built, "nav_tabs": tab_items, "crumb": crumb, "nav_home": tab_items[0]["url"],
             "nav_waiting": [it for it in seen.values() if it["count"]]}
