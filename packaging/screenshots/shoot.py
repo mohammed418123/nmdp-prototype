@@ -109,6 +109,27 @@ def shoot(base, out):
                 wide = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
                 print("shot", name, size_name, "overflow" if wide > 2 else "ok", wide)
                 ctx.close()
+        # هاتف صغير (عرض 320): فحص فقط، بلا صور — هل يخرج شيء عن عرض الشاشة؟
+        for name, user, url, action in SHOTS:
+            if action:
+                continue
+            ctx = browser.new_context(viewport={"width": 320, "height": 640}, is_mobile=True, has_touch=True, locale="ar")
+            page = ctx.new_page()
+            if user:
+                page.goto(base + "/login/")
+                page.fill("input[name=username]", user)
+                page.fill("input[name=password]", "demo1234")
+                with page.expect_navigation():
+                    page.press("input[name=password]", "Enter")
+            page.goto(base + url)
+            page.wait_for_load_state("networkidle")
+            wide = page.evaluate("""() => { const W = window.innerWidth; const out = [];
+                document.querySelectorAll('body *').forEach(e => { const r = e.getBoundingClientRect();
+                  if (r.width && (r.right > W + 2 || r.left < -2) && !e.closest('.side') && getComputedStyle(e).position !== 'fixed')
+                    out.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+                return out.slice(0, 5); }""")
+            print("small", name, "overflow " + " | ".join(wide) if wide else "ok")
+            ctx.close()
         browser.close()
 
 
