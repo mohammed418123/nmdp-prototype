@@ -10,7 +10,7 @@ author = "NMDP"
 formal_name = "منصة الدواء الوطنية"
 description = "نموذج تجريبي لنظام الهيئة العليا للأدوية"
 sources = ["src/nmdp_app"]
-requires = ["Django>=5.2,<7", "djangorestframework>=3.15", "qrcode>=7.4", "waitress>=3.0"]
+requires = ["Django>=5.2,<7", "djangorestframework>=3.15", "qrcode>=7.4", "waitress>=3.0", "tzdata"]
 
 [tool.briefcase.app.nmdp_app.android]
 requires = ["toga-android~=0.5"]

@@ -4,3 +4,4 @@ qrcode>=7.4
 psycopg[binary]>=3.2   # عند التشغيل على PostgreSQL
 gunicorn>=22           # للتشغيل في الحاوية
 waitress>=3.0           # خادم النسختين المستقلتين (ويندوز وأندرويد)
+tzdata>=2024.1
