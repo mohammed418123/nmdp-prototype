@@ -311,4 +311,4 @@ class Command(BaseCommand):
         branch = Branch.objects.create(name="فرع تجريبي", area=noor.governorate, code="SAMPLE", address="عنوان افتراضي")
         for user, right in [("reception", "create"), ("head", "review"), ("dg", "approve")]:
             Grant.objects.create(user=U[user], branch=branch, start=today, end=d(30),
-                reference="محاكاة للتجربة", export=user=="dg", revoke=user=="dg", **{right: True})
+                reference="محاكاة للتجربة", export=user=="dg", revoke=user=="dg", dispatch=user=="reception", **{right: True})

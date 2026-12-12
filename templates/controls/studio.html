@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% block content %}
+<style>
+.hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:18px;align-items:start}.hub section{min-width:0}.hub select,.hub input:not([type=hidden]),.hub textarea{width:100%;margin:5px 0}.grant,.slot,.totals{display:flex;align-items:center;gap:8px;justify-content:space-between}.grant select{width:46%}.slot{padding:6px 9px;border-bottom:1px solid #d3e2df;background:white;color:#133f37;cursor:grab}.slot span{flex:1}.slot button{padding:4px 11px}.totals{flex-wrap:wrap;margin:16px 0}.totals div{flex:1 0 130px;border-inline-start:3px solid #098368;padding:6px 12px}.totals b{display:block;font-size:24px}.preview{text-align:center;padding:16px;border:1px solid #b8cfc7;background:white;color:#123b31;margin:12px 0}.preview p{white-space:pre-line;overflow-wrap:anywhere}
+</style>
+<h1>مركز التحكم</h1>
+<div class="totals">{% for k,n in totals %}<div>{{ k }}<b>{{ n }}</b></div>{% endfor %}</div>
+{% if not ready %}<p>أكمل عنوان التحقق في إعدادات الهيئة قبل إصدار التصاريح.</p>{% endif %}
+<p style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn" href="/admin/controls/checklist/">نماذج التفتيش</a><a class="btn" href="/admin/controls/regulation/">المطابقة التشريعية</a><a class="btn" href="/admin/controls/mandate/">تكليف المفتشين</a><a class="btn" href="/admin/core/profile/">الملفات الوظيفية</a></p>
+<div class="hub">
+<section class="card"><h2>صلاحيات الحساب</h2>
+<form method="get"><label>اختر المستخدم<select name="user" onchange="this.form.submit()">{% for u in users %}<option value="{{ u.pk }}" {% if who == u %}selected{% endif %}>{{ u.username }} · {{ u.profile.full_name }}</option>{% endfor %}</select></label><noscript><button>اختيار</button></noscript></form>
+<p>الدور الحالي • {{ who.profile.get_role_display|default:"دون دور وظيفي" }}</p>
+<p>تقيّد هذه الخيارات صلاحيات الدور في البوابة. يظل إصدار التصاريح مشروطًا بالتفويض.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="task" value="access"><input type="hidden" name="uid" value="{{ who.pk }}">
+{% for key,label,value in rights %}<label class="grant">{{ label }}<select name="{{ key }}"><option value="role">حسب الدور</option><option value="read" {% if value == "read" %}selected{% endif %}>عرض فقط</option><option value="off" {% if value == "off" %}selected{% endif %}>منع</option></select></label>{% endfor %}
+{% if record %}<p>آخر تغيير • {{ record.reason }}</p>{% endif %}
+<label>سبب التغيير<input name="reason" maxlength="250" required></label><button>حفظ صلاحيات الحساب</button></form>
+<h3>إصدارات قالب النقل</h3>{% for v in versions %}<p>{{ v.pk }} · {{ v.title }} · {{ v.author.username }} · {{ v.created|date:"Y/m/d H:i" }}</p>{% empty %}القالب الافتراضي{% endfor %}</section>
+<section class="card"><h2>تصميم تصريح النقل</h2><p>اسحب الصفوف أو استخدم الأسهم لتغيير ترتيبها في Word وPDF. سيبقى ترتيب التصاريح السابقة محفوظًا.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="task" value="layout"><input type="hidden" name="version" value="{{ layout.version }}">
+<label>عنوان المستند<input id="heading" name="title" required maxlength="120" value="{{ layout.title }}"></label>
+<label>نص تمهيدي<textarea id="intro" name="intro" maxlength="400">{{ layout.intro }}</textarea></label>
+<div class="preview">{% if office.logo %}<img src="{{ office.logo }}" height="48">{% endif %}<div>{{ office.name }}</div><h3 id="headText"></h3><p id="bodyText"></p>
+<div id="slots">{% for id,label in fields %}<div class="slot" draggable="true"><input type="hidden" name="field" value="{{ id }}"><span>{{ label }}</span><button type="button" aria-label="رفع {{ label }}">↑</button><button type="button" aria-label="خفض {{ label }}">↓</button></div>{% endfor %}</div><small>معاينة ترتيب الحقول • للاختبار</small></div>
+<button>اعتماد إصدار تجريبي جديد</button></form></section></div>
+<script>
+(()=>{for(const [src,dst] of [['heading','headText'],['intro','bodyText']]){let a=document.getElementById(src);a.oninput=()=>document.getElementById(dst).textContent=a.value;a.oninput()}
+let drag;for(const row of document.querySelectorAll('.slot')){const [up,down]=row.querySelectorAll('button');up.onclick=()=>row.previousElementSibling?.before(row);down.onclick=()=>row.nextElementSibling?.after(row);row.ondragstart=()=>drag=row;row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();if(drag&&row!==drag)row.before(drag)};row.ondragend=()=>drag=null}})()
+</script>
+{% endblock %}

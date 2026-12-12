@@ -36,6 +36,11 @@ def allowed(p, user):
         result += ["إصدار", "رفض"]
     if p.state == "صادر" and user.pk != p.author_id and g.filter(revoke=True).exists():
         result += ["إلغاء"]
+    if g.filter(dispatch=True).exists():
+        if p.state == "صادر" and p.expires >= localdate():
+            result.append("بدء النقل")
+        if p.state == "قيد التنفيذ":
+            result.append("تأكيد الوصول")
     if (
         p.state == "معاد للاستكمال"
         and user.pk == p.author_id
@@ -61,9 +66,13 @@ def validate(p):
         for b in Batch.objects.select_for_update().filter(pk__in=ids).order_by("pk")
     }
     used = {}
-    for lines in Permit.objects.filter(
-        source=p.source, state="صادر", expires__gte=day
-    ).values_list("lines", flat=True):
+    for lines in (
+        Permit.objects.filter(
+            source=p.source, state__in=["صادر", "قيد التنفيذ"], expires__gte=day
+        )
+        .exclude(pk=p.pk)
+        .values_list("lines", flat=True)
+    ):
         for r in lines:
             used[r["batch"]] = used.get(r["batch"], 0) + r["qty"] + r["bonus"]
     rows = []
@@ -103,6 +112,37 @@ def step(user, pk, action, note="", expires=None):
         raise PermissionDenied
     if action in ("إرجاع", "رفض", "إلغاء") and not note.strip():
         raise ValidationError("اكتب السبب")
+    if action in ("بدء النقل", "تأكيد الوصول"):
+        if not note.strip():
+            raise ValidationError("أدخل مرجع إثبات التحرك أو الاستلام")
+        if action == "بدء النقل":
+            validate(p)
+        else:
+            from apps.supply.models import Movement
+            from django.db.models import Sum
+
+            actual = (
+                Movement.objects.filter(
+                    from_est=p.source,
+                    to_est=p.target,
+                    invoice_no=p.invoice,
+                    kind="sale",
+                    at__gte=p.snapshot["started"],
+                )
+                .values("batch_id")
+                .annotate(total=Sum("quantity"))
+            )
+            if {r["batch_id"]: r["total"] for r in actual} != {
+                r["batch"]: r["qty"] + r["bonus"] for r in p.lines
+            }:
+                raise ValidationError(
+                    "لا تتطابق حركات الفاتورة المسجلة بعد بدء النقل مع التشغيلات والكميات شاملة البونص"
+                )
+        from django.utils.timezone import now
+
+        p.snapshot["started" if action == "بدء النقل" else "received"] = (
+            now().isoformat()
+        )
     if action == "مراجعة":
         validate(p)
         p.reviewer = user
@@ -125,7 +165,10 @@ def step(user, pk, action, note="", expires=None):
         seq.save()
         p.number = f"{key}/{seq.counter:06d}"
         p.expires = expires
+        from .studio import current
+
         p.snapshot = dict(
+            layout=current(),
             office=model_to_dict(o),
             logo=o.logo,
             branch=p.branch.name,
@@ -141,6 +184,8 @@ def step(user, pk, action, note="", expires=None):
             url=o.verify_base.rstrip("/") + "/controls/verify/" + str(p.token) + "/",
         )
     p.state = {
+        "بدء النقل": "قيد التنفيذ",
+        "تأكيد الوصول": "مكتمل التنفيذ",
         "إصدار": "صادر",
         "مراجعة": "تمت المراجعة",
         "إرجاع": "معاد للاستكمال",

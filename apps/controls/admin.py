@@ -32,6 +32,7 @@ class Grants(Tracked):
         "review",
         "approve",
         "revoke",
+        "dispatch",
         "export",
     ]
     list_filter = ["branch", "active", "user"]
@@ -71,3 +72,13 @@ class ChecklistAdmin(Tracked):
             if obj
             else ()
         )
+
+
+from .models import Regulation
+
+
+@admin.register(Regulation)
+class Regulations(Tracked):
+    list_display = ["reference", "title", "operation", "role", "status", "effective"]
+    list_filter = ["status", "role"]
+    search_fields = ["reference", "title", "note", "operation"]

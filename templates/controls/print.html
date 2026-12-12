@@ -2,7 +2,8 @@
 <style>
 @page{size:A4;margin:20mm 16mm 23mm;@top-center{content:"نموذج تجريبي • غير صالح للاستخدام الرسمي";color:#9e352b;font-size:10pt}@bottom-center{content:counter(page) " / " counter(pages);font-size:9pt}}
 body{font:11pt "DejaVu Sans";color:#143746}header{padding:10px;border-bottom:3px solid #186455}img{float:left;width:25mm;height:25mm;object-fit:contain}h2{text-align:center;color:#186455}table{border-collapse:collapse;width:100%}tr{break-inside:avoid}td,th{padding:5px;border:1px solid #b4c8c8;overflow-wrap:anywhere}th{background:#eaf4ef;text-align:right}footer{margin-top:12px;padding:10px;font-size:9pt}section{break-before:page}
-</style><header>{% if s.logo %}<img src="{{ s.logo }}">{% endif %}الجمهورية اليمنية<br>{{ o.ministry }}<br><b>{{ o.name }}</b><br>{{ s.branch }}</header>
-<h2>{{ title }}</h2><table>{% for key,value in info %}<tr><th>{{ key }}</th><td dir="auto">{{ value }}</td></tr>{% endfor %}</table>
-<footer><img src="data:image/png;base64,{{ qr }}">امسح الرمز للتحقق من حالة التصريح التجريبي.<p>{{ footer }}</p></footer>
-<section><h2>كشف التشغيلات • <bdi>{{ info.0.1 }}</bdi></h2><table><thead><tr>{% for h in head %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section></html>
+@media print{button{display:none}}@media screen{body{margin:auto;padding:1em;max-width:800px}button{padding:12px;background:#125944;color:white;border:none;border-radius:8px}}
+</style>{% if interactive %}<strong>{{ warning }}</strong> <button onclick="window.print()">طباعة أو حفظ PDF</button>{% endif %}<header>{% if s.logo %}<img src="{{ s.logo }}">{% endif %}الجمهورية اليمنية<br>{{ o.ministry }}<br><b>{{ o.name }}</b><br>{{ s.branch }}</header>
+<h2>{{ title|linebreaksbr }}</h2><table>{% for key,value in info %}<tr><th>{{ key }}</th><td dir="auto">{{ value }}</td></tr>{% endfor %}</table>
+<footer><img src="data:image/{% if interactive %}svg+xml{% else %}png{% endif %};base64,{{ qr }}">امسح الرمز للتحقق من حالة التصريح التجريبي.<p>{{ footer }}</p></footer>
+<section><h2>كشف التشغيلات • <bdi>{{ number }}</bdi></h2><table><thead><tr>{% for h in head %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section></html>

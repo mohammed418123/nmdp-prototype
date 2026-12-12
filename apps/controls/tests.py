@@ -217,3 +217,97 @@ class Transport(DemoData):
         p.refresh_from_db()
         self.assertEqual(p.plate, "555")
         self.assertEqual(p.state, "مقدم")
+
+    def test_access_api_and_portal(self):
+        from .models import Access
+        from rest_framework.authtoken.models import Token
+
+        u = U("noor")
+        row = Access.objects.create(
+            user=u, reason="اختبار", limits={"applications": "off"}
+        )
+        token, _ = Token.objects.get_or_create(user=u)
+        headers = {"HTTP_AUTHORIZATION": "Token " + token.key}
+        self.assertEqual(
+            self.client.get("/api/v1/applications", **headers).status_code, 403
+        )
+        row.limits = {"applications": "read"}
+        row.save()
+        self.assertEqual(
+            self.client.get("/api/v1/applications", **headers).status_code, 200
+        )
+        self.assertEqual(
+            self.client.post("/api/v1/applications", {}, **headers).status_code, 403
+        )
+        self.client.force_login(U("reception"))
+        Access.objects.create(
+            user=U("reception"), reason="اختبار", limits={"transport": "off"}
+        )
+        self.assertEqual(self.client.get("/controls/").status_code, 403)
+        self.assertEqual(self.client.post("/controls/new/", self.data).status_code, 403)
+
+    def test_designer(self):
+        self.client.force_login(U("admin"))
+        self.assertContains(self.client.get("/controls/studio/"), "تصميم تصريح النقل")
+        data = dict(
+            task="layout",
+            title="طلب تجريبي",
+            intro="للاختبار",
+            field=list(reversed(range(15))),
+            version=0,
+        )
+        self.client.post("/controls/studio/", data)
+        p = self.issue()
+        self.assertEqual(p.snapshot["layout"]["title"], "طلب تجريبي")
+        self.client.force_login(U("dg"))
+        xml = (
+            ZipFile(BytesIO(self.client.get(f"/controls/{p.pk}/file/docx/").content))
+            .read("word/document.xml")
+            .decode()
+        )
+        self.assertLess(xml.index("اعتماد تجريبي"), xml.index("رقم التصريح"))
+        self.assertTrue(
+            self.client.get(f"/controls/{p.pk}/file/pdf/").content.startswith(b"%PDF")
+        )
+
+    def test_dispatch(self):
+        from apps.supply.models import Movement
+
+        p = self.issue()
+        u = U("reception")
+        Grant.objects.filter(user=u).update(dispatch=True)
+        step(u, p.pk, "بدء النقل", "مرجع التحرك")
+        with self.assertRaises(ValidationError):
+            step(u, p.pk, "تأكيد الوصول", "تجربة")
+        Movement.objects.create(
+            from_est=self.src,
+            to_est=self.dst,
+            kind="sale",
+            invoice_no=p.invoice,
+            batch=self.b,
+            quantity=12,
+        )
+        p = step(u, p.pk, "تأكيد الوصول", "سند استلام")
+        self.assertEqual(p.state, "مكتمل التنفيذ")
+        with self.assertRaises(PermissionDenied):
+            step(u, p.pk, "بدء النقل", "تكرار")
+
+    def test_print_and_studio_policy(self):
+        from .policy import AREAS
+
+        self.client.force_login(U("admin"))
+        who = U("inspector")
+        data = {k: "role" for k in AREAS}
+        data.update(
+            task="access", uid=who.pk, reason="مراجعة نطاق الفرع", inspect="off"
+        )
+        self.assertEqual(
+            self.client.post(f"/controls/studio/?user={who.pk}", data).status_code, 302
+        )
+        self.client.force_login(who)
+        self.assertEqual(self.client.get("/inspector/").status_code, 403)
+        p = self.issue()
+        self.client.force_login(U("dg"))
+        result = self.client.get(f"/controls/{p.pk}/file/print/")
+        self.assertContains(result, "data:image/svg+xml;base64,")
+        self.assertContains(result, p.number)

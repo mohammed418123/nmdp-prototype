@@ -3,9 +3,9 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = SPECPATH + "/../.."
 datas = [(ROOT + "/templates", "templates"), (ROOT + "/static", "static")]
-for app in ("core", "registry", "workflow", "supply", "compliance", "portal", "api"):
+for app in ("core", "registry", "workflow", "supply", "compliance", "controls", "portal", "api"):
     datas.append((f"{ROOT}/apps/{app}/migrations", f"apps/{app}/migrations"))
-datas += collect_data_files("django") + collect_data_files("rest_framework")
+datas += collect_data_files("docx") + collect_data_files("django") + collect_data_files("rest_framework")
 import os, sys
 sys.path.insert(0, ROOT)
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")

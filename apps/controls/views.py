@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, render, redirect
 from django.utils.timezone import localdate
-from apps.core.models import audit
+from apps.core.models import audit, AuditLog
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
 from .service import grants, available, allowed, step, validate
@@ -182,6 +182,9 @@ def detail(request, pk):
         dict(
             p=p,
             rows=data,
+            history=AuditLog.objects.filter(
+                object_type="Permit", object_id=str(p.pk)
+            ).order_by("at"),
             actions=allowed(p, request.user),
             export=grants(request.user).filter(branch=p.branch, export=True).exists(),
         ),
@@ -198,7 +201,9 @@ def verify(request, token):
             issuer=p.snapshot["branch"],
             expires=p.expires,
             status=(
-                "منتهي" if p.state == "صادر" and p.expires < localdate() else p.state
+                "منتهي"
+                if p.state in ("صادر", "قيد التنفيذ") and p.expires < localdate()
+                else p.state
             ),
         ),
     )
@@ -207,12 +212,21 @@ def verify(request, token):
 @login_required
 def download(request, pk, fmt):
     p = get_object_or_404(
-        available(request.user), pk=pk, state="صادر", expires__gte=localdate()
+        available(request.user),
+        pk=pk,
+        state__in=["صادر", "قيد التنفيذ"],
+        expires__gte=localdate(),
     )
     if not grants(request.user).filter(branch=p.branch, export=True).exists():
         raise PermissionDenied
     from .documents import generate
 
+    if fmt == "print":
+        html, mime = generate(p, fmt)
+        audit(request.user, "معاينة طباعة تصريح نقل", p, p.number)
+        return HttpResponse(
+            html, content_type=mime, headers={"Cache-Control": "private, no-store"}
+        )
     if fmt not in ("docx", "pdf"):
         raise Http404
     from .models import Copy

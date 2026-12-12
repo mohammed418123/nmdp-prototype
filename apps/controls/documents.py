@@ -9,7 +9,12 @@ def generate(p, fmt):
     o = s["office"]
     rows = s["rows"]
     qr = BytesIO()
-    qrcode.make(s["url"]).save(qr, format="PNG")
+    if fmt == "print":
+        from qrcode.image.svg import SvgPathImage
+
+        qrcode.make(s["url"], image_factory=SvgPathImage).save(qr)
+    else:
+        qrcode.make(s["url"]).save(qr, format="PNG")
     title = "تصريح نقل الأدوية والمستلزمات الطبية"
     warning = "نموذج تجريبي • غير صالح للاستخدام الرسمي"
     head = ["الصنف", "التشغيلة", "الانتهاء", "عبوات", "بونص", "الإجمالي"]
@@ -30,6 +35,12 @@ def generate(p, fmt):
         ["نوع السيارة ورقمها", p.vehicle + " • " + p.plate],
         ["اعتماد تجريبي", s["issuer"]],
     ]
+    layout = s.get("layout")
+    if layout:
+        title = layout["title"]
+        info = [info[i] for i in layout["fields"]]
+        if layout["intro"]:
+            title += "\n" + layout["intro"]
     footer = " • ".join(
         x
         for x in [
@@ -42,13 +53,13 @@ def generate(p, fmt):
         ]
         if x
     )
-    if fmt == "pdf":
-        from weasyprint import HTML
+    if fmt in ("pdf", "print"):
 
         html = render_to_string(
             "controls/print.html",
             dict(
                 s=s,
+                number=p.number,
                 o=o,
                 title=title,
                 warning=warning,
@@ -57,8 +68,13 @@ def generate(p, fmt):
                 rows=rows,
                 footer=footer,
                 qr=base64.b64encode(qr.getvalue()).decode(),
+                interactive=fmt == "print",
             ),
         )
+        if fmt == "print":
+            return html, "text/html; charset=utf-8"
+        from weasyprint import HTML
+
         return HTML(string=html).write_pdf(), "application/pdf"
     from docx import Document
     from docx.shared import Cm, Pt

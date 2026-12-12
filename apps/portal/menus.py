@@ -230,6 +230,15 @@ def build(request):
                 crumb = {"group": g, "label": it["label"], "url": it["url"]}
         built.append({"label": g, "items": items})
     tab_items = [dict(seen[k]) if k in seen else _item(k, u, role, current) for k in tabs]
+    from apps.controls.policy import denied
+    from django.urls import resolve
+    def visible(it):
+        return not denied(u,resolve(it["url"].split("#")[0]).url_name,"GET")
+    for group in built:
+        group["items"]=[it for it in group["items"] if visible(it)]
+    built=[g for g in built if g["items"]]
+    tab_items=[it for it in tab_items if visible(it)] or [_item("home",u,role,current)]
+    seen={k:v for k,v in seen.items() if visible(v)}
     for t in tab_items:
         t["label"] = TAB_SHORT.get(t["key"], t["label"])
     return {"nav_groups": built, "nav_tabs": tab_items, "crumb": crumb, "nav_home": tab_items[0]["url"],

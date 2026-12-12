@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.core.models import Establishment
+from apps.controls.policy import ApiPolicy
 from apps.core.rules import arabic_normalize
 from apps.registry.models import Product
 from apps.supply import services as sup
@@ -81,7 +82,7 @@ def app_json(a):
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, ApiPolicy])
 def applications(request):
     est = _est(request)
     if request.method == "GET":
@@ -105,7 +106,7 @@ def applications(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, ApiPolicy])
 def movements(request):
     """TRK-03: الأنظمة المخزنية ترسل الحركات. Idempotency-Key يمنع تكرار الحركة عند إعادة الإرسال."""
     est = _est(request)
@@ -124,7 +125,7 @@ def movements(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, ApiPolicy])
 def recalls(request):
     """RCL-02: الأنظمة الخارجية تسحب القرارات الجديدة منذ وقت معين."""
     est = _est(request)
@@ -140,7 +141,7 @@ def recalls(request):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, ApiPolicy])
 def recall_ack(request, pk):
     n = get_object_or_404(RecallNotice, pk=pk, establishment=_est(request))
     sup.acknowledge_recall(n, request.data.get("quantity_stopped", n.quantity_held))

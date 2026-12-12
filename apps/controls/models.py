@@ -99,6 +99,7 @@ class Grant(Dated):
     review = m.BooleanField("مراجعة وإرجاع", default=False)
     approve = m.BooleanField("إصدار ورفض", default=False)
     revoke = m.BooleanField("إلغاء", default=False)
+    dispatch = m.BooleanField("مباشرة النقل وتأكيد الوصول", default=False)
     export = m.BooleanField("تنزيل وطباعة", default=False)
 
     class Meta:
@@ -187,3 +188,37 @@ class Copy(m.Model):
         constraints = [
             m.UniqueConstraint(fields=["permit", "fmt"], name="immutable_permit_copy")
         ]
+
+
+class Access(m.Model):
+    user = m.OneToOneField(User, on_delete=m.CASCADE)
+    limits = m.JSONField(default=dict)
+    reason = m.CharField(max_length=250)
+
+
+class Layout(m.Model):
+    title = m.CharField(max_length=120)
+    intro = m.CharField(max_length=400, blank=True)
+    fields = m.JSONField()
+    author = m.ForeignKey(User, on_delete=m.PROTECT)
+    created = m.DateTimeField(auto_now_add=True)
+
+
+class Regulation(m.Model):
+    title = m.CharField("اسم التشريع", max_length=200)
+    reference = m.CharField("القرار والمادة والإصدار", max_length=180)
+    scope = m.CharField("نطاق التطبيق", max_length=220)
+    operation = m.CharField("الإجراء", max_length=160)
+    role = m.CharField("صاحب الاختصاص", max_length=160)
+    effective = m.DateField("بداية السريان", null=True, blank=True)
+    source = m.URLField("مرجع النص", blank=True)
+    note = m.TextField("نص المادة والملاحظات")
+    status = m.CharField(
+        "المطابقة",
+        choices=[(s, s) for s in ("يحتاج مراجعة", "جزئي", "غير مطابق", "مطابق")],
+        default="يحتاج مراجعة",
+        max_length=25,
+    )
+
+    class Meta:
+        verbose_name_plural = "مصفوفة المطابقة التشريعية"

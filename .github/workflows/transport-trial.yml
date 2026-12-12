@@ -1,0 +1,50 @@
+name: Transport trial packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/yemen-controls-20261212]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python manage.py test
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm packaging/windows/nmdp.spec
+      - name: Verify local demo
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\nmdp-selftest"
+          $p = Start-Process -FilePath dist\NMDP\NMDP.exe -ArgumentList "--selftest","$d" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: {name: Windows-trial, path: dist/NMDP}
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - run: |
+          sed -i 's/ye.gov.nmdp/org.nmdptrial.preview/g; s/^formal_name = .*/formal_name = "NMDP Trial"/' packaging/android/pyproject.toml
+      - run: bash packaging/android/build_apk.sh
+        env:
+          NMDP_BUILD: "${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        with: {name: Android-trial, path: packaging/android/dist/NMDP.apk}
