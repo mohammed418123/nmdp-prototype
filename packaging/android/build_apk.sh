@@ -10,7 +10,7 @@ python3 - <<'PY'
 import base64, pathlib
 root = pathlib.Path("../..")
 files = {f.relative_to(root).as_posix(): base64.b64encode(f.read_bytes()).decode()
-         for d in ("templates", "static") for f in sorted((root / d).rglob("*")) if f.is_file()}
+         for d in ("templates", "static", "apps/docs/engine/fonts") for f in sorted((root / d).rglob("*")) if f.is_file()}
 pathlib.Path("src/nmdp_app/datafiles.py").write_text("FILES = " + repr(files) + "\n")
 print(len(files), "data files embedded")
 PY
