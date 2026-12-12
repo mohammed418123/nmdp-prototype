@@ -1,0 +1,38 @@
+name: Verify authority launcher resources
+on:
+  push:
+    branches: [feature/android-authority-icon]
+    paths:
+      - 'packaging/android/**'
+      - '.github/workflows/verify-authority-icon.yml'
+permissions:
+  contents: read
+jobs:
+  icon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install "Pillow>=10,<13"
+      - run: python packaging/android/prepare_authority_icon.py
+      - run: bash -n packaging/android/build_apk.sh
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          paths=list(Path('packaging/android/resources/authority-icon').glob('*.png'))
+          assert len(paths)==20, len(paths)
+          for p in paths:
+              with Image.open(p) as im:
+                  size=int(p.stem.split('-')[-1])
+                  assert im.size==(size,size)
+                  if p.stem.startswith('adaptive'):
+                      assert im.getpixel((0,0))[3]==0
+                      box=im.getchannel('A').getbbox()
+                      assert box[2]-box[0] <= round(size*.61)
+                      assert box[3]-box[1] <= round(size*.61)
+          PY

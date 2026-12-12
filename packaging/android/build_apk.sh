@@ -20,11 +20,8 @@ KSDIR="${NMDP_SIGNING_DIR:-$HOME/.nmdp-signing}"
 KS="$KSDIR/sign.keystore"
 mkdir -p "$KSDIR" && chmod 700 "$KSDIR"
 if [ ! -s "$KS" ] || [ ! -s "$KSDIR/pass" ]; then
-  head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$KSDIR/pass"
-  PW=$(cat "$KSDIR/pass")
-  keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
-  echo "signing key: created"
+  echo "Original Android APK signing keystore is required for an in-place update." >&2
+  exit 1
 else
   echo "signing key: reused"
 fi
@@ -38,7 +35,27 @@ printf 'BUILD = %s\nBASE = "%s"\nPUBKEY = ("%s", %s)\n' "$BUILD" "$BASE" "$MOD" 
 echo "base: $BASE  exponent: $EXP  modulus bytes: $(( ${#MOD} / 2 ))"
 sed -i -E "s/^version = \".*\"/version = \"1.${BUILD}.0\"/" pyproject.toml
 grep '^version' pyproject.toml
-pip install "briefcase>=0.3.20"
+pip install "briefcase>=0.3.20" "Pillow>=10,<13"
+# Launcher artwork is cosmetic; generate after computing the OTA compatibility fingerprint.
+python3 prepare_authority_icon.py
+python3 - <<'PYICON'
+from pathlib import Path
+path = Path("pyproject.toml")
+config = path.read_text()
+section = "[tool.briefcase.app.nmdp_app.android]"
+settings = """
+icon.round = "resources/authority-icon/round"
+icon.square = "resources/authority-icon/square"
+icon.adaptive = "resources/authority-icon/adaptive"
+splash_background_color = "#f7f4eb"
+primary_color = "#455c25"
+primary_color_dark = "#35471c"
+accent_color = "#b98b43"
+"""
+if section not in config:
+    raise SystemExit("Missing Android configuration")
+path.write_text(config.replace(section, section + "\n" + settings, 1))
+PYICON
 briefcase create android --no-input
 # نسخة إصدار (غير قابلة للتصحيح) بدل نسخة التطوير
 briefcase package android -p apk --no-input
