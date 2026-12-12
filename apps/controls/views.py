@@ -370,7 +370,8 @@ def download(request, pk, fmt):
     )
     # Keep the first immutable export as an archive. Use a separate cache key
     # for the current PDF design so an old cached PDF cannot shadow it.
-    cache_format = "pd44" if fmt == "pdf" else fmt
+    from .permit_layout import LAYOUT_REVISION
+    cache_format = "pd" + LAYOUT_REVISION if fmt == "pdf" else fmt
     cached = Copy.objects.filter(permit=p, fmt=cache_format).first()
     if not cached:
         try:
@@ -392,7 +393,7 @@ def download(request, pk, fmt):
     if fmt == "pdf":
         from .pdf_output import pdf_response
         from django.urls import reverse
-        return pdf_response(request, content, f"transport-demo-{pk}-layout44.pdf", reverse("permit", args=[pk]))
+        return pdf_response(request, content, f"transport-demo-{pk}-layout{LAYOUT_REVISION}.pdf", reverse("permit", args=[pk]))
     result = HttpResponse(content, content_type=mime)
     result["Content-Disposition"] = f'attachment; filename="transport-{pk}.{fmt}"'
     result["Cache-Control"] = "private, no-store"

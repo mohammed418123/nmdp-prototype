@@ -705,6 +705,8 @@ class _Doc(object):
         self.accent = _color(page.get("color") or "0B6E4F")
         self.page_numbers = page.get("page_numbers", True)
         self.watermark = page.get("watermark")
+        self.background = _color(page["background"]) if page.get("background") else None
+        self.watermark_color = _color(page.get("watermark_color"), (0.86, 0.86, 0.86))
         self.fonts = _Fonts()
         self.text = _Text(self.fonts, self.rtl)
         self.images = {}            # sha1 -> (name, info)
@@ -804,7 +806,11 @@ class _Doc(object):
         lw = float(b.get("thickness") or 1.0)
 
         def draw(c, x, y, w):
-            c.line(x, y + 4, x + w, y + 4, color, lw)
+            if b.get("double"):
+                c.line(x, y + 2.5, x + w, y + 2.5, color, lw)
+                c.line(x, y + 5.5, x + w, y + 5.5, color, lw)
+            else:
+                c.line(x, y + 4, x + w, y + 4, color, lw)
         return [_Atom(8, draw)]
 
     def _b_pagebreak(self, b, width):
@@ -966,6 +972,7 @@ class _Doc(object):
         if n == 0:
             return []
         border = bool(b.get("border"))
+        border_color = _color(b.get("border_color"), BORDER_GREY)
         gap = 4.0
         cols, xs = self._columns(width, b.get("widths"), n)
         pad = 3.0 if border else 0.0
@@ -987,7 +994,7 @@ class _Doc(object):
                 ats, ch, inner = laid[i]
                 cx = x + xs[i]
                 if border:
-                    c.rect(cx, y, cols[i], rh, stroke=BORDER_GREY, lw=0.5)
+                    c.rect(cx, y, cols[i], rh, stroke=border_color, lw=0.5)
                 ix = cx + (cols[i] - inner) / 2.0
                 if valign == "top":
                     cy = y + pad
@@ -998,7 +1005,7 @@ class _Doc(object):
                 for a in ats:
                     a.draw(c, ix, cy, inner)
                     cy += a.h
-        return [_Atom(rh, draw), _Atom(3, collapsible=True)]
+        return [_Atom(rh, draw)] + ([] if b.get("flush") else [_Atom(3, collapsible=True)])
 
     def _b_signatures(self, b, width):
         items = b.get("items") or []
@@ -1091,6 +1098,8 @@ class _Doc(object):
         page_streams = []
         for pno, placed in enumerate(pages, 1):
             cv = _Canvas(self, self.pw, self.ph)
+            if self.background is not None:
+                cv.rect(0, 0, self.pw, self.ph, fill=self.background)
             if self._wm is not None:
                 cv.raw("/WM Do")
             yy = self.mt
@@ -1129,8 +1138,8 @@ class _Doc(object):
         size = min(diag * 0.62 / em, self.ph * 0.16)
         ang = math.atan2(self.ph, self.pw)
         ca, sa = math.cos(ang), math.sin(ang)
-        ops = ["q 0.86 0.86 0.86 rg %s %s %s %s %s %s cm" % (
-            _fmt(ca), _fmt(sa), _fmt(-sa), _fmt(ca), _fmt(self.pw / 2.0), _fmt(self.ph / 2.0))]
+        ops = ["q %s %s %s rg %s %s %s %s %s %s cm" % (
+            *(_fmt(v) for v in self.watermark_color), _fmt(ca), _fmt(sa), _fmt(-sa), _fmt(ca), _fmt(self.pw / 2.0), _fmt(self.ph / 2.0))]
         x = -em * size / 2.0
         y = -size * 0.3
         for cl in vis:

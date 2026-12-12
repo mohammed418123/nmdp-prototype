@@ -38,7 +38,8 @@ def preview(request):
         raise Http404
     pdf = request.GET.get("format") == "pdf"
     back = request.path + "?" + urlencode({"branch": b.pk, "form": kind})
-    filename = f"preview-{b.code}-{kind}-layout44.pdf" if kind in ("sale", "return") else f"preview-{b.code}-{kind}.pdf"
+    from .permit_layout import LAYOUT_REVISION
+    filename = f"preview-{b.code}-{kind}-layout{LAYOUT_REVISION}.pdf" if kind in ("sale", "return") else f"preview-{b.code}-{kind}.pdf"
     today = timezone.localdate()
     other = branches.exclude(area=b.area).first()
     area = b.area.name

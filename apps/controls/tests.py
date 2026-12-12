@@ -202,11 +202,11 @@ class Transport(DemoData):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b"%PDF-"))
         self.assertNotEqual(response.content, old)
-        self.assertIn("layout44.pdf", response["Content-Disposition"])
+        self.assertIn("layout45.pdf", response["Content-Disposition"])
         self.assertEqual(response.content, self.client.get(url + "pdf/").content)
         archive.refresh_from_db()
         self.assertEqual(bytes(archive.payload), old)
-        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd44").exists())
+        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd45").exists())
         p.refresh_from_db()
         self.assertEqual(p.number, original_number)
         self.assertEqual(p.snapshot, original_snapshot)
@@ -575,9 +575,22 @@ class BranchDefaults(DemoData):
         for label in ("REPUBLIC OF YEMEN", "اسم الشركة:", "نوع البضاعة:", "تبدأ بالصنف:", "رقم الفاتورة:", "نوع السيارة:", "بدون توقيع أو ختم رسمي", "غير صالح للاستخدام الرسمي"):
             self.assertContains(response, label)
         self.assertNotContains(response, "البونص")
+        self.assertContains(response, "background:#FBE7B0")
+        self.assertContains(response, "DEMO - NOT VALID")
         response = self.client.get(url + "&format=pdf")
         self.assertTrue(response.content.startswith(b"%PDF-"))
         self.assertEqual(response.content.count(b"/Type /Page /Parent "), 1)
+        import re, zlib
+        streams = re.findall(rb"stream\n(.*?)\nendstream", response.content, re.S)
+        expected = b"0.984 0.906 0.69 rg"
+        found = False
+        for stream in streams:
+            try:
+                if expected in zlib.decompress(stream):
+                    found = True
+            except zlib.error:
+                pass
+        self.assertTrue(found, "PDF must contain the warm paper background")
         self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
 
     def test_android_pdf_save_is_explicit_and_authorized(self):
