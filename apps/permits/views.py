@@ -385,7 +385,11 @@ def permit_doc(request, pk, fmt):
     audit(request.user, f"permits.download.{fmt}", p, f"تنزيل {d.number}")
     r = HttpResponse(data, content_type=ctype)
     safe = d.number.replace("/", "-")
-    r["Content-Disposition"] = f'{"inline" if fmt == "pdf" else "attachment"}; filename="permit-{safe}.{fmt}"'
+    import os
+    from django.utils.http import content_disposition_header
+    r["Content-Disposition"] = content_disposition_header(fmt != "pdf" or os.environ.get("NMDP_ANDROID") == "1", f"permit-{safe}.{fmt}")
+    r["Content-Length"] = str(len(data))
+    r["Cache-Control"] = "private, no-store"
     return r
 
 
