@@ -20,6 +20,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p NMDP.apk
       - uses: reactivecircus/android-emulator-runner@v2
@@ -27,14 +28,14 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: bash -c 'mkdir -p out; adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.${{ matrix.nav }} || true; sleep 5; (adb install -r NMDP.apk 2>&1 | tee out/install.txt); adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 150; adb exec-out screencap -p > out/first.png; adb logcat -d > out/logcat1.txt; adb shell am force-stop ye.gov.nmdp.nmdp_app; sleep 3; adb logcat -c; adb shell monkey -p ye.gov.nmdp.nmdp_app -c android.intent.category.LAUNCHER 1 || true; sleep 90; adb exec-out screencap -p > out/second.png; adb logcat -d > out/logcat2.txt; true'
+          script: NAV=${{ matrix.nav }} bash packaging/android/ota_test.sh
       - name: show and publish result
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cat out/install.txt || true
           N="${{ matrix.api }}-${{ matrix.nav }}"
-          { echo "== first start"; grep -E "NMDP|Traceback|Error" out/logcat1.txt | grep -v -i "chromium" | tail -40
+          { cat out/tap.txt; echo "== first start"; grep -E "NMDP|Traceback|Error" out/logcat1.txt | grep -v -i "chromium" | tail -40
             echo "== after reopening"; grep -E "NMDP|Traceback|Error" out/logcat2.txt | grep -v -i "chromium" | tail -40; } | tee "ota-$N.txt"
           cp out/first.png "ota-$N-first.png" || true
           cp out/second.png "ota-$N-second.png" || true
