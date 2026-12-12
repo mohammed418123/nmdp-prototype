@@ -180,6 +180,37 @@ class Transport(DemoData):
             self.assertNotContains(self.client.get(f"/controls/{p.pk}/file/print/"), "بونص")
             self.assertTrue(self.client.get(f"/controls/{p.pk}/file/pdf/").content.startswith(b"%PDF"))
 
+    def test_legacy_permit_reexports_current_pdf_without_touching_archive(self):
+        from hashlib import sha256
+        from .models import Copy
+        p = self.issue()
+        original_number = p.number
+        # Exercise both conditions that used to select the old template.
+        p.snapshot["rows"] = [[r[0], r[1], r[2], r[3], "0", r[3]] for r in p.snapshot["rows"]]
+        p.snapshot["layout"]["version"] = 999
+        p.save(update_fields=["snapshot"])
+        original_snapshot = p.snapshot.copy()
+        old = b"%PDF-1.4\nold archived document\n%%EOF"
+        archive = Copy.objects.create(permit=p, fmt="pdf", payload=old, digest=sha256(old).hexdigest())
+        self.client.force_login(U("dg"))
+        url = f"/controls/{p.pk}/file/"
+        preview = self.client.get(url + "print/")
+        self.assertContains(preview, "REPUBLIC OF YEMEN")
+        self.assertContains(preview, "بدون توقيع أو ختم رسمي")
+        self.assertNotContains(preview, "بونص")
+        response = self.client.get(url + "pdf/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+        self.assertNotEqual(response.content, old)
+        self.assertIn("layout44.pdf", response["Content-Disposition"])
+        self.assertEqual(response.content, self.client.get(url + "pdf/").content)
+        archive.refresh_from_db()
+        self.assertEqual(bytes(archive.payload), old)
+        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd44").exists())
+        p.refresh_from_db()
+        self.assertEqual(p.number, original_number)
+        self.assertEqual(p.snapshot, original_snapshot)
+
     def test_export(self):
         p = self.issue()
         self.office.name = "اسم آخر"
