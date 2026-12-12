@@ -211,7 +211,7 @@ def edit(request, pk=None):
             data[key] = ""
     f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
     # Bound formsets must use the submitted line values, not compare extras against stale initial values.
-    lines = Lines(request.POST or None, initial=([dict(batch=r["batch"], qty=declared_quantity(r)) for r in p.lines] or example_lines) if request.method != "POST" else None)
+    lines = Lines(request.POST or None, initial=([dict(batch=r["batch"], qty=declared_quantity(r)) for r in (p.lines or [])] or example_lines) if request.method != "POST" else None)
     if "preview" in request.POST:
         from .imports import parse
 
