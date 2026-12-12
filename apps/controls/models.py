@@ -45,11 +45,29 @@ class Branch(m.Model):
         validators=[RegexValidator(r"^[A-Z0-9]+$")],
     )
 
+    is_closed = m.BooleanField("مغلق إداريًا", default=False)
+    closure_reason = m.TextField("سبب الإغلاق", blank=True)
+    closed_at = m.DateTimeField("تاريخ الإغلاق", null=True, blank=True)
+    closed_by = m.ForeignKey(User, on_delete=m.PROTECT, null=True, blank=True, related_name="+", verbose_name="المسؤول عن الإغلاق")
+
     class Meta:
         verbose_name_plural = "الفروع وترقيم التصاريح"
 
     def __str__(self):
         return self.name
+
+
+class BranchMessage(m.Model):
+    sender = m.ForeignKey(Branch, on_delete=m.PROTECT, related_name="outgoing_messages", verbose_name="الفرع المرسل")
+    recipient = m.ForeignKey(Branch, on_delete=m.PROTECT, null=True, blank=True, related_name="incoming_messages", verbose_name="الفرع المستلم")
+    author = m.ForeignKey(User, on_delete=m.PROTECT, verbose_name="المستخدم")
+    subject = m.CharField("الموضوع", max_length=150)
+    body = m.TextField("المحتوى", max_length=5000)
+    created = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        constraints = [m.CheckConstraint(condition=m.Q(recipient__isnull=True) | ~m.Q(sender=m.F("recipient")), name="different_message_branches")]
 
 
 class Dated(m.Model):

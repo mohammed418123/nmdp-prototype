@@ -108,7 +108,7 @@ def home(request):
         dict(
             items=available(request.user).order_by("-id"),
             rights=g,
-            create=g.filter(create=True).exists() or company_can_submit(request.user),
+            create=g.filter(create=True, branch__is_closed=False).exists() or (company_can_submit(request.user) and Branch.objects.filter(area=applicant_company(request.user).governorate, is_closed=False).exists()),
         ),
     )
 
@@ -131,7 +131,7 @@ def edit(request, pk=None):
         else Permit(author=request.user)
     )
     f = Application(request.POST or None, instance=p)
-    f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate) if company else Branch.objects.filter(pk__in=g.values("branch_id")))
+    f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
     lines = Lines(request.POST or None, initial=p.lines or [])
     if "preview" in request.POST:
         from .imports import parse

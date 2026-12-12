@@ -67,11 +67,15 @@ def allowed(p, user):
         and (g.filter(create=True).exists() or company_can_submit(user))
     ):
         result += ["استكمال"]
+    if p.branch.is_closed:
+        result = [action for action in result if action in ("إلغاء", "تأكيد الوصول")]
     return result
 
 
 def validate(p):
     day = localdate()
+    if p.branch.is_closed:
+        raise ValidationError("الفرع مغلق إداريًا ولا يستقبل معاملات جديدة")
     if p.kind not in Permit.Kind.values:
         raise ValidationError("نوع الطلب غير معروف")
     if p.source_id == p.target_id or p.branch.area_id != p.company.governorate_id:
@@ -134,7 +138,7 @@ def validate(p):
 @transaction.atomic
 def step(user, pk, action, note="", expires=None):
     p = available(user).select_for_update().get(pk=pk)
-    if action not in allowed(p, user):
+    if action == "استكمال" or action not in allowed(p, user):
         raise PermissionDenied
     if action in ("إرجاع", "رفض", "إلغاء") and not note.strip():
         raise ValidationError("اكتب السبب")

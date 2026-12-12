@@ -26,6 +26,7 @@ AREAS = {
         "reports dashboard audit statement facility_statement",
     ),
     "transport": ("النقل", "transport new_permit edit_permit permit permit_file"),
+    "branches": ("إدارة الفروع والمراسلات", "branch_operations"),
 }
 INDEX = {name: k for k, (_, names) in AREAS.items() for name in names.split()}
 

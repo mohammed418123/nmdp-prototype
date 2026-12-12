@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block content %}
+<h1>الفروع والمراسلات الداخلية</h1>
+<p>بيئة تجريبية • المراسلات داخل النظام فقط ولا تُرسل إلى جهات خارجية. إغلاق الفرع يوقف تقديم التصاريح الجديدة وإصدارها وبدء النقل، مع الاحتفاظ بالسجل وإمكان إلغاء تصريح قائم وتأكيد وصول نقل بدأ بالفعل.</p>
+<h2>حالة الفروع</h2>
+{% for b in branches %}
+<section class="card">
+<h3>{{ b.name }} • {{ b.area }}</h3>
+<p>{% if b.is_closed %}مغلق إداريًا منذ {{ b.closed_at|date:"Y/m/d H:i" }}<br>السبب: {{ b.closure_reason }}{% else %}مفتوح{% endif %}</p>
+{% if branch_admin %}<form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>سبب القرار</label><textarea name="reason" rows="2" maxlength="5000" required></textarea>
+{% if b.is_closed %}<button name="action" value="open">إعادة فتح الفرع</button>{% else %}<button name="action" value="close">إغلاق الفرع</button>{% endif %}</form>{% endif %}
+</section>
+{% empty %}<p>لا توجد فروع ضمن نطاقك.</p>{% endfor %}
+{% if can_send %}<section class="card"><h2>مراسلة أو ملاحظة جديدة</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button name="action" value="send">حفظ وإرسال داخلي</button></form></section>{% endif %}
+<h2>سجل المراسلات والملاحظات</h2>
+{% for m in mailbox %}<article class="card"><h3>{{ m.subject }}</h3><p>{{ m.sender }} ← {{ m.recipient|default:"ملاحظة داخلية" }} • {{ m.author.username }} • {{ m.created|date:"Y/m/d H:i" }}</p><p style="white-space:pre-wrap">{{ m.body }}</p></article>{% empty %}<p>لا توجد مراسلات أو ملاحظات.</p>{% endfor %}
+{% endblock %}

@@ -1,6 +1,7 @@
-{% if can_transport or user.is_superuser %}
+{% if can_transport or can_branch_operations or user.is_superuser %}
 <nav class="modules" aria-label="خدمات الهيئة">
 {% if can_transport %}<a href="/controls/"><i>⇄</i>تصاريح النقل</a>{% endif %}
+{% if can_branch_operations %}<a href="{% url 'branch_operations' %}"><i>✉</i>الفروع والمراسلات</a>{% endif %}
 {% if user.is_superuser %}
 <a href="/controls/studio/"><i>☷</i>مركز التحكم</a>
 <a href="/controls/settings/"><i>⚙</i>هوية الهيئة</a>

@@ -16,6 +16,7 @@ def portal_context(request):
     ctx["office"] = Office.objects.filter(pk=1).first() or Office()
     from apps.controls.policy import denied
     ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)))
+    ctx["can_branch_operations"] = not denied(request.user, "branch_operations", "GET") and (request.user.is_superuser or grants(request.user).exists())
     return ctx
 
 

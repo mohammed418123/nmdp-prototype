@@ -54,7 +54,8 @@ class Mandates(Tracked):
 
 @admin.register(Branch)
 class Branches(Tracked):
-    list_display = ["name", "code", "area", "prefix", "phone"]
+    list_display = ["name", "code", "area", "prefix", "phone", "is_closed"]
+    readonly_fields = ["is_closed", "closure_reason", "closed_at", "closed_by"]
 
 
 admin.site.register(Profile, Tracked)

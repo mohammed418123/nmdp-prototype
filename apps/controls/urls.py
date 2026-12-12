@@ -1,9 +1,11 @@
 from .studio import studio
 from django.urls import path
 from . import views as v
+from .branches import branch_operations
 
 urlpatterns = [
     path("studio/", studio, name="studio"),
+    path("branches/", branch_operations, name="branch_operations"),
     path("", v.home, name="transport"),
     path("settings/", v.settings, name="identity"),
     path("new/", v.edit, name="new_permit"),
