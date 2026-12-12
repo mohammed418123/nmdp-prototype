@@ -86,8 +86,8 @@ def validate(p):
         raise ValidationError("أدخل مرجع فاتورة البيع الأصلية وسبب رجوع البضاعة")
     if not p.source.license_valid or not p.target.license_valid:
         raise ValidationError("يلزم ترخيص سار للطرفين في هذه التجربة")
-    if not p.cartons or p.date > day:
-        raise ValidationError("تحقق من عدد الكراتين وتاريخ الفاتورة")
+    if not (p.cartons or p.loose) or p.loose > sum(r["qty"] + r["bonus"] for r in p.lines) or p.date > day:
+        raise ValidationError("تحقق من عدد الكراتين والعبوات المفردة وتاريخ الفاتورة")
     ids = [r["batch"] for r in p.lines]
     if not ids or len(ids) != len(set(ids)):
         raise ValidationError("أضف تشغيلات دون تكرار")

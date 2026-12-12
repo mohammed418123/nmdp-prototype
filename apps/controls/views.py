@@ -61,6 +61,9 @@ def settings(request):
 class Application(forms.ModelForm):
     kind = forms.ChoiceField(label="نوع الطلب", choices=Permit.Kind.choices, required=False, initial=Permit.Kind.SALE)
 
+    def clean_loose(self):
+        return self.cleaned_data["loose"] or 0
+
     def clean_kind(self):
         return self.cleaned_data["kind"] or Permit.Kind.SALE
 
@@ -78,7 +81,7 @@ class Application(forms.ModelForm):
             "driver",
             "vehicle",
             "plate",
-            "cartons",
+            "cartons", "loose", "memo", "remarks",
         ]
         widgets = {"date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
 
@@ -130,7 +133,18 @@ def edit(request, pk=None):
         if pk
         else Permit(author=request.user)
     )
-    f = Application(request.POST or None, instance=p)
+    data = request.POST.copy() if request.method == "POST" else None
+    if company and data is not None:
+        side = "target" if data.get("kind") == Permit.Kind.RETURN else "source"
+        data.setdefault(side, str(company.pk))
+    f = Application(data, instance=p)
+    if company:
+        f.initial["target" if p.kind == Permit.Kind.RETURN else "source"] = company.pk
+        f.fields.pop("memo")
+    if data is not None and data.get("kind") != Permit.Kind.RETURN:
+        p.original_invoice = p.return_reason = ""
+        for key in ("original_invoice","return_reason"):
+            data[key] = ""
     f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
     lines = Lines(request.POST or None, initial=p.lines or [])
     if "preview" in request.POST:
@@ -166,7 +180,7 @@ def edit(request, pk=None):
         except IntegrityError:
             f.add_error(None, "توجد معاملة نشطة للفاتورة نفسها")
     return render(
-        request, "controls/form.html", dict(form=f, lines=lines, title="طلب تصريح نقل أو رجوع بضاعة")
+        request, "controls/form.html", dict(form=f, lines=lines, applicant=company, title="طلب تصريح نقل أو رجوع بضاعة")
     )
 
 

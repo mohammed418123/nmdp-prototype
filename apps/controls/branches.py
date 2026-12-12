@@ -8,7 +8,25 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.core.models import audit
-from .models import Branch, BranchMessage
+from .models import Branch, BranchMessage, Office
+
+
+def letterhead(branch):
+    o = Office.objects.filter(pk=1).first() or Office()
+    return dict(
+        name=o.name,
+        ministry=o.ministry,
+        logo=o.logo,
+        address=o.address,
+        phone=o.phone,
+        email=o.email,
+        branch=branch.name,
+        location=branch.address,
+        direct=branch.phone,
+        footer=o.footer,
+    )
+
+
 from .service import grants
 
 
@@ -37,20 +55,47 @@ def branch_operations(request):
     user = request.user
     admin = user.is_active and user.is_superuser
     scope = grants(user)
-    branches = Branch.objects.all() if admin else Branch.objects.filter(pk__in=scope.values("branch_id"))
+    branches = (
+        Branch.objects.all()
+        if admin
+        else Branch.objects.filter(pk__in=scope.values("branch_id"))
+    )
     if not admin and not branches.exists():
         raise PermissionDenied
-    senders = branches if admin else branches.filter(pk__in=scope.filter(Q(create=True) | Q(review=True) | Q(approve=True) | Q(dispatch=True) | Q(revoke=True)).values("branch_id"))
-    form = MessageForm(request.POST if request.method == "POST" and request.POST.get("action") == "send" else None, senders=senders)
+    senders = (
+        branches
+        if admin
+        else branches.filter(
+            pk__in=scope.filter(
+                Q(create=True)
+                | Q(review=True)
+                | Q(approve=True)
+                | Q(dispatch=True)
+                | Q(revoke=True)
+            ).values("branch_id")
+        )
+    )
+    form = MessageForm(
+        (
+            request.POST
+            if request.method == "POST" and request.POST.get("action") == "send"
+            else None
+        ),
+        senders=senders,
+    )
     if request.method == "POST":
         action = request.POST.get("action")
         if action in ("close", "open"):
             if not admin:
                 raise PermissionDenied
-            branch = get_object_or_404(Branch.objects.select_for_update(), pk=request.POST.get("branch"))
+            branch = get_object_or_404(
+                Branch.objects.select_for_update(), pk=request.POST.get("branch")
+            )
             reason = request.POST.get("reason", "").strip()
             if not reason or len(reason) > 5000:
-                messages.error(request, "أدخل سبب الإغلاق أو إعادة الفتح (حتى 5000 حرف)")
+                messages.error(
+                    request, "أدخل سبب الإغلاق أو إعادة الفتح (حتى 5000 حرف)"
+                )
             elif branch.is_closed == (action == "close"):
                 messages.error(request, "لم تتغير حالة الفرع")
             else:
@@ -58,23 +103,90 @@ def branch_operations(request):
                 branch.closure_reason = reason if branch.is_closed else ""
                 branch.closed_at = timezone.now() if branch.is_closed else None
                 branch.closed_by = user if branch.is_closed else None
-                branch.save(update_fields=["is_closed", "closure_reason", "closed_at", "closed_by"])
-                audit(user, "إغلاق فرع" if branch.is_closed else "إعادة فتح فرع", branch, reason)
+                branch.save(
+                    update_fields=[
+                        "is_closed",
+                        "closure_reason",
+                        "closed_at",
+                        "closed_by",
+                    ]
+                )
+                audit(
+                    user,
+                    "إغلاق فرع" if branch.is_closed else "إعادة فتح فرع",
+                    branch,
+                    reason,
+                )
                 messages.success(request, "حُفظت حالة الفرع")
+            return redirect("branch_operations")
+        elif action in ("receive", "reply"):
+            item = get_object_or_404(
+                BranchMessage.objects.select_for_update(),
+                pk=request.POST.get("item"),
+                recipient__in=senders,
+            )
+            body = request.POST.get("body", "").strip()
+            if action == "reply" and not 0 < len(body) <= 5000:
+                messages.error(request, "أدخل ردًا حتى 5000 حرف")
+                return redirect("branch_operations")
+            if not item.received:
+                item.received, item.receiver = timezone.now(), user
+                item.save(update_fields=["received", "receiver"])
+                audit(user, "تأكيد استلام المراسلة", item, item.subject)
+            if action == "reply":
+                answer = BranchMessage.objects.create(
+                    sender=item.recipient,
+                    recipient=item.sender,
+                    author=user,
+                    reply_to=item,
+                    body=body,
+                    heading=letterhead(item.recipient),
+                    subject=("رد على " + item.subject)[:150],
+                )
+                audit(user, "رد على مراسلة", answer, answer.subject)
             return redirect("branch_operations")
         elif action == "send":
             if not senders.exists():
                 raise PermissionDenied
             if form.is_valid():
                 item = form.save(commit=False)
+                item.heading = letterhead(item.sender)
                 item.author = user
                 item.save()
-                audit(user, "إرسال مراسلة بين الفروع" if item.recipient else "إضافة ملاحظة فرع", item, item.subject)
-                messages.success(request, "حُفظت المراسلة" if item.recipient else "حُفظت الملاحظة")
+                audit(
+                    user,
+                    "إرسال مراسلة بين الفروع" if item.recipient else "إضافة ملاحظة فرع",
+                    item,
+                    item.subject,
+                )
+                messages.success(
+                    request, "حُفظت المراسلة" if item.recipient else "حُفظت الملاحظة"
+                )
                 return redirect("branch_operations")
         else:
             raise PermissionDenied
     mailbox = BranchMessage.objects.select_related("sender", "recipient", "author")
     if not admin:
         mailbox = mailbox.filter(Q(sender__in=branches) | Q(recipient__in=branches))
-    return render(request, "controls/branches.html", dict(branches=branches, branch_admin=admin, form=form, can_send=senders.exists(), mailbox=mailbox[:200]))
+    if request.GET.get("letter"):
+        item = get_object_or_404(mailbox, pk=request.GET["letter"])
+        return render(
+            request,
+            "controls/memo.html",
+            dict(item=item, h=item.heading or letterhead(item.sender)),
+        )
+    from django.core.paginator import Paginator
+
+    page = Paginator(mailbox, 25).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "controls/branches.html",
+        dict(
+            sender_ids=list(senders.values_list("pk", flat=True)),
+            branches=branches,
+            branch_admin=admin,
+            form=form,
+            can_send=senders.exists(),
+            mailbox=page,
+        ),
+    )

@@ -1,0 +1,9 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ item.subject }}</title><style>body{margin:5% auto;padding:0 5%;max-width:720px;font:17px/1.9 sans-serif;overflow-wrap:anywhere}header,footer{text-align:center;color:#10554d;padding:1em 0;border-bottom:2px solid}footer{border-top:1px solid;border-bottom:0;font-size:14px}h2{text-align:center}button{padding:.8em 2em}@media print{nav{display:none}}</style>
+<nav><a href="{% url 'branch_operations' %}">العودة للسجل</a> <button onclick="window.print()">طباعة</button></nav>
+<header>{% if h.logo %}<img width="86" src="{{ h.logo }}" alt="شعار الهيئة"><br>{% endif %}الجمهورية اليمنية<br>{{ h.ministry }}<br><strong>{{ h.name }}</strong><br>{{ h.branch }} • {{ h.location }} {{ h.direct }}</header>
+<p>رقم المذكرة {{ item.pk }} • {{ item.created|date:"Y/m/d" }}</p>
+<p>{% if item.recipient %}إلى {{ item.recipient.name }}{% else %}ملاحظة داخلية للفرع{% endif %}</p>
+{% if item.reply_to_id %}إشارة إلى المذكرة رقم {{ item.reply_to_id }}{% endif %}
+<h2>{{ item.subject }}</h2>{{ item.body|linebreaks }}<p>حررها {{ item.author.get_full_name|default:item.author.username }}</p>
+<footer>{{ h.address }} • {{ h.phone }} • {{ h.email }}<br>{{ h.footer }}<br>نسخة تجريبية غير صالحة للاعتماد الرسمي</footer></html>

@@ -369,3 +369,27 @@ class Transport(DemoData):
         self.branch.refresh_from_db()
         self.assertFalse(self.branch.is_closed)
         self.assertEqual(step(U("head"), p.pk, "مراجعة").state, "تمت المراجعة")
+
+    def test_auto_company_and_loose_units(self):
+        self.client.force_login(U("noor"))
+        data = dict(self.data, kind="return", source=self.dst.pk, cartons=0, loose=2,
+                    invoice="RET-2", original_invoice="ORIGINAL", return_reason="استرجاع")
+        data.pop("target")
+        self.assertEqual(self.client.post("/controls/new/", data).status_code, 302)
+        self.assertEqual(Permit.objects.get().target, self.src)
+
+    def test_receipt_and_private_memo(self):
+        from .models import BranchMessage
+        url = "/controls/branches/"
+        other = Branch.objects.create(name="مستلم", code="MAIL", area=self.branch.area, address="عنوان")
+        Grant.objects.create(user=U("reviewer1"), branch=other, reference="عرض", start=self.day, end=self.end, review=True)
+        self.client.force_login(U("reception"))
+        self.client.post(url, dict(action="send", sender=self.branch.pk, recipient=other.pk, subject="اختبار", body="تفاصيل"))
+        item = BranchMessage.objects.get()
+        self.assertEqual(self.client.post(url, dict(action="receive", item=item.pk)).status_code, 404)
+        self.client.force_login(U("reviewer1"))
+        self.assertContains(self.client.get(url, dict(letter=item.pk)), "تفاصيل")
+        self.assertEqual(self.client.post(url, dict(action="reply", item=item.pk, body="استلمنا")).status_code, 302)
+        item.refresh_from_db()
+        self.assertEqual(item.receiver, U("reviewer1"))
+        self.assertEqual(BranchMessage.objects.get(reply_to=item).recipient, self.branch)

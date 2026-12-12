@@ -1,0 +1,113 @@
+name: Build Android trial 34
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/android-transport-34.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nmdp-trial-34
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Verify application and database
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+      - name: Prepare separate trial package
+        env:
+          CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY_V2 }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.NMDP_ANDROID_KEYSTORE_B64_V2 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.NMDP_ANDROID_KEYSTORE_PASS_V2 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export NMDP_SIGNING_DIR="$RUNNER_TEMP/nmdp-trial34-signing"
+          mkdir -p "$NMDP_SIGNING_DIR"
+          echo "NMDP_SIGNING_DIR=$NMDP_SIGNING_DIR" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_B64" ] || [ -n "$ANDROID_KEYSTORE_PASS" ]; then
+            test -n "$ANDROID_KEYSTORE_B64" && test -n "$ANDROID_KEYSTORE_PASS"
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$NMDP_SIGNING_DIR/sign.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_PASS" > "$NMDP_SIGNING_DIR/pass"
+            keytool -list -keystore "$NMDP_SIGNING_DIR/sign.keystore" -storepass:file "$NMDP_SIGNING_DIR/pass" -alias nmdp >/dev/null
+          else
+            echo "::notice::Trial APK will use an isolated temporary signing key. Persistent Android signing has not been configured."
+          fi
+          # New trial identity preserves any existing v1 app and data.
+          sed -i 's/^bundle = "org.nmdptrial.mobile"$/bundle = "org.nmdptrial.mobile.transport"/;s/^formal_name = "NMDP Mobile"$/formal_name = "NMDP Transport 34"/' packaging/android/pyproject.toml
+          sed -i 's/"org.nmdptrial.mobile.nmdp_app"/"org.nmdptrial.mobile.transport.nmdp_app"/g' packaging/android/src/nmdp_app/app.py
+          sed -i 's@/mobile-channel/@/mobile-channel-v2/@;s/yemen-mobile-v1/yemen-mobile-v2/g' packaging/android/src/nmdp_app/updater.py
+          KEYFILE=packaging/android/src/nmdp_app/channel_key.py
+          if [ -n "$CHANNEL_PRIVATE_KEY" ]; then
+            TMPKEY="$(mktemp "$RUNNER_TEMP/nmdp-channel-v2.XXXXXX")"
+            trap 'rm -f "$TMPKEY"' EXIT
+            printf '%s\n' "$CHANNEL_PRIVATE_KEY" > "$TMPKEY"
+            MOD="$(openssl rsa -in "$TMPKEY" -noout -modulus | cut -d= -f2)"
+            EXP="$(openssl rsa -in "$TMPKEY" -text -noout | sed -n 's/^publicExponent: \([0-9]*\).*/\1/p')"
+            test -n "$MOD" && test -n "$EXP"
+            printf 'CHANNEL_KEY = ("%s", %s)\n' "$MOD" "$EXP" > "$KEYFILE"
+          else
+            printf 'CHANNEL_KEY = None\n' > "$KEYFILE"
+            echo "::notice::V2 signing secret is not configured. In-app code updates are disabled in this trial rather than weakening verification."
+          fi
+          unset CHANNEL_PRIVATE_KEY ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASS
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("packaging/android/src/nmdp_app/app.py")
+          s = p.read_text()
+          old = "    def check_update(self, loop=None, pull=False, manual=False):\n"
+          assert old in s
+          s = s.replace(old, old + '        if CHANNEL_KEY is None:\n            if manual: self.announce(kind="unconfigured")\n            return\n', 1)
+          p.write_text(s)
+          p = Path("templates/portal/_update.html")
+          s = p.read_text()
+          s = s.replace("{% elif app_update.kind == 'incompatible' %}", "{% elif app_update.kind == 'unconfigured' %}<p>قناة تحديث النسخة التجريبية الجديدة غير مهيأة بعد.</p>\n{% elif app_update.kind == 'incompatible' %}")
+          p.write_text(s)
+          PY
+      - name: Build and verify signed APK 34
+        run: bash packaging/android/build_apk.sh
+        env:
+          NMDP_BUILD: "34"
+      - name: Record artifact checksum
+        run: |
+          cd packaging/android/dist
+          sha256sum NMDP.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NMDP-Trial-34
+          path: |
+            packaging/android/dist/NMDP.apk
+            packaging/android/dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/nmdp-trial34-signing"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          script: bash packaging/android/test_transport.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Transport-screen
+          path: screen/

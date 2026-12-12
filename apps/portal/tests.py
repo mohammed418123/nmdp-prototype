@@ -86,7 +86,7 @@ class AppUpdateBannerTests(TestCase):
     def setUp(self):
         import os
         self._env = os.environ.pop("NMDP_UPDATE", None)
-        self.admin = User.objects.create_superuser("update-admin", password="test-only")
+        self.admin = User.objects.create_superuser("admin", password="test-only")
         self.client.force_login(self.admin)
 
     def tearDown(self):
@@ -151,7 +151,7 @@ class AppUpdateBannerTests(TestCase):
         previous = getattr(server, "ACTIONS", None)
         server.ACTIONS = {action: lambda: calls.append(1) for action in ("check", "download", "restart")}
         try:
-            for user in (None, User.objects.create_user("ordinary"), User.objects.create_user("staff-only", is_staff=True)):
+            for user in (None, User.objects.create_superuser("secondary", password="test-only"), User.objects.create_user("ordinary"), User.objects.create_user("staff-only", is_staff=True)):
                 self.client.logout()
                 if user:
                     self.client.force_login(user)

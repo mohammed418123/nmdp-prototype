@@ -309,6 +309,7 @@ class Command(BaseCommand):
         from apps.controls.models import Branch, Grant, Office
         Office.objects.create(pk=1, verify_base="http://127.0.0.1:8000")
         branch = Branch.objects.create(name="فرع تجريبي", area=noor.governorate, code="SAMPLE", address="عنوان افتراضي")
+        Branch.objects.create(name="فرع عدن التجريبي", area=G["عدن"], code="ADENTEST", address="عدن • بيانات تجريبية")
         for user, right in [("reception", "create"), ("head", "review"), ("dg", "approve")]:
             Grant.objects.create(user=U[user], branch=branch, start=today, end=d(30),
                 reference="محاكاة للتجربة", export=user=="dg", revoke=user=="dg", dispatch=user=="reception", **{right: True})

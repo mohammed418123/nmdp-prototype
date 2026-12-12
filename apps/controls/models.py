@@ -1,3 +1,4 @@
+from .identity import symbol
 import uuid
 from django.db import models as m
 from django.core.exceptions import ValidationError
@@ -16,11 +17,11 @@ class Office(m.Model):
         "الوزارة", max_length=150, default="وزارة الصحة العامة والسكان"
     )
     app = m.CharField("اسم التطبيق", max_length=80, default="منصة الدواء الوطنية")
-    address = m.CharField("العنوان", max_length=180, blank=True)
-    phone = m.CharField("الهاتف", max_length=50, blank=True)
-    email = m.EmailField("البريد", blank=True)
+    address = m.CharField("العنوان", max_length=180, blank=True,default="المركز الرئيسي - عدن - الجمهورية اليمنية")
+    phone = m.CharField("الهاتف", max_length=50, blank=True,default="8000860")
+    email = m.EmailField("البريد", blank=True,default="info@ysbda.com")
     footer = m.CharField("تذييل المستندات", max_length=250, blank=True)
-    logo = m.TextField(blank=True, editable=False)
+    logo = m.TextField(blank=True, editable=False,default=symbol)
     verify_base = m.URLField("الرابط العام للخادم دون مسار", blank=True)
 
     class Meta:
@@ -58,6 +59,10 @@ class Branch(m.Model):
 
 
 class BranchMessage(m.Model):
+    heading = m.JSONField(default=dict, editable=False)
+    received = m.DateTimeField(null=True, editable=False)
+    receiver = m.ForeignKey(User, on_delete=m.PROTECT, null=True, editable=False, related_name="+")
+    reply_to = m.ForeignKey("self", null=True, on_delete=m.PROTECT, editable=False)
     sender = m.ForeignKey(Branch, on_delete=m.PROTECT, related_name="outgoing_messages", verbose_name="الفرع المرسل")
     recipient = m.ForeignKey(Branch, on_delete=m.PROTECT, null=True, blank=True, related_name="incoming_messages", verbose_name="الفرع المستلم")
     author = m.ForeignKey(User, on_delete=m.PROTECT, verbose_name="المستخدم")
@@ -150,6 +155,9 @@ class Permit(m.Model):
     plate = m.CharField("رقم اللوحة", max_length=35)
     invoice = m.CharField("رقم الفاتورة", max_length=64)
     date = m.DateField("تاريخ الفاتورة")
+    loose = m.PositiveIntegerField("عبوات خارج الكراتين", default=0, blank=True)
+    memo = m.CharField("رقم مذكرة الطلب الورقية إن وجدت", max_length=100, blank=True)
+    remarks = m.TextField("ملاحظات الطلب", blank=True, max_length=1500)
     cartons = m.PositiveIntegerField("عدد الكراتين")
     expires = m.DateField("آخر يوم للصلاحية", null=True)
     number = m.CharField(max_length=60, unique=True, null=True)

@@ -4,7 +4,7 @@ from . import menus
 
 
 def can_manage_updates(user):
-    return user.is_authenticated and user.is_active and user.is_superuser
+    return user.is_authenticated and user.is_active and user.is_superuser and user.username == "admin"
 
 
 def portal_context(request):

@@ -42,6 +42,10 @@ def generate(p, fmt):
         info = [info[i] for i in layout["fields"]]
         if layout["intro"]:
             title += "\n" + layout["intro"]
+    if p.loose:
+        info.append(["عبوات خارج الكراتين", str(p.loose)])
+    if p.memo:
+        info.append(["مرجع المذكرة", p.memo])
     if is_return:
         info.extend([["الشركة مقدمة الطلب", s["company"]], ["فاتورة البيع الأصلية", s["original_invoice"]], ["سبب الرجوع", s["return_reason"]]])
         if layout:

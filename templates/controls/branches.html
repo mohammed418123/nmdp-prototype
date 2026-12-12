@@ -12,5 +12,15 @@
 {% empty %}<p>لا توجد فروع ضمن نطاقك.</p>{% endfor %}
 {% if can_send %}<section class="card"><h2>مراسلة أو ملاحظة جديدة</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button name="action" value="send">حفظ وإرسال داخلي</button></form></section>{% endif %}
 <h2>سجل المراسلات والملاحظات</h2>
-{% for m in mailbox %}<article class="card"><h3>{{ m.subject }}</h3><p>{{ m.sender }} ← {{ m.recipient|default:"ملاحظة داخلية" }} • {{ m.author.username }} • {{ m.created|date:"Y/m/d H:i" }}</p><p style="white-space:pre-wrap">{{ m.body }}</p></article>{% empty %}<p>لا توجد مراسلات أو ملاحظات.</p>{% endfor %}
+{% for m in mailbox %}<article class="card"><h3>{{ m.subject }}</h3><p>{{ m.sender }} ← {{ m.recipient|default:"ملاحظة داخلية" }} • {{ m.author.username }} • {{ m.created|date:"Y/m/d H:i" }}</p><p style="white-space:pre-wrap">{{ m.body }}</p><a href="?letter={{ m.pk }}">عرض المذكرة رقم {{ m.pk }} وطباعتها</a>
+{% if m.reply_to_id %}<p>رد على المذكرة رقم {{ m.reply_to_id }}</p>{% endif %}
+{% if m.recipient_id %}
+<p>{% if m.received %}استلمها {{ m.receiver.username }} يوم {{ m.received|date:"Y/m/d H:i" }}{% else %}بانتظار تأكيد الاستلام{% endif %}</p>
+{% if m.recipient_id in sender_ids %}
+<form method="post">{% csrf_token %}<input type="hidden" name="item" value="{{ m.pk }}">
+{% if not m.received %}<button name="action" value="receive" formnovalidate>تأكيد الاستلام</button>{% endif %}
+<details><summary>الرد على الفرع</summary><textarea name="body" maxlength="5000" required rows="3"></textarea><button name="action" value="reply">إرسال الرد</button></details></form>
+{% endif %}{% endif %}</article>{% empty %}<p>لا توجد مراسلات أو ملاحظات.</p>{% endfor %}
+{% if mailbox.has_previous %}<a href="?page={{ mailbox.previous_page_number }}">الأحدث</a>{% endif %}
+{% if mailbox.has_next %}<a href="?page={{ mailbox.next_page_number }}">الأقدم</a>{% endif %}
 {% endblock %}

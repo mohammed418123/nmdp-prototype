@@ -20,4 +20,25 @@
 <template id="blank"><fieldset class="fields">{{ lines.empty_form.as_p }}</fieldset></template>
 <button type="button" class="btn" onclick="const n=document.getElementById('id_form-TOTAL_FORMS');document.getElementById('lines').insertAdjacentHTML('beforeend',document.getElementById('blank').innerHTML.replaceAll('__prefix__',n.value++))">+ إضافة تشغيلة</button>{% endif %}
 <p><button>{% if lines %}تقديم الطلب للمراجعة{% else %}حفظ إعدادات الهيئة{% endif %}</button></p></form>
+{% if lines %}<script>
+(()=>{
+ const kind=document.getElementById('id_kind'), src=document.getElementById('id_source'), dst=document.getElementById('id_target');
+ const company="{{ applicant.pk|default:'' }}";
+ function setDirection(swap){
+   const back=kind.value==='return';
+   if(swap){const old=src.value;src.value=dst.value;dst.value=old}
+   if(company){
+     const own=back?dst:src;
+     own.value=company;
+     src.disabled=own===src;dst.disabled=own===dst;
+   }
+   for(const name of ['original_invoice','return_reason']){
+     const input=document.getElementById('id_'+name);
+     input.closest('p').hidden=!back;input.required=back;
+   }
+   document.querySelector('label[for=id_invoice]').textContent=back?'رقم مستند المرتجع':'رقم فاتورة البيع';
+ }
+ kind.addEventListener('change',()=>setDirection(true));setDirection(false);
+})();
+</script>{% endif %}
 {% endblock %}
