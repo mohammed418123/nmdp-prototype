@@ -10,6 +10,7 @@ urlpatterns = [
     path("branches/", branch_operations, name="branch_operations"),
     path("", v.home, name="transport"),
     path("settings/", v.settings, name="identity"),
+    path("settings/home-icon/", v.launcher_icon, name="launcher_icon"),
     path("new/", v.edit, name="new_permit"),
     path("<int:pk>/", v.detail, name="permit"),
     path("<int:pk>/edit/", v.edit, name="edit_permit"),

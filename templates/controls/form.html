@@ -23,6 +23,7 @@
 <template id="blank"><fieldset class="fields">{{ lines.empty_form.as_p }}</fieldset></template>
 <button type="button" class="btn" onclick="const n=document.getElementById('id_form-TOTAL_FORMS');document.getElementById('lines').insertAdjacentHTML('beforeend',document.getElementById('blank').innerHTML.replaceAll('__prefix__',n.value++))">+ إضافة تشغيلة</button>{% endif %}
 <div class="permit-tools">{% if lines %}<button class="primary" name="intent" value="save">حفظ</button><button class="secondary" name="intent" value="submit">حفظ وتقديم للمراجعة</button>{% else %}<button>حفظ إعدادات الهيئة</button>{% endif %}</div></form>
+{% if launcher_icon_available %}<section class="card"><h2>أيقونة الشاشة الرئيسية</h2><p>أنشئ اختصارًا بشعار الهيئة، أو حدّث الاختصار المثبت بعد تعديل الشعار. لا يغيّر هذا الخيار أيقونة قائمة التطبيقات الأصلية.</p><form method="post" action="{% url 'launcher_icon' %}">{% csrf_token %}<button type="submit">تثبيت أو تحديث أيقونة الشاشة الرئيسية</button></form></section>{% endif %}
 {% if lines %}<script>
 (()=>{
  const kind=document.getElementById('id_kind'), src=document.getElementById('id_source'), dst=document.getElementById('id_target');

@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, render, redirect
 from django.utils.timezone import localdate
+from django.views.decorators.http import require_POST
 from apps.core.models import audit, AuditLog, Establishment
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
@@ -54,9 +55,35 @@ def settings(request):
             audit(request.user, "تعديل هوية الهيئة", item, ", ".join(f.changed_data))
         messages.success(request, "حُفظت بيانات الهيئة")
         return redirect("identity")
+    from .pdf_output import android_available
     return render(
-        request, "controls/form.html", dict(form=f, title="هوية الهيئة وإعدادات النظام")
+        request, "controls/form.html", dict(form=f, title="هوية الهيئة وإعدادات النظام",
+            launcher_icon_available=android_available())
     )
+
+
+@login_required
+@require_POST
+def launcher_icon(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    from .pdf_output import android_available
+    from .launcher_icon import refresh_home_icon
+    if not android_available():
+        messages.error(request, "هذا الخيار متاح في تطبيق أندرويد فقط.")
+        return redirect("identity")
+    item = Office.objects.filter(pk=1).first() or Office(pk=1)
+    try:
+        result = refresh_home_icon(item.logo)
+    except Exception:
+        result = "unavailable"
+    if result == "updated":
+        messages.success(request, "تم تحديث اختصار الشاشة الرئيسية.")
+    elif result == "requested":
+        messages.info(request, "وافق على إضافة الاختصار في نافذة أندرويد. سيظهر باسم الهيئة - تجريبي.")
+    else:
+        messages.error(request, "تعذر تحديث الاختصار الآن. تأكد من دعم الشاشة الرئيسية للاختصارات وأعد المحاولة.")
+    return redirect("identity")
 
 
 class Application(forms.ModelForm):
