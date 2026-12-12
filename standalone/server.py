@@ -33,29 +33,18 @@ _LOCK = threading.Lock()
 
 
 def _migrate_and_seed(data_dir):
-    """ينشئ الجداول ويحمّل البيانات الوهمية مرة واحدة.
-
-    إذا انقطع تشغيل سابق في منتصفه (إغلاق التطبيق أثناء التجهيز) تبقى قاعدة بيانات ناقصة،
-    فنحذفها ونبدأ من جديد بدل أن يتوقف التطبيق.
-    """
+    """لا تحذف قاعدة موجودة عند فشل الترحيل أو غياب علامة التهيئة."""
     from django.core.management import call_command
-    from django.db import connections
-    db = Path(os.environ["NMDP_DB"])
+    from django.contrib.auth.models import User
+    call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
     done = data_dir / "seeded.ok"
-    for attempt in range(2):
-        try:
-            call_command("migrate", interactive=False, verbosity=0, stdout=io.StringIO())
-            if not done.exists():
-                call_command("seed_demo", verbosity=0, stdout=io.StringIO())
-                done.write_text("1")
-            return
-        except Exception:
-            if attempt:
-                raise
-            connections.close_all()
-            done.unlink(missing_ok=True)
-            for suffix in ("", "-journal", "-wal", "-shm"):
-                Path(str(db) + suffix).unlink(missing_ok=True)
+    if not done.exists():
+        if not User.objects.exists():
+            from apps.core.management.commands.seed_demo import Command
+            from django.db import transaction
+            with transaction.atomic():
+                Command().build()
+        done.write_text("1")
 
 
 def reset(data_dir):

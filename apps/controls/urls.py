@@ -1,0 +1,12 @@
+from django.urls import path
+from . import views as v
+
+urlpatterns = [
+    path("", v.home, name="transport"),
+    path("settings/", v.settings, name="identity"),
+    path("new/", v.edit, name="new_permit"),
+    path("<int:pk>/", v.detail, name="permit"),
+    path("<int:pk>/edit/", v.edit, name="edit_permit"),
+    path("<int:pk>/file/<str:fmt>/", v.download, name="permit_file"),
+    path("verify/<uuid:token>/", v.verify, name="verify_permit"),
+]

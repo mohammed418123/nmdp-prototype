@@ -586,16 +586,26 @@ def inspector(request):
 @login_required
 def visit(request, pk):
     v = get_object_or_404(InspectionVisit, pk=pk, inspector=request.user)
-    items = sup.INSPECTION_CHECKLIST.get(v.establishment.kind, sup.INSPECTION_CHECKLIST["pharmacy"])
+    from apps.controls.models import Checklist
+    if getattr(getattr(request.user, 'profile', None), 'role', None) != 'inspector':
+        return HttpResponseForbidden()
+    schema = Checklist.objects.filter(active=True, site_kind=v.establishment.kind, visit_kind=v.kind).first()
+    items = schema.questions.splitlines() if schema else sup.INSPECTION_CHECKLIST.get(v.establishment.kind, [])
+    options = ["مطابق", "غير مطابق", "مطابق جزئيًا", "لا ينطبق", "يحتاج مراجعة"]
     if request.method == "POST":
         f = request.POST
-        checks = {i: f.get(f"c{n}") == "1" for n, i in enumerate(items)}
+        checks = {i: f.get(f"c{n}") for n, i in enumerate(items)}
+        if not checks or any(x not in options for x in checks.values()) or f.get("schema") != str(schema.pk if schema else 0):
+            messages.error(request,"تحقق من إصدار النموذج ومن الإجابة عن كل بند")
+            return redirect("portal:visit", v.pk)
+        if schema:
+            checks["مرجع النموذج وإصداره"] = f"{schema.reference} • {schema.version}"
         rule = PenaltyRule.objects.filter(pk=f.get("rule") or 0).first()
         rule_guard(request, sup.complete_visit, v, request.user, checks, f.get("findings", ""), "", False, 0,
                    rule=rule, value=int(f.get("value") or 0) or None, items=max(1, int(f.get("items") or 1)),
                    ok="حُفظ المحضر ووصل للنظام المركزي.")
         return redirect("portal:inspector")
-    return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items)),
+    return render(request, "portal/visit.html", {"v": v, "options": options, "schema": schema, "items": list(enumerate(items)),
                                                  "rules": PenaltyRule.objects.order_by("regulation", "code")})
 
 

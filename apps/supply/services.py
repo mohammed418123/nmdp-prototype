@@ -370,7 +370,10 @@ INSPECTION_CHECKLIST = {
 def complete_visit(visit, user, checks, findings="", violation_article="", critical=False, fine_amount=0,
                    rule=None, value=None, items=1):
     """INS-04/INS-06: تنفيذ الزيارة وتحرير المحضر. المخالفة تُختار من جدول اللائحة فتُحسب الغرامة آليًا."""
-    if visit.inspector_id != user.id:
+    visit = type(visit).objects.select_for_update().get(pk=visit.pk)
+    if visit.done_at:
+        raise RuleViolation("VISIT-DONE", "هذه الزيارة مكتملة.")
+    if visit.inspector_id != user.id or getattr(getattr(user, "profile", None), "role", None) != "inspector":
         raise RuleViolation("ROLE", "الزيارة مسندة لمفتش آخر.")
     visit.checklist, visit.findings, visit.done_at = checks, findings, timezone.now()
     if rule is not None:

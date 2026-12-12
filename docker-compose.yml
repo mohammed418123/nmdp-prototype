@@ -9,13 +9,14 @@ services:
     volumes: [pgdata:/var/lib/postgresql]
   web:
     build: .
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     environment:
       POSTGRES_DB: nmdp
       POSTGRES_USER: nmdp
       POSTGRES_PASSWORD: nmdp-demo
       POSTGRES_HOST: db
       DJANGO_DEBUG: "0"
+      NMDP_INIT_DEMO: "1"
     depends_on: [db]
 volumes:
   pgdata:

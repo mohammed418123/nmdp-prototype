@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block content %}
+<style>.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px}.fields p{margin:0}.errorlist{color:#982315}.fields input:not([type=checkbox]),.fields select{width:100%}fieldset{border:1px solid #ccdeda;border-radius:12px;margin:12px 0;min-width:0}</style>
+<h1>{{ title }}</h1>
+{% if not lines %}<p>تُطبّق التعديلات على التصاريح الجديدة فقط. أدخل عنوان الخادم المتاح لمستخدمي رمز التحقق.</p>{% if office.logo %}<img src="{{ office.logo }}" height="70" alt="شعار الهيئة">{% endif %}{% endif %}
+<form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
+<div class="fields">{{ form.as_p }}</div>
+{% if lines %}<h2>الأصناف والتشغيلات</h2>
+<details><summary>استيراد أصناف من Excel أو CSV</summary><p>الأعمدة بالترتيب • التشغيلة، الكمية، البونص. تستبدل المعاينة البنود الحالية.</p><input type="file" name="sheet" accept=".xlsx,.csv"><button name="preview" formnovalidate>معاينة الملف</button></details>
+{{ lines.management_form }}{{ lines.non_form_errors }}
+<div id="lines">{% for line in lines %}<fieldset class="fields">{{ line.as_p }}</fieldset>{% endfor %}</div>
+<template id="blank"><fieldset class="fields">{{ lines.empty_form.as_p }}</fieldset></template>
+<button type="button" class="btn" onclick="const n=document.getElementById('id_form-TOTAL_FORMS');document.getElementById('lines').insertAdjacentHTML('beforeend',document.getElementById('blank').innerHTML.replaceAll('__prefix__',n.value++))">+ إضافة تشغيلة</button>{% endif %}
+<p><button>{% if lines %}تقديم الطلب للمراجعة{% else %}حفظ إعدادات الهيئة{% endif %}</button></p></form>
+{% endblock %}

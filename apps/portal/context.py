@@ -7,6 +7,10 @@ def portal_context(request):
     p = getattr(request.user, "profile", None) if request.user.is_authenticated else None
     ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "app_update": _app_update()}
     ctx.update(menus.build(request))
+    from apps.controls.models import Office
+    from apps.controls.service import grants
+    ctx["office"] = Office.objects.filter(pk=1).first() or Office()
+    ctx["can_transport"] = request.user.is_superuser or grants(request.user).exists()
     return ctx
 
 

@@ -3,9 +3,11 @@
 <div class="phone">
 <h1>{{ v.establishment.name }}</h1>
 <p class="sub">{{ v.get_kind_display }} · {{ v.establishment.get_kind_display }} · {{ v.establishment.governorate }}</p>
-{% if v.done_at %}<div class="card"><p>نُفذت الزيارة {{ v.done_at|date:"Y/m/d H:i" }}.</p>{% if v.violation %}<p class="small">{{ v.violation.article }}</p>{% endif %}</div>{% else %}
+{% if v.done_at %}<div class="card"><p>نُفذت الزيارة {{ v.done_at|date:"Y/m/d H:i" }}.</p>{% for q,a in v.checklist.items %}<p>{{ q }} — {{ a }}</p>{% endfor %}<p>{{ v.findings }}</p><button onclick="window.print()">طباعة الزيارة</button>{% if v.violation %}<p class="small">{{ v.violation.article }}</p>{% endif %}</div>{% else %}
 <form method="post" class="card">{% csrf_token %}
-{% for i, item in items %}<label style="color:inherit;font-size:15px"><input type="checkbox" name="c{{ i }}" value="1"> {{ item }}</label>{% endfor %}
+<input type="hidden" name="schema" value="{{ schema.pk|default:0 }}">
+{% if schema %}{{ schema.reference }} • الإصدار {{ schema.version }}{% endif %}
+{% for i, item in items %}<label>{{ item }}<select name="c{{ i }}" required><option value="">اختر النتيجة</option>{% for option in options %}<option>{{ option }}</option>{% endfor %}</select></label>{% empty %}<p>لا يوجد نموذج متاح لهذا النوع من المنشآت. أضف نموذجًا من إعدادات التفتيش.</p>{% endfor %}
 <label>الملاحظات</label><textarea name="findings"></textarea>
 <label>المخالفة من جدول اللائحة (إن وُجدت)</label><select name="rule" style="width:100%"><option value="">—</option>{% for r in rules %}<option value="{{ r.pk }}">{{ r.title }} — {{ r.amount_text }}</option>{% endfor %}</select>
 <label>عدد الأصناف (للبنود المحسوبة عن كل صنف)</label><input name="items" type="number" value="1" min="1">

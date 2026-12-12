@@ -169,7 +169,7 @@ def seize(request, pk):
         rule = PenaltyRule.objects.filter(pk=f.get("rule")).first() if f.get("rule") else None
         s = rule_guard(request, comp.open_seizure, request.user, v.establishment, [(b, f.get("qty") or 0)], f.get("reason", ""),
                        rule, int(f.get("closure") or 0), f.get("signed") == "1", f.get("refusal", ""),
-                       ok="حُرر محضر الضبط وسُحبت العينة للمختبر.")
+                       visit=v, ok="حُرر محضر الضبط وسُحبت العينة للمختبر.")
         if s:
             return redirect("portal:visit", v.pk)
         return redirect("portal:seize", v.pk)

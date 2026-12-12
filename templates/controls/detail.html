@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block content %}
+<h1>{{ p }} • {{ p.state }}</h1>
+<section class="card"><h2>{{ p.source }} ← {{ p.target }}</h2>
+<p>{{ p.source.governorate }} • {{ p.source.address }} ← {{ p.target.governorate }} • {{ p.target.address }}</p>
+<p>فاتورة {{ p.invoice }} بتاريخ {{ p.date }} • {{ p.cartons }} كرتون</p>
+<p>{{ p.driver }} • {{ p.vehicle }} • {{ p.plate }}</p>
+<table><tr><th>التشغيلة</th><th>الانتهاء</th><th>الكمية</th><th>البونص</th></tr>{% for b,q,x in rows %}<tr><td>{{ b }}</td><td>{{ b.exp_date }}</td><td>{{ q }}</td><td>{{ x }}</td></tr>{% endfor %}</table>
+<p>{{ p.note }}</p>
+{% if p.number %}الصلاحية حتى {{ p.expires }} • <a href="{{ p.snapshot.url }}">التحقق</a>{% endif %}
+{% if export and p.state == 'صادر' %}<p><a class="btn" href="file/pdf/">تنزيل PDF</a> <a class="btn" href="file/docx/">نسخة Word تجريبية</a></p>{% endif %}
+</section>
+{% if actions %}<form class="card" method="post">{% csrf_token %}
+{% if 'إصدار' in actions %}<label>آخر يوم لصلاحية التصريح</label><input type="date" name="expires">{% endif %}
+{% if 'استكمال' in actions %}<a href="edit/">استكمال الطلب</a>{% else %}
+<label>الملاحظات أو سبب القرار</label><textarea name="note"></textarea>
+{% for action in actions %}<button name="action" value="{{ action }}">{{ action }}</button> {% endfor %}{% endif %}</form>{% endif %}
+{% endblock %}

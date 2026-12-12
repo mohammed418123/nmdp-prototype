@@ -115,13 +115,13 @@ class Complaints(DemoData):
         self.assertRule("ROLE", comp.decide_complaint, c, U("head"), True, "سبب")
         self.assertRule("I-17", comp.decide_complaint, c, U("dg"), True, " ")
 
-    def test_accepted_grievance_closes_violation_and_waives_fine(self):
+    def test_grievance_does_not_automatically_waive_fine(self):
         c = Complaint.objects.get(kind=Complaint.Kind.GRIEVANCE)
         comp.decide_complaint(c, U("dg"), True, "ثبت أن المخالفة في صنف واحد")
         v = c.violation
         v.refresh_from_db()
-        self.assertFalse(v.is_open)
-        self.assertFalse(v.fine_set.filter(waived_at=None, paid_at=None).exists())
+        self.assertTrue(v.is_open)
+        self.assertTrue(v.fine_set.filter(waived_at=None, paid_at=None).exists())
 
 
 class Distributors(DemoData):

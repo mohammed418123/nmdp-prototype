@@ -5,7 +5,7 @@
 <p class="sub">شاشة بعرض الجوال. في التشغيل الفعلي تعمل في تطبيق المفتش دون اتصال وتتزامن عند العودة.</p>
 {% for v in visits %}<div class="card"><b>{{ v.establishment.name }}</b> <span class="tag {% if v.done_at %}ok{% endif %}">{% if v.done_at %}نُفذت{% else %}{{ v.get_kind_display }}{% endif %}</span><br>
 <span class="small mut">{{ v.establishment.governorate }} · {{ v.planned_for|date:"Y/m/d" }} · ترخيص {% if v.establishment.license_valid %}ساري{% else %}<span class="red">غير ساري</span>{% endif %} · مخاطر {{ v.establishment.risk_score }}</span>
-{% if not v.done_at %}<p><a class="btn" href="{% url 'portal:visit' v.pk %}">ابدأ الزيارة</a></p>{% else %}<p class="small">{{ v.findings }}</p>{% endif %}</div>{% endfor %}
+{% if not v.done_at %}<p><a class="btn" href="{% url 'portal:visit' v.pk %}">ابدأ الزيارة</a></p>{% else %}<p class="small">{{ v.findings }} <a href="{% url 'portal:visit' v.pk %}">عرض المحضر</a></p>{% endif %}</div>{% endfor %}
 <h2 id="check">افحص عبوة على الرف</h2>
 <form class="row" method="get"><input name="q" value="{{ q }}" placeholder="رقم التشغيلة أو الباركود" style="flex:1"><button>افحص</button></form>
 {% if r %}{% include "portal/_verdict.html" %}{% endif %}

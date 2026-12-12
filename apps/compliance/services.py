@@ -101,12 +101,19 @@ def seized_quantity(batch, establishment):
 
 
 @transaction.atomic
-def open_seizure(user, establishment, lines, reason, rule=None, closure_days=0, violator_signed=False, refusal_note=""):
+def open_seizure(user, establishment, lines, reason, rule=None, closure_days=0, violator_signed=False, refusal_note="", visit=None):
     """م18 وم19: المفتش يحجز ويسحب عينة من كل تشغيلة ويحرر المحضر."""
     from apps.supply.models import Sample
     from apps.supply.services import holdings
 
     _need(user, "inspector")
+    from apps.controls.models import Mandate
+    permits = Mandate.current().filter(officer=user, site=establishment, visit__inspector=user,
+        visit__establishment=establishment, visit__done_at=None).exclude(judicial="").exclude(reference="")
+    if visit is not None:
+        permits = permits.filter(visit=visit)
+    if permits.count() != 1:
+        raise RuleViolation("I-18", "يلزم تكليف كتابي ساري ومحدد للزيارة مع توثيق صفة الضبطية القضائية.")
     if not lines:
         raise RuleViolation("SEZ-LINES", "حدد التشغيلات المحجوزة وكمياتها.")
     if int(closure_days or 0) > settings.NMDP["MAX_CLOSURE_DAYS"]:
@@ -277,7 +284,7 @@ def refer_complaint(complaint, user, study_note):
 
 @transaction.atomic
 def decide_complaint(complaint, user, accepted, reason):
-    """م17: رئيس الهيئة يبت بقرار مسبب. قبول التظلم يغلق المخالفة ويعفي من غراماتها غير المسددة."""
+    """م17: رئيس الهيئة يبت بقرار مسبب. الأثر المالي يحتاج قرارًا مستقلًا."""
     _need(user, "dg")
     if complaint.status != Complaint.Status.REFERRED:
         raise RuleViolation("CMP-STATE", "لا يُبت إلا في شكوى رفعتها الإدارة المختصة.")
@@ -286,11 +293,6 @@ def decide_complaint(complaint, user, accepted, reason):
     complaint.status = Complaint.Status.ACCEPTED if accepted else Complaint.Status.REJECTED
     complaint.decision_reason, complaint.decided_by, complaint.decided_at = reason, user, timezone.now()
     complaint.save()
-    if accepted and complaint.violation:
-        v = complaint.violation
-        v.is_open = False
-        v.save()
-        v.fine_set.filter(paid_at=None, waived_at=None).update(waived_at=timezone.now())
     audit(user, f"بُت في {complaint.number}: {complaint.get_status_display()}", complaint, reason)
     return complaint
 

@@ -6,6 +6,7 @@ from django.views.static import serve
 admin.site.site_header = "منصة الدواء الوطنية — الإدارة"
 
 urlpatterns = [
+    path("controls/", include("apps.controls.urls")),
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.api.urls")),
     path("", include("apps.portal.urls")),

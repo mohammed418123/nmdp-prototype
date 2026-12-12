@@ -1,0 +1,153 @@
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.forms.models import model_to_dict
+from django.utils.timezone import localdate
+from apps.core.models import audit
+from apps.supply.models import Batch
+from apps.supply.services import holdings
+from apps.compliance.services import seized_quantity
+from .models import Grant, Office, Permit, Serial
+
+
+def grants(user):
+    if (
+        not user.is_authenticated
+        or not user.is_active
+        or getattr(getattr(user, "profile", None), "establishment_id", None)
+    ):
+        return Grant.objects.none()
+    return Grant.current().filter(user=user)
+
+
+def available(user):
+    return Permit.objects.filter(branch_id__in=grants(user).values("branch_id"))
+
+
+def allowed(p, user):
+    g = grants(user).filter(branch=p.branch)
+    result = []
+    if p.state == "مقدم" and p.author_id != user.pk and g.filter(review=True).exists():
+        result += ["مراجعة", "إرجاع"]
+    if (
+        p.state == "تمت المراجعة"
+        and user.pk not in (p.author_id, p.reviewer_id)
+        and g.filter(approve=True).exists()
+    ):
+        result += ["إصدار", "رفض"]
+    if p.state == "صادر" and user.pk != p.author_id and g.filter(revoke=True).exists():
+        result += ["إلغاء"]
+    if (
+        p.state == "معاد للاستكمال"
+        and user.pk == p.author_id
+        and g.filter(create=True).exists()
+    ):
+        result += ["استكمال"]
+    return result
+
+
+def validate(p):
+    day = localdate()
+    if p.source_id == p.target_id or p.branch.area_id != p.source.governorate_id:
+        raise ValidationError("تحقق من اختلاف الطرفين واختصاص فرع المرسل")
+    if not p.source.license_valid or not p.target.license_valid:
+        raise ValidationError("يلزم ترخيص سار للطرفين في هذه التجربة")
+    if not p.cartons or p.date > day:
+        raise ValidationError("تحقق من عدد الكراتين وتاريخ الفاتورة")
+    ids = [r["batch"] for r in p.lines]
+    if not ids or len(ids) != len(set(ids)):
+        raise ValidationError("أضف تشغيلات دون تكرار")
+    batches = {
+        b.pk: b
+        for b in Batch.objects.select_for_update().filter(pk__in=ids).order_by("pk")
+    }
+    used = {}
+    for lines in Permit.objects.filter(
+        source=p.source, state="صادر", expires__gte=day
+    ).values_list("lines", flat=True):
+        for r in lines:
+            used[r["batch"]] = used.get(r["batch"], 0) + r["qty"] + r["bonus"]
+    rows = []
+    for r in p.lines:
+        b = batches.get(r["batch"])
+        if (
+            not b
+            or b.status != "released"
+            or b.exp_date <= day
+            or b.product.status != "registered"
+        ):
+            raise ValidationError("التشغيلة أو تسجيل الصنف غير صالح للنقل")
+        stock = (
+            dict(holdings(b)).get(p.source, 0)
+            - seized_quantity(b, p.source)
+            - used.get(b.pk, 0)
+        )
+        if r["qty"] + r["bonus"] > stock:
+            raise ValidationError(f"{b} • المتاح {max(stock,0)} عبوة")
+        rows.append(
+            [
+                b.product.trade_name,
+                b.number,
+                str(b.exp_date),
+                str(r["qty"]),
+                str(r["bonus"]),
+                str(r["qty"] + r["bonus"]),
+            ]
+        )
+    return rows
+
+
+@transaction.atomic
+def step(user, pk, action, note="", expires=None):
+    p = available(user).select_for_update().get(pk=pk)
+    if action not in allowed(p, user):
+        raise PermissionDenied
+    if action in ("إرجاع", "رفض", "إلغاء") and not note.strip():
+        raise ValidationError("اكتب السبب")
+    if action == "مراجعة":
+        validate(p)
+        p.reviewer = user
+    if action == "إصدار":
+        rows = validate(p)
+        day = localdate()
+        if (
+            not expires
+            or expires < day
+            or expires > min(p.source.license_expiry, p.target.license_expiry)
+            or any(str(expires) >= r[2] for r in rows)
+        ):
+            raise ValidationError("حدد صلاحية ضمن سريان التراخيص وقبل انتهاء التشغيلات")
+        o = Office.objects.filter(pk=1).first()
+        if not o or not o.verify_base:
+            raise ValidationError("اضبط هوية الهيئة ورابط التحقق أولًا")
+        key = f"{p.branch.prefix}/{p.branch.code}/{day.year}"
+        seq, _ = Serial.objects.select_for_update().get_or_create(key=key)
+        seq.counter += 1
+        seq.save()
+        p.number = f"{key}/{seq.counter:06d}"
+        p.expires = expires
+        p.snapshot = dict(
+            office=model_to_dict(o),
+            logo=o.logo,
+            branch=p.branch.name,
+            address=p.branch.address,
+            phone=p.branch.phone,
+            issued=str(day),
+            issuer=user.get_full_name() or user.username,
+            rows=rows,
+            sender=p.source.name,
+            recipient=p.target.name,
+            origin=str(p.source.governorate),
+            destination=str(p.target.governorate),
+            url=o.verify_base.rstrip("/") + "/controls/verify/" + str(p.token) + "/",
+        )
+    p.state = {
+        "إصدار": "صادر",
+        "مراجعة": "تمت المراجعة",
+        "إرجاع": "معاد للاستكمال",
+        "رفض": "مرفوض",
+        "إلغاء": "ملغى",
+    }[action]
+    p.note = note
+    p.save()
+    audit(user, action + " طلب نقل", p, f"{p} | {note}")
+    return p

@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework.authtoken",
     "apps.core",
+    "apps.controls.apps.ControlsConfig",
     "apps.registry",
     "apps.workflow",
     "apps.supply",

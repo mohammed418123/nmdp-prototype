@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>الشكاوى والتظلمات</h1>
-<p class="sub">الشكوى تُستلم ببيانات مقدمها والمنشأة المشكو منها، وتدرسها الإدارة المختصة وترفعها برأيها، ثم يبت رئيس الهيئة بقرار مسبب خلال {{ days }} أيام. قبول التظلم من محضر يغلق المخالفة ويعفي من غرامتها غير المسددة.</p>
+<p class="sub">الشكوى تُستلم ببيانات مقدمها والمنشأة المشكو منها، وتدرسها الإدارة المختصة وترفعها برأيها، ثم يبت رئيس الهيئة بقرار مسبب خلال {{ days }} أيام. قبول التظلم لا يسقط الغرامة تلقائيًا.</p>
 <table><tr><th>الرقم</th><th>النوع</th><th>مقدمها</th><th>المنشأة</th><th>الموضوع</th><th>الحالة</th><th>الإجراء</th></tr>
 {% for c in items %}<tr class="{% if c.is_late %}late{% endif %}"><td>{{ c.number }}</td><td>{{ c.get_kind_display }}</td><td>{{ c.complainant_name }}<br><span class="small mut">{{ c.complainant_phone }}</span></td>
 <td>{% if c.establishment %}<a href="{% url 'portal:establishment' c.establishment.pk %}">{{ c.establishment.name }}</a>{% endif %}{% if c.violation %}<br><span class="small mut">{{ c.violation.article }}</span>{% endif %}</td>

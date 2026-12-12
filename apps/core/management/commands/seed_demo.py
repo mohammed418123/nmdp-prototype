@@ -295,9 +295,20 @@ class Command(BaseCommand):
         for e, k in [(shifa, "routine"), (ibnsina, "follow"), (hikma, "complaint"), (bayan, "routine")]:
             InspectionVisit.objects.create(establishment=e, inspector=U["inspector"], kind=k, planned_for=today)
         # محضر ضبط في صيدلية الحكمة والعينة في المختبر (لائحة التفتيش م18)
+        from apps.controls.models import Mandate
+        Mandate.objects.create(visit=InspectionVisit.objects.get(establishment=hikma), officer=U["inspector"],
+            site=hikma, start=today, end=today, reference="تكليف تجريبي", judicial="صفة افتراضية للعرض")
         comp.open_seizure(U["inspector"], hikma, [(Batch.objects.get(number="B2409"), 50)],
                           "عبوات بلون باهت ومشكوك في ظروف تخزينها", rule=rule("I28-13"), violator_signed=True)
         # طلب إتلاف من مخزن السلام للكمية المسحوبة لديه (لائحة التفتيش م42)
         comp.request_destruction(salam, U["salam"], [(old, 860)])
         sup.create_report("adverse", "أموكسال", "طفح جلدي وحكة بعد الجرعة الثانية", "A1132", reporter_type="صيدلي", governorate="عدن")
         sup.create_report("suspect", "سيتافين", "عبوة بلون مختلف ورقم تشغيلة غير مقروء في سوق شعبي", "", governorate="تعز")
+
+        # بيانات محلية للعرض فقط
+        from apps.controls.models import Branch, Grant, Office
+        Office.objects.create(pk=1, verify_base="http://127.0.0.1:8000")
+        branch = Branch.objects.create(name="فرع تجريبي", area=noor.governorate, code="SAMPLE", address="عنوان افتراضي")
+        for user, right in [("reception", "create"), ("head", "review"), ("dg", "approve")]:
+            Grant.objects.create(user=U[user], branch=branch, start=today, end=d(30),
+                reference="محاكاة للتجربة", export=user=="dg", revoke=user=="dg", **{right: True})

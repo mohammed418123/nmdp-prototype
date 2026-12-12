@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}
+<h1>تصاريح نقل الأدوية</h1><p>بيئة تجريبية • التصاريح غير صالحة للاستخدام الرسمي</p>
+{% if create %}<a class="btn" href="new/">طلب نقل جديد</a>{% endif %}
+<details class="card"><summary>صلاحياتي الفعلية</summary>{% for g in rights %}<p>{{ g.branch }} • {{ g.reference }} حتى {{ g.end }} — عرض {% if g.create %}، تقديم{% endif %}{% if g.review %}، مراجعة{% endif %}{% if g.approve %}، إصدار{% endif %}{% if g.revoke %}، إلغاء{% endif %}{% if g.export %}، تنزيل{% endif %}</p>{% empty %}لا يوجد تفويض نقل سارٍ. إدارة النظام لا تمنح حق الإصدار.{% endfor %}</details>
+<div class="card" style="overflow:auto"><table><tr><th>الطلب</th><th>الفرع</th><th>المرسل</th><th>المستلم</th><th>الحالة</th></tr>
+{% for p in items %}<tr><td><a href="{{ p.pk }}/">{{ p }}</a></td><td>{{ p.branch }}</td><td>{{ p.source }}</td><td>{{ p.target }}</td><td>{{ p.state }}</td></tr>{% empty %}<tr><td colspan="5">لا توجد معاملات ضمن نطاقك.</td></tr>{% endfor %}</table></div>
+{% endblock %}

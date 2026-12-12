@@ -5,3 +5,9 @@ psycopg[binary]>=3.2   # عند التشغيل على PostgreSQL
 gunicorn>=22           # للتشغيل في الحاوية
 waitress>=3.0           # خادم النسختين المستقلتين (ويندوز وأندرويد)
 tzdata>=2024.1
+
+python-docx>=1.2
+weasyprint>=68
+Pillow>=11
+openpyxl>=3.1
+defusedxml>=0.7
