@@ -10,7 +10,7 @@ def find(label,wait=6):
             xml=adb('exec-out','cat','/sdcard/u.xml')
             Path('screen/status.xml').write_bytes(xml)
             for node in ET.fromstring(xml).iter('node'):
-                if any(label in node.get(key,'') for key in ('text','content-desc')):
+                if (node.get('resource-id') == 'u' if label == '@username' else any(label in node.get(key,'') for key in ('text','content-desc'))):
                     x,y,X,Y=map(int,re.findall(r'\d+',node.get('bounds')))
                     return str((x+X)//2),str((y+Y)//2)
         except (ET.ParseError,subprocess.SubprocessError):
@@ -28,7 +28,11 @@ def click(label,wait=10):
 try:
     tap('دخول')
     find('اسم المستخدم')
+    time.sleep(3)
+    click('@username')
+    time.sleep(2)
     adb('shell','input','text','admin')
+    find('admin')
     adb('shell','input','keyevent','KEYCODE_ENTER')
     time.sleep(4)
     click('فحص التحديثات')
@@ -44,8 +48,11 @@ try:
     find('تذكّرني')
     shot('login')
     click('حسابات التجربة')
+    time.sleep(1)
     adb('shell','input','swipe','160','530','160','170','500')
     click('admin')
+    time.sleep(1)
+    adb('shell','input','swipe','160','230','160','500','400')
     time.sleep(1)
     click('دخول')
     find('فحص التحديثات')

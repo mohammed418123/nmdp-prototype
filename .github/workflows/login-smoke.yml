@@ -2,7 +2,7 @@ name: Test signed login update and session across Android restart
 on:
   push:
     branches: [feature/yemen-controls-20261212]
-    paths: ['.github/workflows/login-smoke.yml']
+    paths: ['.github/workflows/login-smoke.yml', 'qa/login_smoke.py']
 permissions:
   contents: read
   actions: read
