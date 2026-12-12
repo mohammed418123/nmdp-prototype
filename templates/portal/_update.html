@@ -1,0 +1,5 @@
+{% if app_update %}<div class="upd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+  <p>{% if app_update.kind == 'small' %}نزلت النسخة {{ app_update.build }}{% if app_update.kb %} ({{ app_update.kb }} كيلوبايت فقط){% endif %} وهي جاهزة. تعمل بعد إغلاق التطبيق وفتحه، وبياناتك كما هي.
+  {% else %}النسخة {{ app_update.build }} متاحة، وتحتاج هذه المرة تنزيل التطبيق كاملًا. يُثبَّت فوق الحالي وتبقى بياناتك.{% endif %}</p>
+  <form method="post" action="{% if app_update.kind == 'small' %}{% url 'portal:app_action' 'restart' %}{% else %}{% url 'portal:app_action' 'download' %}{% endif %}">{% csrf_token %}
+    <button class="btn">{% if app_update.kind == 'small' %}أغلق التطبيق الآن{% else %}نزّل التحديث{% endif %}</button></form></div>{% endif %}

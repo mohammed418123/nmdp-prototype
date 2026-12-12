@@ -2,7 +2,7 @@
 import re
 
 from django.contrib.auth.models import User
-from django.test import Client
+from django.test import Client, TestCase
 
 from apps.core.tests import DemoData
 from apps.supply.models import Sample, Shipment
@@ -81,3 +81,52 @@ class Navigation(DemoData):
 
     def test_screens_load_the_phone_script(self):
         self.assertIn("js/app.js", Client().get("/").content.decode())
+
+
+class AppUpdateBannerTests(TestCase):
+    """تنبيه التحديث في تطبيق الهاتف وزر إغلاق التطبيق."""
+
+    def setUp(self):
+        import os
+        self._env = os.environ.pop("NMDP_UPDATE", None)
+
+    def tearDown(self):
+        import os
+        os.environ.pop("NMDP_UPDATE", None)
+        if self._env is not None:
+            os.environ["NMDP_UPDATE"] = self._env
+
+    def test_banner_and_restart(self):
+        import json
+        import os
+        from django.test import Client
+        from standalone import server
+        r = self.client.get("/")
+        self.assertNotContains(r, 'class="upd"')
+        os.environ["NMDP_UPDATE"] = json.dumps({"kind": "small", "build": 19, "kb": 156})
+        r = self.client.get("/")
+        self.assertContains(r, "نزلت النسخة 19")
+        self.assertContains(r, "أغلق التطبيق الآن")
+        calls = []
+        server.ACTIONS = {"restart": lambda: calls.append(1)}
+        try:
+            c = Client(enforce_csrf_checks=False)
+            self.assertEqual(c.get("/app/restart/").status_code, 405)
+            c.post("/app/restart/", REMOTE_ADDR="10.0.0.5")
+            self.assertEqual(calls, [])  # من خارج الهاتف: لا شيء
+            r = c.post("/app/restart/")
+            self.assertEqual(calls, [1])
+            self.assertContains(r, "جارٍ إغلاق التطبيق")
+        finally:
+            del server.ACTIONS
+        os.environ["NMDP_UPDATE"] = json.dumps({"kind": "full", "build": 30})
+        self.assertContains(self.client.get("/"), "نزّل التحديث")
+
+    def test_status_fragment(self):
+        import json
+        import os
+        self.assertEqual(self.client.get("/app/status/").content.strip(), b"")
+        os.environ["NMDP_UPDATE"] = json.dumps({"kind": "small", "build": 21})
+        r = self.client.get("/app/status/")
+        self.assertContains(r, "نزلت النسخة 21")
+        self.assertNotContains(r, "<html")

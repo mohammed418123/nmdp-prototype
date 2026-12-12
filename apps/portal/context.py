@@ -5,7 +5,7 @@ from . import menus
 
 def portal_context(request):
     p = getattr(request.user, "profile", None) if request.user.is_authenticated else None
-    ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets()}
+    ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "app_update": _app_update()}
     ctx.update(menus.build(request))
     return ctx
 
@@ -17,5 +17,15 @@ def _insets():
     try:
         top, bottom = (int(x) for x in os.environ.get("NMDP_INSETS", "").split(","))
         return {"top": top, "bottom": bottom}
+    except ValueError:
+        return None
+
+
+def _app_update():
+    """في تطبيق الهاتف: تحديث نزل أو متاح، يضعه التطبيق هنا فيظهر تنبيه أعلى الصفحة."""
+    import json
+    import os
+    try:
+        return json.loads(os.environ.get("NMDP_UPDATE") or "null")
     except ValueError:
         return None

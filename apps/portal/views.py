@@ -11,11 +11,12 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from django.views.decorators.http import require_POST
 
 from apps.compliance import services as comp
 from apps.compliance.models import PenaltyRule
@@ -596,3 +597,31 @@ def visit(request, pk):
         return redirect("portal:inspector")
     return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items)),
                                                  "rules": PenaltyRule.objects.order_by("regulation", "code")})
+
+
+def app_status(request):
+    """تنبيه التحديث وحده، تطلبه الصفحة المفتوحة من حين لآخر فيظهر دون إعادة تحميلها."""
+    return render(request, "portal/_update.html")
+
+
+@require_POST
+def app_action(request, action):
+    """زر في تنبيه التحديث داخل تطبيق الهاتف: إغلاق التطبيق ليفتح بالنسخة الجديدة، أو تنزيل التطبيق كاملًا.
+
+    يعمل فقط داخل التطبيق نفسه (الخادم على الهاتف، والطلب من الهاتف نفسه).
+    """
+    try:
+        from standalone import server
+        fn = getattr(server, "ACTIONS", {}).get(action)
+    except ImportError:
+        fn = None
+    back = "portal:home" if request.user.is_authenticated else "portal:public"
+    if not fn or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
+        messages.error(request, "هذا الإجراء متاح داخل تطبيق الهاتف فقط.")
+        return redirect(back)
+    fn()
+    if action == "restart":
+        return HttpResponse('<html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding-top:40%;color:#0b6e4f">'
+                            "<h2>جارٍ إغلاق التطبيق…</h2><p>افتحه من جديد ليعمل بالنسخة الجديدة.</p></body></html>")
+    messages.success(request, "فُتح رابط التنزيل في المتصفح. بعد التنزيل افتح الملف واختر «تحديث».")
+    return redirect(back)

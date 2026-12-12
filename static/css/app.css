@@ -172,4 +172,8 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
   .cert{padding:18px}
 }
 [id]{scroll-margin-top:70px}
+.upd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--g2);border:1px solid #bfe0d2;color:var(--ink);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.upd .ic{color:var(--g);width:24px;height:24px}
+.upd p{margin:0;flex:1;min-width:200px;font-size:14px}
+.upd form{margin:0}
 .side .ver{color:var(--mut);font-size:12px;text-align:center;margin:10px 0 0}

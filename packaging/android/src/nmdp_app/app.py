@@ -148,6 +148,8 @@ class NMDP(toga.App):
                 os.environ["NMDP_TEMPLATES_DIR"] = str(site / "templates")
                 os.environ["NMDP_STATIC_DIR"] = str(site / "static")
             from standalone import server
+            self.loop = loop
+            server.ACTIONS = {"restart": self.close_app, "download": self.download_full}
             server.prepare(self.paths.data)
             port = server.free_port()
             server.start(port)
@@ -175,7 +177,7 @@ class NMDP(toga.App):
         """يسأل عن آخر نسخة بعد أن يعمل النظام. بلا إنترنت أو عند أي خطأ لا يظهر شيء.
 
         إن كانت النسخة الأحدث على الأساس نفسه، تُنزَّل حزمة النظام الصغيرة وحدها.
-        وإن تغيّر الأساس، يُعرض تنزيل التطبيق كاملًا.
+        وإن تغيّر الأساس، يُعرض تنزيل التطبيق كاملًا. يظهر الخبر تنبيهًا أعلى صفحات النظام.
         """
         data = Path(self.paths.data)
         rels = updater.releases()
@@ -186,46 +188,35 @@ class NMDP(toga.App):
         if PUBKEY:
             status, size = ota.install(data, newest, self.running_build, BASE, PUBKEY)
             print("NMDP update:", status, newest["build"], size, flush=True)
-            if status == "installed":
-                asyncio.run_coroutine_threadsafe(self.offer_restart(newest["build"], size), loop)
+            if status in ("installed", "pending"):
+                self.announce(kind="small", build=newest["build"], kb=round(size / 1024) if size else None)
             if status != "nofit":
                 return  # تحديث صغير نزل أو ينتظر إعادة الفتح، فلا حاجة للتطبيق كاملًا
         found = updater.latest(rels=rels)
-        if not updater.newer_than(BUILD, found):
-            return
-        seen = data / "update_offered.txt"
-        if seen.exists() and seen.read_text().strip() == str(found[0]):
-            return  # عُرضت هذه النسخة من قبل، فلا نكرر السؤال
-        seen.write_text(str(found[0]))
-        asyncio.run_coroutine_threadsafe(self.offer_update(*found), loop)
+        if updater.newer_than(BUILD, found):
+            self.full_url = found[1]
+            self.announce(kind="full", build=found[0])
 
-    async def offer_restart(self, build, size):
-        kb = max(1, round(size / 1024))
-        ok = await self.main_window.dialog(toga.ConfirmDialog(
-            "وصل تحديث جديد",
-            f"نزلت النسخة {build} (حجمها {kb} كيلوبايت فقط) وهي جاهزة.\n"
-            "تعمل عند فتح التطبيق من جديد، وبياناتك كما هي.\n\n"
-            "هل تريد إغلاق التطبيق الآن لتفتحه بالنسخة الجديدة؟"))
-        if ok:
+    def announce(self, **info):
+        import json
+        os.environ["NMDP_UPDATE"] = json.dumps(info)
+
+    def close_app(self):
+        """زر «أغلق التطبيق الآن» في تنبيه التحديث: يُغلق التطبيق كله، فيعمل بالنسخة الجديدة عند فتحه."""
+        def finish():
             try:
                 from java import jclass
                 jclass("org.beeware.android.MainActivity").singletonThis.finishAndRemoveTask()
             except Exception:
                 pass
-            threading.Timer(0.6, os._exit, (0,)).start()
+        self.loop.call_soon_threadsafe(finish)
+        threading.Timer(0.8, os._exit, (0,)).start()
 
-    async def offer_update(self, build, url):
-        ok = await self.main_window.dialog(toga.ConfirmDialog(
-            "يتوفر تحديث للتطبيق",
-            f"النسخة {build} متاحة (نسختك الحالية {self.running_build}).\n"
-            "هذه المرة يلزم تنزيل التطبيق كاملًا. نزّله ثم افتح الملف واختر «تحديث»، "
-            "فيُثبَّت فوق النسخة الحالية دون حذف بياناتك.\n\n"
-            "هل تريد تنزيل التحديث الآن؟"))
-        if ok:
-            try:
-                updater.open_in_browser(url)
-            except Exception as e:
-                await self.main_window.dialog(toga.InfoDialog("تعذّر فتح المتصفح", f"نزّل التحديث من هذا الرابط:\n{url}\n\n{e}"))
+    def download_full(self):
+        """زر «نزّل التحديث»: يفتح رابط التطبيق الكامل في متصفح الهاتف."""
+        url = getattr(self, "full_url", None)
+        if url:
+            self.loop.call_soon_threadsafe(updater.open_in_browser, url)
 
 
 def main():
