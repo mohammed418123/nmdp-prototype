@@ -1,0 +1,52 @@
+name: Publish signed mobile update
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/publish-signed-mobile.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: yemen-mobile-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Check signing availability
+        env:
+          NMDP_CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY }}
+        run: |
+          if [ -z "$NMDP_CHANNEL_PRIVATE_KEY" ]; then
+            echo "::error::The existing mobile-channel private key has not been configured as the GitHub Actions secret NMDP_CHANNEL_PRIVATE_KEY. No update was published."
+            exit 1
+          fi
+      - run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - run: python manage.py check && python manage.py makemigrations --check --dry-run && python manage.py test
+      - name: Sign and verify against installed mobile public key
+        env:
+          NMDP_CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export NMDP_CHANNEL_KEY="$(mktemp "$RUNNER_TEMP/nmdp-channel.XXXXXX")"
+          trap 'rm -f "$NMDP_CHANNEL_KEY"' EXIT
+          printf '%s\n' "$NMDP_CHANNEL_PRIVATE_KEY" > "$NMDP_CHANNEL_KEY"
+          unset NMDP_CHANNEL_PRIVATE_KEY
+          VERSION="$(python -c 'import json; print(json.load(open("mobile-channel/current.json"))["build"]+1)')"
+          python packaging/android/publish_mobile.py "$VERSION"
+          echo "Published candidate: $VERSION"
+      - name: Publish verified update atomically
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mobile-channel/
+          git diff --cached --quiet && exit 1
+          git commit -m "Publish verified signed mobile update"
+          git push origin HEAD:refs/heads/feature/yemen-controls-20261212
