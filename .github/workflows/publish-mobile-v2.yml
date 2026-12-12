@@ -1,5 +1,8 @@
 name: Publish stable mobile v2
 on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/publish-mobile-v2.yml', 'mobile-v2-request.json']
   workflow_dispatch:
     inputs:
       version:
@@ -26,12 +29,33 @@ jobs:
         with: {python-version: '3.12'}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
+      - name: Resolve requested version
+        id: request
+        env:
+          EVENT: ${{ github.event_name }}
+          MANUAL_VERSION: ${{ inputs.version }}
+          MANUAL_BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: |
+          python - <<'PY'
+          import json, os, re
+          if os.environ['EVENT'] == 'push':
+              request = json.load(open('mobile-v2-request.json'))
+              version, bootstrap = str(request['version']), request['bootstrap']
+              assert isinstance(bootstrap, bool)
+          else:
+              version = os.environ['MANUAL_VERSION']
+              bootstrap = os.environ['MANUAL_BOOTSTRAP'] == 'true'
+          assert re.fullmatch(r'[0-9]+', version) and int(version) >= 33
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('version=' + version, file=out)
+              print('bootstrap=' + str(bootstrap).lower(), file=out)
+          PY
       - name: Require configured permanent signing keys
         env:
           CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY_V2 }}
           ANDROID_KEYSTORE_B64: ${{ secrets.NMDP_ANDROID_KEYSTORE_B64_V2 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.NMDP_ANDROID_KEYSTORE_PASS_V2 }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.request.outputs.version }}
         run: |
           set -euo pipefail
           if [ -z "$CHANNEL_PRIVATE_KEY" ] || [ -z "$ANDROID_KEYSTORE_B64" ] || [ -z "$ANDROID_KEYSTORE_PASS" ]; then
@@ -58,8 +82,8 @@ jobs:
       - run: python packaging/android/prepare_mobile_v2.py
       - name: Stage verified update
         env:
-          VERSION: ${{ inputs.version }}
-          BOOTSTRAP: ${{ inputs.bootstrap }}
+          VERSION: ${{ steps.request.outputs.version }}
+          BOOTSTRAP: ${{ steps.request.outputs.bootstrap }}
         run: |
           if [ "$BOOTSTRAP" = true ]; then
             python packaging/android/publish_mobile_v2.py "$VERSION" --bootstrap
@@ -67,19 +91,19 @@ jobs:
             python packaging/android/publish_mobile_v2.py "$VERSION"
           fi
       - name: Build initial signed APK
-        if: inputs.bootstrap
+        if: steps.request.outputs.bootstrap == 'true'
         env:
-          NMDP_BUILD: ${{ inputs.version }}
+          NMDP_BUILD: ${{ steps.request.outputs.version }}
         run: bash packaging/android/build_apk.sh
       - name: Verify Android startup on API 36
-        if: inputs.bootstrap
+        if: steps.request.outputs.bootstrap == 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p evidence
       - uses: reactivecircus/android-emulator-runner@v2
-        if: inputs.bootstrap
+        if: steps.request.outputs.bootstrap == 'true'
         with:
           api-level: 36
           arch: x86_64
@@ -95,12 +119,12 @@ jobs:
             adb pull /sdcard/nmdp-window.xml evidence/window.xml
             grep -q 'منصة الدواء الوطنية\|الهيئة العليا\|تحقق من دوائك' evidence/window.xml
       - name: Package verified initial APK
-        if: inputs.bootstrap
+        if: steps.request.outputs.bootstrap == 'true'
         run: |
           cd packaging/android/dist
           sha256sum NMDP.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
-        if: inputs.bootstrap
+        if: steps.request.outputs.bootstrap == 'true'
         with:
           name: NMDP-V2-Stable-33
           path: |
