@@ -1,0 +1,25 @@
+name: Publish tested Android 35
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/release-transport-35.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Transport35
+          run-id: 49011110071
+          github-token: ${{ github.token }}
+      - name: Release the verified APK only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh api repos/$GH_REPO/actions/runs/49011110071 --jq .conclusion)" = success
+          sha256sum -c SHA256SUMS.txt
+          gh release create transport-35 NMDP.apk SHA256SUMS.txt --target 96b58ff55515c922ac087d373ba9db34c7fc84ef --prerelease --title 'NMDP Transport 35' --notes 'نسخة أندرويد تجريبية مستقلة. تحديثات داخلية موقعة للحساب الرئيسي مع عرض نسبة التنزيل. لا تحذف النسخة السابقة إذا كنت تحتاج بياناتها.'
