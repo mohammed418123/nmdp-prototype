@@ -3,9 +3,13 @@ from django.conf import settings
 from . import menus
 
 
+def can_manage_updates(user):
+    return user.is_authenticated and user.is_active and user.is_superuser
+
+
 def portal_context(request):
     p = getattr(request.user, "profile", None) if request.user.is_authenticated else None
-    ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "app_update": _app_update()}
+    ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "can_manage_updates": can_manage_updates(request.user), "app_update": _app_update() if can_manage_updates(request.user) else None}
     ctx.update(menus.build(request))
     from apps.controls.models import Office
     from apps.controls.service import grants

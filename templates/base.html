@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ app_build|default:'1' }}">
 {% if insets %}<style>:root{--in-top:{{ insets.top }}px;--in-bottom:{{ insets.bottom }}px}</style>{% endif %}
 </head>
-<body class="{% if nav_groups %}has-side{% endif %}"{% if app_build %} data-app="{% url 'portal:app_status' %}"{% endif %}>
+<body class="{% if nav_groups %}has-side{% endif %}"{% if app_build and can_manage_updates %} data-app="{% url 'portal:app_status' %}"{% endif %}>
 {% if nav_groups %}<input type="checkbox" id="navt" class="navt" aria-label="فتح القائمة">{% endif %}
 <header class="top">
   {% if nav_groups %}<label for="navt" class="burger" aria-label="القائمة" title="القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></label>{% endif %}
@@ -20,7 +20,7 @@
     <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
   </nav>
   {% endif %}
-  {% if app_build %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button><small>{{ app_build }}</small></form>{% endif %}
+  {% if app_build and can_manage_updates %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button><small>{{ app_build }}</small></form>{% endif %}
   <div class="who">
   {% if me %}<span>{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</span>
     <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="btn">خروج</button></form>
@@ -48,7 +48,7 @@
 {% endif %}
 <main><div class="wrap">
 {% if crumb and crumb.group %}<div class="crumb"><a href="{{ nav_home }}">الرئيسية</a> › {{ crumb.group }} › <a href="{{ crumb.url }}">{{ crumb.label }}</a></div>{% endif %}
-{% if app_build %}<div id="update-panel">{% include 'portal/_update.html' %}</div>{% endif %}
+{% if app_build and can_manage_updates %}<div id="update-panel">{% include 'portal/_update.html' %}</div>{% endif %}
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </div></main>

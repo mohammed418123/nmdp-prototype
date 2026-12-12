@@ -611,6 +611,9 @@ def visit(request, pk):
 
 def app_status(request):
     """تنبيه التحديث وحده، تطلبه الصفحة المفتوحة من حين لآخر فيظهر دون إعادة تحميلها."""
+    from .context import can_manage_updates
+    if not can_manage_updates(request.user):
+        return HttpResponseForbidden()
     response=render(request,"portal/_update.html")
     response["Cache-Control"]="no-store"
     return response
@@ -622,6 +625,9 @@ def app_action(request, action):
 
     يعمل فقط داخل التطبيق نفسه (الخادم على الهاتف، والطلب من الهاتف نفسه).
     """
+    from .context import can_manage_updates
+    if not can_manage_updates(request.user):
+        return HttpResponseForbidden()
     try:
         from standalone import server
         fn = getattr(server, "ACTIONS", {}).get(action)

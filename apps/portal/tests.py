@@ -86,6 +86,8 @@ class AppUpdateBannerTests(TestCase):
     def setUp(self):
         import os
         self._env = os.environ.pop("NMDP_UPDATE", None)
+        self.admin = User.objects.create_superuser("update-admin", password="test-only")
+        self.client.force_login(self.admin)
 
     def tearDown(self):
         import os
@@ -108,6 +110,7 @@ class AppUpdateBannerTests(TestCase):
         server.ACTIONS = {"restart": lambda: calls.append(1)}
         try:
             c = Client(enforce_csrf_checks=False)
+            c.force_login(self.admin)
             self.assertEqual(c.get("/app/restart/").status_code, 405)
             c.post("/app/restart/", REMOTE_ADDR="10.0.0.5")
             self.assertEqual(calls, [])  # من خارج الهاتف: لا شيء
@@ -139,3 +142,31 @@ class AppUpdateBannerTests(TestCase):
             self.assertEqual(calls,[1])
         finally:
             del server.ACTIONS
+
+    def test_update_is_restricted_to_active_superuser(self):
+        import os
+        from standalone import server
+        os.environ["NMDP_UPDATE"] = '{"kind":"available","build":33}'
+        calls = []
+        previous = getattr(server, "ACTIONS", None)
+        server.ACTIONS = {action: lambda: calls.append(1) for action in ("check", "download", "restart")}
+        try:
+            for user in (None, User.objects.create_user("ordinary"), User.objects.create_user("staff-only", is_staff=True)):
+                self.client.logout()
+                if user:
+                    self.client.force_login(user)
+                response = self.client.get("/")
+                self.assertNotContains(response, 'class="sync"')
+                self.assertNotContains(response, 'id="update-panel"')
+                self.assertEqual(self.client.get("/app/status/").status_code, 403)
+                for action in ("check", "download", "restart"):
+                    self.assertEqual(self.client.post(f"/app/{action}/").status_code, 403)
+            self.assertEqual(calls, [])
+            self.client.force_login(self.admin)
+            self.assertContains(self.client.get("/"), 'class="sync"')
+            self.assertContains(self.client.get("/app/status/"), "تحديث الآن")
+        finally:
+            if previous is None:
+                del server.ACTIONS
+            else:
+                server.ACTIONS = previous
