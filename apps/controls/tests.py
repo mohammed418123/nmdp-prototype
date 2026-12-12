@@ -546,8 +546,7 @@ class BranchDefaults(DemoData):
         self.assertNotContains(response, "البونص")
         response = self.client.get(url + "&format=pdf")
         self.assertTrue(response.content.startswith(b"%PDF-"))
-        import re
-        self.assertEqual(len(re.findall(rb"/Type /Page\\b", response.content)), 1)
+        self.assertEqual(response.content.count(b"/Type /Page /Parent "), 1)
         self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
 
     def test_android_pdf_save_is_explicit_and_authorized(self):
