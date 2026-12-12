@@ -1,0 +1,35 @@
+name: Verify signed update in Android 16
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/mobile-pull.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NMDP-Mobile
+          run-id: 48923532433
+          github-token: ${{ github.token }}
+      - run: |
+          echo 'be6437e8e3ebee1c5cd5e6b99540604433edac2b0a3e779c366c8c47ebe8c81d  NMDP.apk' | sha256sum -c -
+          mkdir evidence
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install NMDP.apk
+            python packaging/android/mobile_test.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: mobile-update-check, path: evidence}
