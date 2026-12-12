@@ -38,14 +38,38 @@ def company_can_submit(user):
 def available(user):
     from django.db.models import Q
     company = applicant_company(user)
+    visible = Permit.objects.exclude(Q(state="مسودة") & ~Q(author=user))
     if company:
-        return Permit.objects.filter(Q(kind=Permit.Kind.SALE, source=company) | Q(kind=Permit.Kind.RETURN, target=company))
-    return Permit.objects.filter(branch_id__in=grants(user).values("branch_id"))
+        return visible.filter(Q(kind=Permit.Kind.SALE, source=company) | Q(kind=Permit.Kind.RETURN, target=company))
+    return visible.filter(branch_id__in=grants(user).values("branch_id"))
+
+
+def can_edit_draft(p, user):
+    return (p.author_id == user.pk and p.state in ("مسودة", "معاد للاستكمال")
+            and not p.branch.is_closed and
+            (grants(user).filter(branch=p.branch, create=True).exists() or company_can_submit(user)))
+
+
+def can_delete_draft(p, user):
+    return (p.state == "مسودة" and p.number is None and p.author_id == user.pk and
+            (grants(user).filter(branch=p.branch, create=True).exists() or company_can_submit(user)))
+
+
+def validate_draft(p):
+    if p.branch.is_closed or p.source_id == p.target_id or p.branch.area_id != p.company.governorate_id:
+        raise ValidationError("تحقق من الفرع المختص واختلاف المرسل والمستلم")
+    if p.company.kind not in COMPANY_KINDS:
+        raise ValidationError("الشركة هي مقدمة الطلب")
+    ids = [r["batch"] for r in p.lines]
+    if len(ids) != len(set(ids)):
+        raise ValidationError("لا تكرر التشغيلة في المسودة")
 
 
 def allowed(p, user):
     g = grants(user).filter(branch=p.branch)
     result = []
+    if p.state == "مسودة" and can_edit_draft(p, user):
+        result.append("تقديم")
     if p.state == "مقدم" and p.author_id != user.pk and g.filter(review=True).exists():
         result += ["مراجعة", "إرجاع"]
     if (
@@ -140,6 +164,8 @@ def step(user, pk, action, note="", expires=None):
     p = available(user).select_for_update().get(pk=pk)
     if action == "استكمال" or action not in allowed(p, user):
         raise PermissionDenied
+    if action == "تقديم":
+        validate(p)
     if action in ("إرجاع", "رفض", "إلغاء") and not note.strip():
         raise ValidationError("اكتب السبب")
     if action in ("بدء النقل", "تأكيد الوصول"):
@@ -218,6 +244,7 @@ def step(user, pk, action, note="", expires=None):
             url=o.verify_base.rstrip("/") + "/controls/verify/" + str(p.token) + "/",
         )
     p.state = {
+        "تقديم": "مقدم",
         "بدء النقل": "قيد التنفيذ",
         "تأكيد الوصول": "مكتمل التنفيذ",
         "إصدار": "صادر",

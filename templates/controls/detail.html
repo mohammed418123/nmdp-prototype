@@ -1,5 +1,9 @@
 {% extends 'base.html' %}{% block content %}
-<h1>{{ p }} • {{ p.state }}</h1>
+{% include "controls/permit_style.html" %}
+<div class="permit-heading"><div><small>المعاملات / تصاريح النقل</small><h1>{{ p }}</h1></div><span class="permit-tag">{{ p.state }}</span></div>
+<ol class="permit-flow" aria-label="مراحل التصريح">{% for label,style in stages %}<li class="{{ style }}"{% if style == 'current' %} aria-current="step"{% endif %}>{{ label }}</li>{% endfor %}</ol>
+<div class="card permit-tools"><a class="btn secondary" href="{% url 'transport' %}">الرجوع للقائمة</a>{% if create %}<a class="btn primary" href="{% url 'new_permit' %}">＋ جديد</a>{% endif %}{% if edit %}<a class="btn secondary" href="edit/">تعديل</a>{% endif %}{% if delete %}<form method="post">{% csrf_token %}<button class="danger" name="action" value="حذف المسودة">حذف المسودة</button></form>{% endif %}{% if 'تقديم' in actions %}<form method="post">{% csrf_token %}<button class="primary" name="action" value="تقديم">تقديم للمراجعة</button></form>{% endif %}</div>
+{% if training and p.state == 'مقدم' or training and p.state == 'تمت المراجعة' %}<div class="card"><p>{% if p.state == 'مقدم' %}المطلوب الآن: الدخول بحساب رئيس القسم <bdi>head</bdi> للمراجعة.{% else %}المطلوب الآن: الدخول بحساب المدير المفوّض <bdi>dg</bdi> للإصدار.{% endif %}</p><form method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<input type="hidden" name="next" value="/login/?next={{ request.path }}"><button>تبديل حساب التجربة</button></form></div>{% endif %}
 <section class="card"><p>نوع الطلب: {{ p.get_kind_display }} • الشركة مقدمة الطلب: {{ p.company }}</p>{% if p.kind == "return" %}<p>فاتورة البيع الأصلية: {{ p.original_invoice }} • سبب الرجوع: {{ p.return_reason }}</p>{% endif %}<h2>{{ p.source }} ← {{ p.target }}</h2>
 <p>{{ p.source.governorate }} • {{ p.source.address }} ← {{ p.target.governorate }} • {{ p.target.address }}</p>
 <p>فاتورة {{ p.invoice }} بتاريخ {{ p.date }} • {{ p.cartons }} كرتون • {{ p.loose }} عبوة مفردة</p><p>مذكرة الطلب • {{ p.memo|default:"طلب إلكتروني" }}</p>{{ p.remarks|linebreaks }}
@@ -9,8 +13,8 @@
 {% if p.number %}الصلاحية حتى {{ p.expires }} • <a href="{{ p.snapshot.url }}">التحقق</a>{% endif %}
 {% if export and p.state == 'صادر' or export and p.state == 'قيد التنفيذ' %}<p><a class="btn" href="file/print/">معاينة للطباعة</a> <a class="btn" href="file/docx/">نسخة Word تجريبية</a></p><form method="post" action="file/pdf/">{% csrf_token %}<button type="submit">تنزيل PDF</button></form>{% endif %}
 </section>
-{% if actions %}<form class="card" method="post">{% csrf_token %}
-{% if 'إصدار' in actions %}<label>آخر يوم لصلاحية التصريح</label><input type="date" name="expires">{% endif %}
+{% if actions and p.state != 'مسودة' %}<form class="card" method="post">{% csrf_token %}
+{% if 'إصدار' in actions %}<label>آخر يوم لصلاحية التصريح</label><input type="date" name="expires" value="{{ suggested_expiry|date:'Y-m-d' }}" required>{% endif %}
 {% if 'استكمال' in actions %}<a href="edit/">استكمال الطلب</a>{% else %}
 <label>الملاحظات أو سبب القرار</label><textarea name="note"></textarea>
 {% for action in actions %}<button name="action" value="{{ action }}">{{ action }}</button> {% endfor %}{% endif %}</form>{% endif %}

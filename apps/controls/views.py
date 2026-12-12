@@ -10,7 +10,8 @@ from django.utils.timezone import localdate
 from apps.core.models import audit, AuditLog
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
-from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit
+from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit, can_edit_draft, can_delete_draft, validate_draft
+from .demo_setup import local_training
 
 
 class Identity(forms.ModelForm):
@@ -105,11 +106,20 @@ def home(request):
     g = grants(request.user)
     if not g.exists() and not request.user.is_superuser and not applicant_company(request.user):
         raise PermissionDenied
+    from django.db.models import Q
+    items = available(request.user).select_related("branch", "source", "target").order_by("-id")
+    states = ["مسودة", "مقدم", "معاد للاستكمال", "تمت المراجعة", "صادر", "قيد التنفيذ", "مكتمل التنفيذ", "مرفوض", "ملغى"]
+    status = request.GET.get("state", "")
+    query = request.GET.get("q", "").strip()[:100]
+    if status in states:
+        items = items.filter(state=status)
+    if query:
+        items = items.filter(Q(number__icontains=query) | Q(invoice__icontains=query) | Q(source__name__icontains=query) | Q(target__name__icontains=query))
     return render(
         request,
         "controls/home.html",
         dict(
-            items=available(request.user).order_by("-id"),
+            items=items[:300], states=states, selected_state=status, query=query, training=local_training(request.user),
             rights=g,
             create=g.filter(create=True, branch__is_closed=False).exists() or (company_can_submit(request.user) and Branch.objects.filter(area=applicant_company(request.user).governorate, is_closed=False).exists()),
         ),
@@ -128,16 +138,34 @@ def edit(request, pk=None):
             available(request.user).select_for_update(),
             pk=pk,
             author=request.user,
-            state="معاد للاستكمال",
+            state__in=["مسودة", "معاد للاستكمال"],
         )
         if pk
         else Permit(author=request.user)
     )
+    if pk and not can_edit_draft(p, request.user):
+        raise PermissionDenied
     data = request.POST.copy() if request.method == "POST" else None
     if company and data is not None:
         side = "target" if data.get("kind") == Permit.Kind.RETURN else "source"
         data.setdefault(side, str(company.pk))
-    f = Application(data, instance=p)
+    initial = {"date": localdate()} if not pk else {}
+    example_lines = []
+    training = local_training(request.user)
+    if not pk and data is None and training and request.GET.get("example") == "1":
+        from uuid import uuid4
+        from django.contrib.auth.models import User
+        source = User.objects.filter(username="noor", profile__establishment__isnull=False).first()
+        target = User.objects.filter(username="salam", profile__establishment__isnull=False).first()
+        batch = Batch.objects.filter(number="B2405", status="released").first()
+        if source and target and batch:
+            source, target = source.profile.establishment, target.profile.establishment
+            branch = Branch.objects.filter(area=source.governorate, pk__in=g.values("branch_id"), is_closed=False).first()
+            if branch:
+                initial.update(branch=branch.pk, source=source.pk, target=target.pk, invoice="DEMO-" + uuid4().hex[:10].upper(),
+                               driver="سائق تجريبي", vehicle="شاحنة مبردة", plate="DEMO-12", cartons=1, loose=0)
+                example_lines = [dict(batch=batch.pk, qty=10, bonus=0)]
+    f = Application(data, instance=p, initial=initial)
     if company:
         f.initial["target" if p.kind == Permit.Kind.RETURN else "source"] = company.pk
         f.fields.pop("memo")
@@ -146,7 +174,7 @@ def edit(request, pk=None):
         for key in ("original_invoice","return_reason"):
             data[key] = ""
     f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
-    lines = Lines(request.POST or None, initial=p.lines or [])
+    lines = Lines(request.POST or None, initial=p.lines or example_lines)
     if "preview" in request.POST:
         from .imports import parse
 
@@ -169,25 +197,42 @@ def edit(request, pk=None):
             with transaction.atomic():
                 if company and p.company.pk != company.pk:
                     raise ValidationError("لا يمكنك تقديم طلب باسم شركة أخرى")
-                validate(p)
-                p.state = "مقدم"
-                p.note = ""
+                save_only = request.POST.get("intent") == "save"
+                if save_only:
+                    validate_draft(p)
+                    p.state = p.state if pk else "مسودة"
+                else:
+                    validate(p)
+                    p.state = "مقدم"
+                    p.reviewer = None
+                    p.note = ""
                 p.save()
-                audit(request.user, "تقديم طلب " + p.get_kind_display(), p, p.invoice)
+                audit(request.user, ("حفظ مسودة " if save_only else "تقديم طلب ") + p.get_kind_display(), p, p.invoice)
+                messages.success(request, "تم الحفظ" if save_only else "تم تقديم الطلب للمراجعة")
             return redirect("permit", pk=p.pk)
         except ValidationError as e:
             f.add_error(None, e)
         except IntegrityError:
             f.add_error(None, "توجد معاملة نشطة للفاتورة نفسها")
     return render(
-        request, "controls/form.html", dict(form=f, lines=lines, applicant=company, title="طلب تصريح نقل أو رجوع بضاعة")
+        request, "controls/form.html", dict(form=f, lines=lines, applicant=company, p=p, training=training, title="تعديل طلب التصريح" if pk else "تصريح نقل جديد")
     )
 
 
 @login_required
+@transaction.atomic
 def detail(request, pk):
-    p = get_object_or_404(available(request.user), pk=pk)
+    p = get_object_or_404(available(request.user).select_for_update(), pk=pk)
     if request.method == "POST":
+        if request.POST.get("action") == "حذف المسودة":
+            if not can_delete_draft(p, request.user):
+                raise PermissionDenied
+            if request.POST.get("confirmed") != "1":
+                return render(request, "controls/delete_draft.html", {"p": p})
+            audit(request.user, "حذف مسودة طلب نقل", p, p.invoice)
+            p.delete()
+            messages.success(request, "حُذفت المسودة")
+            return redirect("transport")
         try:
             expires = forms.DateField(required=False).clean(request.POST.get("expires"))
             step(
@@ -200,13 +245,19 @@ def detail(request, pk):
             return redirect("permit", pk=pk)
         except ValidationError as e:
             messages.error(request, " • ".join(e.messages))
-    data = [(Batch.objects.get(pk=r["batch"]), r["qty"], r["bonus"]) for r in p.lines]
+    batches = Batch.objects.in_bulk([r["batch"] for r in p.lines])
+    data = [(batches.get(r["batch"]) or "تشغيلة غير متاحة", r["qty"], r["bonus"]) for r in p.lines]
+    flow = ["مسودة", "مقدم", "تمت المراجعة", "صادر", "قيد التنفيذ", "مكتمل التنفيذ"]
+    idx = flow.index(p.state) if p.state in flow else 1 if p.state == "معاد للاستكمال" else -1
+    stages = [(label, "current" if label == p.state else "done" if i < idx else "") for i,label in enumerate(flow)]
+    create = grants(request.user).filter(create=True, branch__is_closed=False).exists() or company_can_submit(request.user)
     return render(
         request,
         "controls/detail.html",
         dict(
             p=p,
-            rows=data,
+            rows=data, stages=stages, create=create, edit=can_edit_draft(p, request.user), delete=can_delete_draft(p, request.user),
+            training=local_training(request.user), suggested_expiry=localdate(),
             history=AuditLog.objects.filter(
                 object_type="Permit", object_id=str(p.pk)
             ).order_by("at"),

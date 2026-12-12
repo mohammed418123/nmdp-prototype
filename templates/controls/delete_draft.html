@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block content %}
+<section class="card"><h1>حذف المسودة</h1><p>هل تريد حذف المسودة الخاصة بالفاتورة <bdi>{{ p.invoice }}</bdi>؟ لا يمكن استعادتها من قائمة المعاملات.</p><form method="post">{% csrf_token %}<input type="hidden" name="confirmed" value="1"><button name="action" value="حذف المسودة">تأكيد حذف المسودة</button> <a href="{% url 'permit' p.pk %}">تراجع</a></form></section>
+{% endblock %}

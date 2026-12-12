@@ -1,4 +1,6 @@
 from datetime import timedelta
+from unittest.mock import patch
+from .demo_setup import configure_permit_training
 from io import BytesIO
 from zipfile import ZipFile
 from django.utils.timezone import localdate
@@ -77,6 +79,58 @@ class Transport(DemoData):
         p = self.submit()
         step(U("head"), p.pk, "مراجعة")
         return step(U("dg"), p.pk, "إصدار", expires=self.end)
+
+    def test_save_edit_submit_and_review(self):
+        self.client.force_login(U("reception"))
+        self.assertEqual(self.client.post("/controls/new/", dict(self.data, intent="save")).status_code, 302)
+        p = Permit.objects.get()
+        self.assertEqual(p.state, "مسودة")
+        self.assertIsNone(p.number)
+        self.client.force_login(U("head"))
+        self.assertEqual(self.client.get(f"/controls/{p.pk}/").status_code, 404)
+        self.client.force_login(U("reception"))
+        edited = dict(self.data, intent="save", invoice="EDIT-1")
+        self.assertEqual(self.client.post(f"/controls/{p.pk}/edit/", edited).status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.invoice, "EDIT-1")
+        self.assertEqual(self.client.post(f"/controls/{p.pk}/", {"action":"تقديم"}).status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.state, "مقدم")
+        self.assertEqual(self.client.post(f"/controls/{p.pk}/", {"action":"حذف المسودة", "confirmed":"1"}).status_code, 403)
+        self.client.force_login(U("head"))
+        self.assertEqual(self.client.post(f"/controls/{p.pk}/", {"action":"مراجعة"}).status_code, 302)
+        self.client.force_login(U("dg"))
+        self.assertEqual(self.client.post(f"/controls/{p.pk}/", {"action":"إصدار", "expires":self.end}).status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.state, "صادر")
+        self.assertTrue(p.number)
+
+    def test_draft_delete_confirmation(self):
+        self.client.force_login(U("reception"))
+        self.client.post("/controls/new/", dict(self.data, intent="save"))
+        p = Permit.objects.get()
+        url = f"/controls/{p.pk}/"
+        self.assertContains(self.client.post(url, {"action":"حذف المسودة"}), "تأكيد حذف المسودة")
+        self.assertTrue(Permit.objects.filter(pk=p.pk).exists())
+        self.assertEqual(self.client.post(url, {"action":"حذف المسودة", "confirmed":"1"}).status_code, 302)
+        self.assertFalse(Permit.objects.filter(pk=p.pk).exists())
+
+    def test_training_admin_grant_only_local(self):
+        Grant.objects.filter(branch=self.branch).update(reference="محاكاة للتجربة")
+        from unittest.mock import patch
+        from .demo_setup import configure_permit_training
+        with patch.dict("os.environ", {"NMDP_STANDALONE":"0"}):
+            configure_permit_training()
+        self.assertFalse(Grant.objects.filter(user=U("admin"), branch=self.branch).exists())
+        with patch.dict("os.environ", {"NMDP_STANDALONE":"1"}):
+            configure_permit_training()
+            self.client.force_login(U("admin"))
+            self.assertContains(self.client.get("/controls/"), "＋ جديد")
+            self.assertContains(self.client.get("/controls/new/?example=1"), "حفظ")
+        grant = Grant.objects.get(user=U("admin"), branch=self.branch)
+        self.assertTrue(grant.create)
+        self.assertFalse(grant.approve)
+        self.assertFalse(grant.review)
 
     def test_export(self):
         p = self.issue()

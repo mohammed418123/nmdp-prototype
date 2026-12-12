@@ -1,9 +1,12 @@
 {% extends 'base.html' %}{% block content %}
 <style>.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px}.fields p{margin:0}.errorlist{color:#982315}.fields input:not([type=checkbox]),.fields select{width:100%}fieldset{border:1px solid #ccdeda;border-radius:12px;margin:12px 0;min-width:0}</style>
-<h1>{{ title }}</h1>
+{% include "controls/permit_style.html" %}
+<div class="permit-heading"><div><small>المعاملات / تصاريح النقل</small><h1>{{ title }}</h1></div>{% if lines %}<span class="permit-tag">{% if p.pk %}{{ p.state }}{% else %}مسودة جديدة{% endif %}</span>{% endif %}</div>
+{% if lines %}<ol class="permit-flow"><li class="current">مسودة</li><li>مقدم</li><li>تمت المراجعة</li><li>صادر</li><li>قيد التنفيذ</li><li>مكتمل التنفيذ</li></ol>{% if training and not p.pk %}<p><a href="?example=1">تعبئة بيانات تجريبية جاهزة</a></p>{% endif %}{% endif %}
 {% if lines %}<p>في البيع تكون الشركة هي المرسل، وفي الرجوع تكون الشركة هي المستلم. أدخل رقم مستند المرتجع في خانة رقم الفاتورة ومرجع البيع الأصلي وسبب الرجوع.</p>{% endif %}
 {% if not lines %}<p>تُطبّق التعديلات على التصاريح الجديدة فقط. أدخل عنوان الخادم المتاح لمستخدمي رمز التحقق.</p>{% if office.logo %}<img src="{{ office.logo }}" height="70" alt="شعار الهيئة">{% endif %}{% endif %}
 <form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
+{% if lines %}<div class="permit-tools"><button class="primary" name="intent" value="save">حفظ</button><button class="secondary" name="intent" value="submit">حفظ وتقديم</button><a class="btn secondary" href="{% if p.pk %}{% url 'permit' p.pk %}{% else %}{% url 'transport' %}{% endif %}">إلغاء التعديل</a></div>{% endif %}
 {{ form.non_field_errors }}
 {% for fld in form %}
 {% if forloop.first or fld.name == "invoice" or fld.name == "driver" or fld.name == "address" or fld.name == "footer" %}
@@ -19,7 +22,7 @@
 <div id="lines">{% for line in lines %}<fieldset class="fields">{{ line.as_p }}</fieldset>{% endfor %}</div>
 <template id="blank"><fieldset class="fields">{{ lines.empty_form.as_p }}</fieldset></template>
 <button type="button" class="btn" onclick="const n=document.getElementById('id_form-TOTAL_FORMS');document.getElementById('lines').insertAdjacentHTML('beforeend',document.getElementById('blank').innerHTML.replaceAll('__prefix__',n.value++))">+ إضافة تشغيلة</button>{% endif %}
-<p><button>{% if lines %}تقديم الطلب للمراجعة{% else %}حفظ إعدادات الهيئة{% endif %}</button></p></form>
+<div class="permit-tools">{% if lines %}<button class="primary" name="intent" value="save">حفظ</button><button class="secondary" name="intent" value="submit">حفظ وتقديم للمراجعة</button>{% else %}<button>حفظ إعدادات الهيئة</button>{% endif %}</div></form>
 {% if lines %}<script>
 (()=>{
  const kind=document.getElementById('id_kind'), src=document.getElementById('id_source'), dst=document.getElementById('id_target');

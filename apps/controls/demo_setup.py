@@ -68,3 +68,28 @@ def configure_demo():
                 Checklist.objects.create(site_kind=kind,visit_kind=visit,version="DEMO-1",
                     reference="قائمة تجريبية للمعاينة",active=True,
                     questions="\n".join(INSPECTION_CHECKLIST[kind]))
+
+
+TRAINING_REF = "تفويض إنشاء المسودات للتجربة المحلية"
+
+
+def local_training(user):
+    import os
+    return (os.environ.get("NMDP_STANDALONE") == "1" and user.is_authenticated
+            and user.is_active and user.username in ("admin", "reception", "head", "dg")
+            and getattr(getattr(user, "profile", None), "role", "") == user.username
+            and not getattr(user.profile, "establishment_id", None))
+
+
+@transaction.atomic
+def configure_permit_training():
+    """Only the seeded local demo; never grant review or approval to admin."""
+    admin = User.objects.filter(username="admin", is_superuser=True, is_active=True).first()
+    if not admin or not local_training(admin):
+        return
+    today = localdate()
+    demo = Grant.objects.filter(reference__in=["محاكاة للتجربة", "تفويض تجريبي لمدة ٣٠ يومًا"])
+    for branch in Branch.objects.filter(pk__in=demo.values("branch_id"), is_closed=False):
+        if not Grant.objects.filter(user=admin, branch=branch).exists():
+            Grant.objects.create(user=admin, branch=branch, start=today, end=today+timedelta(days=30),
+                                 reference=TRAINING_REF, create=True, export=True)
