@@ -1,0 +1,89 @@
+name: Publish signed Transport update
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths:
+      - 'apps/**'
+      - 'config/**'
+      - 'standalone/**'
+      - 'templates/**'
+      - 'static/**'
+      - 'manage.py'
+      - 'requirements.txt'
+      - 'packaging/android/**'
+      - '.github/workflows/publish-transport-update.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nmdp-transport-stable-publication
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      build: ${{ steps.channel.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python packaging/android/test_transport_candidate.py
+      - id: channel
+        run: python packaging/android/transport_candidate.py "$GITHUB_OUTPUT"
+      - if: steps.channel.outputs.build != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+  publish:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212' && needs.validate.outputs.build != ''
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: nmdp-transport-stable
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ensure candidate is still current
+        run: |
+          git fetch origin refs/heads/feature/yemen-controls-20261212
+          test "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse HEAD)"
+      - name: Sign with the original Transport channel key
+        env:
+          NMDP_TRANSPORT_SIGNING_KEY: ${{ secrets.NMDP_TRANSPORT_SIGNING_KEY }}
+          BUILD: ${{ needs.validate.outputs.build }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NMDP_TRANSPORT_SIGNING_KEY" ]; then
+            echo "::error::Missing original Transport 35 channel PEM in nmdp-transport-stable."
+            exit 1
+          fi
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/nmdp-transport.XXXXXX")"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$NMDP_TRANSPORT_SIGNING_KEY" > "$key"
+          unset NMDP_TRANSPORT_SIGNING_KEY
+          python packaging/android/sign_transport.py "$BUILD" "$key"
+          python packaging/android/transport_candidate.py
+      - name: Publish one atomic fast-forward
+        env:
+          BUILD: ${{ needs.validate.outputs.build }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "transport-channel/$BUILD/nmdp-code.zip" "transport-channel/$BUILD/nmdp-code.sig" transport-channel/current.json
+          git commit -m "Publish signed Transport update $BUILD"
+          git push origin HEAD:refs/heads/feature/yemen-controls-20261212
