@@ -1,6 +1,6 @@
 set -euo pipefail
 mkdir -p screen
-app=org.nmdptrial.mobile.transport.nmdp_app
+app=org.nmdptrial.mobile.stable.nmdp_app
 adb install packaging/android/dist/NMDP.apk
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1
 for i in {1..24}; do

@@ -106,16 +106,34 @@ def failed(data_dir, build):
 
 # ---------------------------------------------------------------- التنزيل والتثبيت
 
-def _get(url, timeout=30):
+def _get(url, timeout=30, progress=None, size=None):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = r.read(MAX_DOWNLOAD + 1)
+        total = size or int(r.headers.get("Content-Length") or 0)
+        if type(total) is not int or not 0 <= total <= MAX_DOWNLOAD:
+            raise ValueError("invalid size")
+        data = bytearray()
+        previous = -1
+        while True:
+            chunk = r.read(16384)
+            if not chunk:
+                break
+            data.extend(chunk)
+            if len(data) > (total or MAX_DOWNLOAD):
+                raise ValueError("unexpected size")
+            percent = min(99, len(data) * 100 // total) if total else None
+            if progress and percent != previous:
+                progress(percent)
+                previous = percent
+        if total and len(data) != total:
+            raise ValueError("incomplete download")
+        data = bytes(data)
     if len(data) > MAX_DOWNLOAD:
         raise ValueError("too large")
     return data
 
 
-def install(data_dir, release, running_build, base, pubkey):
+def install(data_dir, release, running_build, base, pubkey, progress=None):
     """ينزّل حزمة النظام من الإصدار ويثبّتها إن كانت أحدث وموقّعة ومن الأساس نفسه.
 
     يعيد (الحالة، الحجم بالبايت). الحالة واحدة من:
@@ -134,7 +152,7 @@ def install(data_dir, release, running_build, base, pubkey):
         return "skip", 0
     if st.get("active") == build and st.get("base") == base:
         return "pending", 0
-    data = _get(assets["nmdp-code.zip"])
+    data = _get(assets["nmdp-code.zip"], progress=progress, size=release.get("size")) if progress else _get(assets["nmdp-code.zip"])
     sig = _get(assets["nmdp-code.sig"])
     if not verify(data, sig, *pubkey):
         log("signature check failed for", build)
@@ -164,4 +182,6 @@ def install(data_dir, release, running_build, base, pubkey):
     st.update(active=build, base=base, trying=None, tries=0)
     _save(data_dir, st)
     log("installed update", build, len(data), "bytes")
+    if progress:
+        progress(100)
     return "installed", len(data)

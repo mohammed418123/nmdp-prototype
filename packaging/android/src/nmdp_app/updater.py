@@ -2,8 +2,8 @@
 import json
 import urllib.request
 
-ROOT="https://raw.githubusercontent.com/mohammed418123/nmdp-prototype/refs/heads/feature/yemen-controls-20261212/mobile-channel/"
-CHANNEL="yemen-mobile-v1"
+ROOT="https://raw.githubusercontent.com/mohammed418123/nmdp-prototype/refs/heads/feature/yemen-controls-20261212/transport-channel/"
+CHANNEL="transport-stable"
 
 def releases(timeout=15):
     req=urllib.request.Request(ROOT+"current.json",headers={"User-Agent":"NMDP-Mobile","Cache-Control":"no-cache"})
@@ -12,4 +12,4 @@ def releases(timeout=15):
     version=data.get("build")
     if data.get("channel")!=CHANNEL or type(version) is not int or version<1:
         raise ValueError("Unexpected update channel")
-    return [{"build":version,"base":data["base"],"assets":{n:ROOT+str(version)+"/"+n for n in ("nmdp-code.zip","nmdp-code.sig")}}]
+    return [{"build":version,"base":data["base"],"size":data.get("size"),"assets":{n:ROOT+str(version)+"/"+n for n in ("nmdp-code.zip","nmdp-code.sig")}}]

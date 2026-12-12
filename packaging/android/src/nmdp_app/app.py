@@ -203,8 +203,10 @@ class NMDP(toga.App):
             if not pull:
                 self.announce(kind="available",build=build)
                 return
-            self.announce(kind="pulling",build=build)
-            status,size=ota.install(Path(self.paths.data),newest,self.running_build,BASE,CHANNEL_KEY)
+            def report(percent):
+                self.announce(kind="pulling",build=build,percent=percent)
+            report(0)
+            status,size=ota.install(Path(self.paths.data),newest,self.running_build,BASE,CHANNEL_KEY,progress=report)
             if status in ("installed","pending"):
                 self.announce(kind="small",build=build,kb=round(size/1024))
             else:
@@ -234,4 +236,4 @@ class NMDP(toga.App):
         threading.Timer(0.8, os._exit, (0,)).start()
 
 def main():
-    return NMDP("منصة الدواء الوطنية", "org.nmdptrial.mobile.nmdp_app")
+    return NMDP("منصة الدواء الوطنية", "org.nmdptrial.mobile.stable.nmdp_app")

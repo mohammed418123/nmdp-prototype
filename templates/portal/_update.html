@@ -1,11 +1,13 @@
 {% if app_update %}<div class="upd" role="status" {% if app_update.kind == 'busy' or app_update.kind == 'pulling' %}data-busy{% endif %}>
 {% if app_update.kind == 'available' %}<p>تحديث تجريبي متاح • {{ app_update.build }}</p>
 <form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تحديث الآن</button></form>
-{% elif app_update.kind == 'small' %}<p>تم التحقق من التحديث {{ app_update.build }}. احفظ أعمالك ثم أغلق التطبيق وافتحه لتفعيله.</p>
+{% elif app_update.kind == 'small' %}<p>١٠٠٪ • تم التحقق من التحديث {{ app_update.build }}. احفظ أعمالك ثم أغلق التطبيق وافتحه لتفعيله.</p>
 <form method="post" action="{% url 'portal:app_action' 'restart' %}">{% csrf_token %}<button>إغلاق للتفعيل</button></form>
 {% elif app_update.kind == 'current' %}<p>تستخدم أحدث إصدار تجريبي • {{ app_update.build }}</p>
 {% elif app_update.kind == 'busy' %}<p>جارٍ البحث عن تحديث…</p>
-{% elif app_update.kind == 'pulling' %}<p>جارٍ تنزيل التحديث والتحقق من التوقيع…</p>
+{% elif app_update.kind == 'pulling' %}<div style="width:100%"><strong>{% if app_update.percent == 99 %}جارٍ التحقق من التوقيع{% else %}جارٍ تنزيل التحديث {{ app_update.build }}{% endif %}</strong>
+{% if app_update.percent != None %}<b dir="ltr">{{ app_update.percent }}%</b>{% endif %}
+<progress aria-label="نسبة تنزيل التحديث" style="display:block;width:100%;accent-color:#08745d" max="100" {% if app_update.percent != None %}value="{{ app_update.percent }}"{% endif %}></progress></div>
 {% elif app_update.kind == 'incompatible' %}<p>يتطلب هذا الإصدار حزمة أندرويد جديدة.</p>
 {% elif app_update.kind == 'invalid' %}<p>توقف التحديث لعدم اجتياز التحقق. النسخة الحالية محفوظة.</p>
 {% else %}<p>تعذّر الاتصال بقناة التحديث. اضغط ↻ لإعادة المحاولة.</p>{% endif %}

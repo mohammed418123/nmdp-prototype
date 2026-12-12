@@ -50,7 +50,7 @@
       const html=await res.text();
       if(html!==last||panel.textContent.includes("لحظة")){panel.innerHTML=html;last=html}
     }catch(e){panel.textContent="تعذر الاتصال بخدمة التحديث المحلية."}
-    timer=setTimeout(poll,panel.querySelector("[data-busy]")?1200:30000);
+    timer=setTimeout(poll,panel.querySelector("[data-busy]")?200:30000);
   }
   document.addEventListener("submit",async e=>{
     const f=e.target;
@@ -62,8 +62,8 @@
     try{
       const res=await fetch(f.action,{method:"POST",body,headers:{"X-Requested-With":"XMLHttpRequest"}});
       if(res.status!==202)throw Error();
-      clearTimeout(timer);timer=setTimeout(poll,600);
+      clearTimeout(timer);last="";timer=setTimeout(poll,80);
     }catch(e){panel.textContent="تعذر بدء التحديث. أعد المحاولة."}
   });
-  setTimeout(poll,4000);
+  timer=setTimeout(poll,1000);
 })();
