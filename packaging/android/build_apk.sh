@@ -15,8 +15,27 @@ pathlib.Path("src/nmdp_app/datafiles.py").write_text("FILES = " + repr(files) + 
 print(len(files), "data files embedded")
 PY
 # رقم النسخة يزيد مع كل بناء، فيقبل أندرويد النسخة الجديدة تحديثًا فوق القديمة (رقم أقل أو مساوٍ يُرفض)
+# مفتاح التوقيع ثابت بين النسخ: يُنشأ مرة واحدة ويُحفظ خارج المستودع، حتى يقبل الهاتف تثبيت النسخة الجديدة فوق القديمة.
+KSDIR="${NMDP_SIGNING_DIR:-$HOME/.nmdp-signing}"
+KS="$KSDIR/sign.keystore"
+mkdir -p "$KSDIR" && chmod 700 "$KSDIR"
+if [ ! -s "$KS" ] || [ ! -s "$KSDIR/pass" ]; then
+  head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$KSDIR/pass"
+  PW=$(cat "$KSDIR/pass")
+  keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
+    -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
+  echo "signing key: created"
+else
+  echo "signing key: reused"
+fi
+PW=$(cat "$KSDIR/pass")
 BUILD="${NMDP_BUILD:-0}"
-echo "BUILD = $BUILD" > src/nmdp_app/buildinfo.py
+# المفتاح العام يُضمَّن في التطبيق ليتحقق من توقيع التحديثات الصغيرة؛ والبصمة تحدد ما يناسبه منها
+MOD=$(keytool -exportcert -rfc -keystore "$KS" -alias nmdp -storepass "$PW" | openssl x509 -pubkey -noout | openssl rsa -pubin -noout -modulus | cut -d= -f2)
+EXP=$(keytool -exportcert -rfc -keystore "$KS" -alias nmdp -storepass "$PW" | openssl x509 -noout -text | sed -n 's/.*Exponent: \([0-9]*\).*/\1/p' | head -1)
+BASE=$(python3 codebundle.py base)
+printf 'BUILD = %s\nBASE = "%s"\nPUBKEY = ("%s", %s)\n' "$BUILD" "$BASE" "$MOD" "$EXP" > src/nmdp_app/buildinfo.py
+echo "base: $BASE  exponent: $EXP  modulus bytes: $(( ${#MOD} / 2 ))"
 sed -i -E "s/^version = \".*\"/version = \"1.${BUILD}.0\"/" pyproject.toml
 grep '^version' pyproject.toml
 pip install "briefcase>=0.3.20"
@@ -37,20 +56,6 @@ ALIGNER=$(dirname "$SIGNER")/zipalign
 IN="$RUNNER_TEMP/aligned.apk"
 "$ALIGNER" -f -P 16 4 "$UNSIGNED" "$IN"
 rm -f dist/*.apk
-# مفتاح التوقيع ثابت بين النسخ: يُنشأ مرة واحدة ويُحفظ خارج المستودع، حتى يقبل الهاتف تثبيت النسخة الجديدة فوق القديمة.
-KSDIR="${NMDP_SIGNING_DIR:-$HOME/.nmdp-signing}"
-KS="$KSDIR/sign.keystore"
-mkdir -p "$KSDIR" && chmod 700 "$KSDIR"
-if [ ! -s "$KS" ] || [ ! -s "$KSDIR/pass" ]; then
-  head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$KSDIR/pass"
-  PW=$(cat "$KSDIR/pass")
-  keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
-  echo "signing key: created"
-else
-  echo "signing key: reused"
-fi
-PW=$(cat "$KSDIR/pass")
 "$SIGNER" sign --ks "$KS" --ks-key-alias nmdp --ks-pass "pass:$PW" --key-pass "pass:$PW" \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --min-sdk-version 24 \
   --out dist/NMDP.apk "$IN"
@@ -58,3 +63,19 @@ PW=$(cat "$KSDIR/pass")
 # تأكيد رقم النسخة داخل الملف
 AAPT2=$(ls "$(dirname "$SIGNER")"/aapt2 2>/dev/null || true)
 [ -n "$AAPT2" ] && "$AAPT2" dump badging dist/NMDP.apk | head -1 || true
+# حزمة التحديث الصغير: كود النظام وحده، موقّعة بمفتاح التطبيق نفسه
+python3 codebundle.py make "$BUILD" "$BASE" dist/nmdp-code.zip
+umask 077
+openssl pkcs12 -in "$KS" -nocerts -nodes -passin "pass:$PW" 2>/dev/null | openssl pkey -out "$RUNNER_TEMP/k.pem"
+openssl dgst -sha256 -sign "$RUNNER_TEMP/k.pem" -out dist/nmdp-code.sig dist/nmdp-code.zip
+rm -f "$RUNNER_TEMP/k.pem"
+# نتحقق بالطريقة نفسها التي يتحقق بها التطبيق على الهاتف
+python3 -I - "$MOD" "$EXP" <<'PY'
+import sys
+sys.path.insert(0, "src/nmdp_app")
+import ota
+ok = ota.verify(open("dist/nmdp-code.zip", "rb").read(), open("dist/nmdp-code.sig", "rb").read(), sys.argv[1], int(sys.argv[2]))
+print("code bundle signature:", "ok" if ok else "FAILED")
+sys.exit(0 if ok else 1)
+PY
+ls -la dist/

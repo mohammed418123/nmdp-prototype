@@ -45,7 +45,12 @@ jobs:
       - run: bash packaging/android/build_apk.sh
         env: { NMDP_BUILD: "${{ github.run_number }}" }
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: packaging/android/dist/NMDP.apk }
+        with:
+          name: android
+          path: |
+            packaging/android/dist/NMDP.apk
+            packaging/android/dist/nmdp-code.zip
+            packaging/android/dist/nmdp-code.sig
   release:
     needs: [windows, android]
     runs-on: ubuntu-latest
@@ -53,10 +58,12 @@ jobs:
       - uses: actions/download-artifact@v4
       - run: |
           mv windows/NMDP-Setup.exe NMDP-Setup.exe
-          mv android/*.apk NMDP.apk
+          mv android/NMDP.apk android/nmdp-code.zip android/nmdp-code.sig .
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           files: |
             NMDP-Setup.exe
             NMDP.apk
+            nmdp-code.zip
+            nmdp-code.sig

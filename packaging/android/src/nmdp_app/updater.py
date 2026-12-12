@@ -11,20 +11,27 @@ import urllib.request
 RELEASES = "https://api.github.com/repos/mohammed418123/nmdp-prototype/releases?per_page=20"
 
 
-def latest(timeout=15):
-    """يعيد (رقم النسخة، رابط التنزيل) لآخر نسخة فيها ملف التطبيق، أو None."""
+def releases(timeout=15):
+    """النسخ المنشورة، الأحدث أولًا: [{"build": رقم، "assets": {اسم الملف: رابط التنزيل}}]."""
     req = urllib.request.Request(RELEASES, headers={"Accept": "application/vnd.github+json", "User-Agent": "nmdp-app"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        releases = json.load(r)
-    best = None
-    for rel in releases:
+        data = json.load(r)
+    out = []
+    for rel in data:
         m = re.fullmatch(r"build-(\d+)", rel.get("tag_name", ""))
         if not m or rel.get("draft"):
             continue
-        apk = next((a for a in rel.get("assets", []) if a.get("name") == "NMDP.apk"), None)
-        if apk and (best is None or int(m.group(1)) > best[0]):
-            best = (int(m.group(1)), apk["browser_download_url"])
-    return best
+        out.append({"build": int(m.group(1)),
+                    "assets": {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}})
+    return sorted(out, key=lambda r: -r["build"])
+
+
+def latest(timeout=15, rels=None):
+    """يعيد (رقم النسخة، رابط التنزيل) لآخر نسخة فيها ملف التطبيق الكامل، أو None."""
+    for rel in rels if rels is not None else releases(timeout):
+        if "NMDP.apk" in rel["assets"]:
+            return rel["build"], rel["assets"]["NMDP.apk"]
+    return None
 
 
 def newer_than(current, found):
