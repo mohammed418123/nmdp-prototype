@@ -7,10 +7,10 @@ from django.db import IntegrityError, transaction
 from django.http import HttpResponse, Http404
 from django.shortcuts import get_object_or_404, render, redirect
 from django.utils.timezone import localdate
-from apps.core.models import audit, AuditLog
+from apps.core.models import audit, AuditLog, Establishment
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
-from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit, can_edit_draft, can_delete_draft, validate_draft, full_training_access
+from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit, can_edit_draft, can_delete_draft, validate_draft, full_training_access, declared_quantity, eligible_batches, suggested_expiry, expiry_limit, COMPANY_KINDS
 from .demo_setup import local_training
 
 
@@ -62,6 +62,38 @@ def settings(request):
 class Application(forms.ModelForm):
     kind = forms.ChoiceField(label="نوع الطلب", choices=Permit.Kind.choices, required=False, initial=Permit.Kind.SALE)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            field.error_messages["required"] = "هذا الحقل مطلوب"
+        for name in ("source", "target"):
+            self.fields[name].queryset = Establishment.objects.select_related("governorate").order_by("name")
+            self.fields[name].empty_label = "اختر المنشأة"
+        self.fields["branch"].empty_label = "اختر الفرع المختص"
+        self.fields["date"].widget.attrs["max"] = localdate().isoformat()
+        self.fields["cartons"].required = False
+        self.fields["remarks"].widget.attrs["rows"] = 2
+        self.fields["return_reason"].widget.attrs["rows"] = 2
+        self.fields["invoice"].label = "رقم المستند المرفق"
+        self.fields["date"].label = "تاريخ المستند"
+
+    def clean_cartons(self):
+        return self.cleaned_data["cartons"] or 0
+
+    def clean(self):
+        data = super().clean()
+        source, target, branch = (data.get(k) for k in ("source", "target", "branch"))
+        company = target if data.get("kind") == Permit.Kind.RETURN else source
+        if source and target and source.pk == target.pk:
+            self.add_error("target", "اختر منشأة مختلفة عن المرسل")
+        if company and company.kind not in COMPANY_KINDS:
+            self.add_error("target" if data.get("kind") == Permit.Kind.RETURN else "source", "اختر شركة أو وكيلًا أو مستوردًا أو مصنعًا")
+        if company and branch and company.governorate_id != branch.area_id:
+            self.add_error("branch", f"الفرع المختص بمحافظة {company.governorate}")
+        if data.get("date") and data["date"] > localdate():
+            self.add_error("date", "لا يمكن أن يكون تاريخ المستند بعد اليوم")
+        return data
+
     def clean_loose(self):
         return self.cleaned_data["loose"] or 0
 
@@ -92,8 +124,13 @@ class Line(forms.Form):
         label="الصنف والتشغيلة",
         queryset=Batch.objects.filter(status="released").select_related("product"),
     )
-    qty = forms.IntegerField(label="العبوات", min_value=1)
-    bonus = forms.IntegerField(label="بونص", min_value=0, required=False)
+    qty = forms.IntegerField(label="الكمية المصرح بها (عبوة)", min_value=1, error_messages={"required": "أدخل الكمية", "min_value": "الكمية يجب أن تكون أكبر من صفر"})
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["batch"].queryset = eligible_batches()
+        self.fields["batch"].empty_label = "اختر الصنف والتشغيلة"
+        self.fields["batch"].error_messages["required"] = "اختر الصنف والتشغيلة"
 
 
 Lines = forms.formset_factory(
@@ -148,7 +185,7 @@ def edit(request, pk=None):
     if company and data is not None:
         side = "target" if data.get("kind") == Permit.Kind.RETURN else "source"
         data.setdefault(side, str(company.pk))
-    initial = {"date": localdate()} if not pk else {}
+    initial = {"date": localdate(), "cartons": 0, "loose": 0} if not pk else {}
     example_lines = []
     training = local_training(request.user)
     if not pk and data is None and training and request.GET.get("example") == "1":
@@ -163,7 +200,7 @@ def edit(request, pk=None):
             if branch:
                 initial.update(branch=branch.pk, source=source.pk, target=target.pk, invoice="DEMO-" + uuid4().hex[:10].upper(),
                                driver="سائق تجريبي", vehicle="شاحنة مبردة", plate="DEMO-12", cartons=1, loose=0)
-                example_lines = [dict(batch=batch.pk, qty=10, bonus=0)]
+                example_lines = [dict(batch=batch.pk, qty=10)]
     f = Application(data, instance=p, initial=initial)
     if company:
         f.initial["target" if p.kind == Permit.Kind.RETURN else "source"] = company.pk
@@ -174,7 +211,7 @@ def edit(request, pk=None):
             data[key] = ""
     f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
     # Bound formsets must use the submitted line values, not compare extras against stale initial values.
-    lines = Lines(request.POST or None, initial=(p.lines or example_lines) if request.method != "POST" else None)
+    lines = Lines(request.POST or None, initial=([dict(batch=r["batch"], qty=declared_quantity(r)) for r in p.lines] or example_lines) if request.method != "POST" else None)
     if "preview" in request.POST:
         from .imports import parse
 
@@ -187,9 +224,9 @@ def edit(request, pk=None):
             )
         except ValidationError as e:
             messages.error(request, " • ".join(e.messages))
-    elif f.is_valid() and lines.is_valid():
+    elif request.method == "POST" and all([f.is_valid(), lines.is_valid()]):
         p.lines = [
-            dict(batch=r["batch"].pk, qty=r["qty"], bonus=r["bonus"] or 0)
+            dict(batch=r["batch"].pk, qty=r["qty"])
             for r in lines.cleaned_data
             if r and not r.get("DELETE")
         ]
@@ -197,7 +234,10 @@ def edit(request, pk=None):
             with transaction.atomic():
                 if company and p.company.pk != company.pk:
                     raise ValidationError("لا يمكنك تقديم طلب باسم شركة أخرى")
-                save_only = request.POST.get("intent") == "save"
+                intent = request.POST.get("intent", "submit")
+                if intent == "issue" and not full_training_access(request.user, p.branch):
+                    raise PermissionDenied
+                save_only = intent == "save"
                 if save_only:
                     validate_draft(p)
                     p.state = p.state if pk else "مسودة"
@@ -208,15 +248,21 @@ def edit(request, pk=None):
                     p.note = ""
                 p.save()
                 audit(request.user, ("حفظ مسودة " if save_only else "تقديم طلب ") + p.get_kind_display(), p, p.invoice)
-                messages.success(request, "تم الحفظ" if save_only else "تم تقديم الطلب للمراجعة")
+                if intent == "issue":
+                    step(request.user, p.pk, "مراجعة")
+                    step(request.user, p.pk, "إصدار", expires=suggested_expiry(p))
+                messages.success(request, "تم إصدار التصريح التجريبي" if intent == "issue" else "تم الحفظ" if save_only else "تم تقديم الطلب للمراجعة")
             return redirect("permit", pk=p.pk)
         except ValidationError as e:
             f.add_error(None, e)
         except IntegrityError:
             f.add_error(None, "توجد معاملة نشطة للفاتورة نفسها")
-    return render(
-        request, "controls/form.html", dict(form=f, lines=lines, applicant=company, p=p, training=training, title="تعديل طلب التصريح" if pk else "تصريح نقل جديد")
-    )
+    branch_data = {str(b.pk): str(b.area_id) for b in f.fields["branch"].queryset}
+    establishment_data = {str(e.pk): {"area": str(e.governorate_id), "company": e.kind in COMPANY_KINDS, "valid": e.license_valid}
+                          for e in f.fields["source"].queryset}
+    return render(request, "controls/permit_edit.html", dict(form=f, lines=lines, applicant=company, p=p,
+        training=training, full_admin=full_training_access(request.user), branch_data=branch_data,
+        establishment_data=establishment_data, title="تعديل طلب التصريح" if pk else "تصريح نقل جديد"))
 
 
 @login_required
@@ -246,7 +292,7 @@ def detail(request, pk):
         except ValidationError as e:
             messages.error(request, " • ".join(e.messages))
     batches = Batch.objects.in_bulk([r["batch"] for r in p.lines])
-    data = [(batches.get(r["batch"]) or "تشغيلة غير متاحة", r["qty"], r["bonus"]) for r in p.lines]
+    data = [(batches.get(r["batch"]) or "تشغيلة غير متاحة", declared_quantity(r)) for r in p.lines]
     flow = ["مسودة", "مقدم", "تمت المراجعة", "صادر", "قيد التنفيذ", "مكتمل التنفيذ"]
     idx = flow.index(p.state) if p.state in flow else 1 if p.state == "معاد للاستكمال" else -1
     stages = [(label, "current" if label == p.state else "done" if i < idx else "") for i,label in enumerate(flow)]
@@ -257,7 +303,8 @@ def detail(request, pk):
         dict(
             p=p,
             rows=data, stages=stages, create=create, edit=can_edit_draft(p, request.user), delete=can_delete_draft(p, request.user),
-            training=local_training(request.user), suggested_expiry=localdate(),
+            training=local_training(request.user), full_admin=full_training_access(request.user, p.branch),
+            suggested_expiry=suggested_expiry(p), expiry_limit=expiry_limit(p), today=localdate(),
             history=AuditLog.objects.filter(
                 object_type="Permit", object_id=str(p.pk)
             ).order_by("at"),

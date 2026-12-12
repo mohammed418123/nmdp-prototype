@@ -8,6 +8,8 @@ def generate(p, fmt, request=None):
     s = p.snapshot
     o = s["office"]
     rows = s["rows"]
+    # Legacy signed snapshots keep their original six-column layout.
+    modern = bool(rows and len(rows[0]) == 4)
     qr = BytesIO()
     if fmt == "print":
         from qrcode.image.svg import SvgPathImage
@@ -18,7 +20,7 @@ def generate(p, fmt, request=None):
     is_return = s.get("kind", "sale") == "return"
     title = "تصريح رجوع بضاعة إلى الشركة" if is_return else "تصريح نقل الأدوية والمستلزمات الطبية"
     warning = "نموذج تجريبي • غير صالح للاستخدام الرسمي"
-    head = ["الصنف", "التشغيلة", "الانتهاء", "عبوات", "بونص", "الإجمالي"]
+    head = ["الصنف", "التشغيلة", "الانتهاء", "الكمية المصرح بها"] if modern else ["الصنف", "التشغيلة", "الانتهاء", "عبوات", "بونص", "الإجمالي"]
     info = [
         ["رقم التصريح", p.number],
         ["الإصدار", s["issued"]],
@@ -120,7 +122,7 @@ def generate(p, fmt, request=None):
             row = tb.add_row()
             row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
             for cell, t in zip(row.cells, values):
-                rtl(cell.paragraphs[0], t)
+                rtl(cell.paragraphs[0], str(t))
         return tb
 
     table(info)

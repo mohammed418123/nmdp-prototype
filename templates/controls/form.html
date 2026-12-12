@@ -17,7 +17,7 @@
 {% if forloop.last %}</div></fieldset>{% endif %}
 {% endfor %}
 {% if lines %}<h2>الأصناف والتشغيلات</h2>
-<details><summary>استيراد أصناف من Excel أو CSV</summary><p>الأعمدة بالترتيب • التشغيلة، الكمية، البونص. تستبدل المعاينة البنود الحالية.</p><input type="file" name="sheet" accept=".xlsx,.csv"><button name="preview" formnovalidate>معاينة الملف</button></details>
+<details><summary>استيراد أصناف من Excel أو CSV</summary><p>الأعمدة بالترتيب • التشغيلة، الكمية. تستبدل المعاينة البنود الحالية.</p><input type="file" name="sheet" accept=".xlsx,.csv"><button name="preview" formnovalidate>معاينة الملف</button></details>
 {{ lines.management_form }}{{ lines.non_form_errors }}
 <div id="lines">{% for line in lines %}<fieldset class="fields">{{ line.as_p }}</fieldset>{% endfor %}</div>
 <template id="blank"><fieldset class="fields">{{ lines.empty_form.as_p }}</fieldset></template>

@@ -1,6 +1,6 @@
 import csv, io, zipfile
 from django.core.exceptions import ValidationError
-from apps.supply.models import Batch
+from .service import eligible_batches
 
 
 def parse(upload):
@@ -29,23 +29,26 @@ def parse(upload):
         raise ValidationError(
             "تعذرت قراءة الملف. تحقق من صيغة Excel أو CSV UTF-8."
         ) from e
-    if not rows or tuple(rows[0]) != ("التشغيلة", "الكمية", "البونص"):
-        raise ValidationError("العناوين المطلوبة بالترتيب هي التشغيلة، الكمية، البونص")
+    if not rows:
+        raise ValidationError("الملف فارغ")
+    header = tuple(str(v or "").strip() for v in rows[0])
+    legacy = header == ("التشغيلة", "الكمية", "البونص")
+    if not legacy and header not in (("التشغيلة", "الكمية"), ("التشغيلة", "الكمية", "")):
+        raise ValidationError("الأعمدة المطلوبة: التشغيلة، الكمية")
     result = []
     for n, row in enumerate(rows[1:], 2):
         if not any(row):
             continue
-        if n > 201 or len(row) != 3:
-            raise ValidationError("المسموح 200 صف وثلاثة أعمدة")
-        code, q, x = row
-        matches = Batch.objects.filter(
-            number__iexact=str(code).strip(), status="released"
-        )
+        if n > 201 or len(row) not in (2,3):
+            raise ValidationError("المسموح 200 صف بعمودين")
+        code, q = row[:2]
+        extra = (row[2] or 0) if legacy and len(row) == 3 else 0
+        matches = eligible_batches().filter(number__iexact=str(code).strip())
         if matches.count() != 1:
-            raise ValidationError(f"سطر {n} • التشغيلة غير متاحة أو غير فريدة")
-        if not str(q).isdecimal() or not str(x or 0).isdecimal() or not int(q):
-            raise ValidationError(f"سطر {n} • تحقق من الكمية والبونص")
-        result.append(dict(batch=matches.get().pk, qty=int(q), bonus=int(x or 0)))
+            raise ValidationError(f"سطر {n} • التشغيلة غير مسجلة أو غير صالحة أو غير فريدة")
+        if not str(q).isdecimal() or not str(extra).isdecimal() or int(q) + int(extra) <= 0:
+            raise ValidationError(f"سطر {n} • أدخل كمية صحيحة أكبر من صفر")
+        result.append(dict(batch=matches.get().pk, qty=int(q)+int(extra)))
     if not result:
         raise ValidationError("لا توجد أصناف")
     return result

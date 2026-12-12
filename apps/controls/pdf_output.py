@@ -57,7 +57,7 @@ def layout_pdf(heading, title, fields, footer="", extra=(), qr=None, logo=None):
 def permit_pdf(s, o, title, info, head, rows, footer, number):
     appendix = [{"type": "pagebreak"},
                 {"type": "heading", "text": "كشف التشغيلات • " + str(number), "align": "center", "size": 13},
-                table(head, rows, [3, 1.5, 1.5, 1, 1, 1])]
+                table(head, rows, [3, 1.5, 1.5, 2] if len(head) == 4 else [3, 1.5, 1.5, 1, 1, 1])]
     return layout_pdf([o["ministry"], o["name"], s["branch"]], title, info, footer,
                       appendix, s["url"], s.get("logo"))
 

@@ -2,10 +2,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.forms.models import model_to_dict
 from django.utils.timezone import localdate
+from datetime import timedelta
 from apps.core.models import audit, Establishment
 from apps.supply.models import Batch
-from apps.supply.services import holdings
-from apps.compliance.services import seized_quantity
 from .models import Grant, Office, Permit, Serial
 from .demo_setup import training_admin, TRAINING_REF, OLD_TRAINING_REF
 
@@ -71,6 +70,24 @@ def can_delete_draft(p, user):
             (grants(user).filter(branch=p.branch, create=True).exists() or company_can_submit(user)))
 
 
+def declared_quantity(row):
+    """Preserve the total on legacy records; new records have one quantity."""
+    return int(row["qty"]) + int(row.get("bonus", 0))
+
+
+def eligible_batches():
+    return Batch.objects.filter(status="released", exp_date__gt=localdate(), product__status="registered").select_related("product").order_by("product__trade_name", "number")
+
+
+def expiry_limit(p):
+    dates = Batch.objects.filter(pk__in=[r["batch"] for r in p.lines]).values_list("exp_date", flat=True)
+    return min([p.source.license_expiry, p.target.license_expiry] + [d-timedelta(days=1) for d in dates])
+
+
+def suggested_expiry(p):
+    return min(localdate()+timedelta(days=3), expiry_limit(p))
+
+
 def validate_draft(p):
     if p.branch.is_closed or p.source_id == p.target_id or p.branch.area_id != p.company.governorate_id:
         raise ValidationError("تحقق من الفرع المختص واختلاف المرسل والمستلم")
@@ -119,60 +136,36 @@ def validate(p):
         raise ValidationError("الفرع مغلق إداريًا ولا يستقبل معاملات جديدة")
     if p.kind not in Permit.Kind.values:
         raise ValidationError("نوع الطلب غير معروف")
-    if p.source_id == p.target_id or p.branch.area_id != p.company.governorate_id:
-        raise ValidationError("تحقق من اختلاف الطرفين واختصاص فرع الشركة مقدمة الطلب")
+    if p.source_id == p.target_id:
+        raise ValidationError("اختر منشأتين مختلفتين للمرسل والمستلم")
+    if p.branch.area_id != p.company.governorate_id:
+        raise ValidationError(f"اختر فرع محافظة {p.company.governorate} المختص بالمنشأة")
     if p.company.kind not in COMPANY_KINDS:
-        raise ValidationError("تقدم الشركة طلب النقل أو الرجوع؛ الصيدلية والمخزن طرف في الحركة فقط")
+        raise ValidationError("اختر شركة أو وكيلًا أو مستوردًا أو مصنعًا في جهة تقديم الطلب")
     if p.kind == Permit.Kind.RETURN and (not p.original_invoice.strip() or not p.return_reason.strip()):
-        raise ValidationError("أدخل مرجع فاتورة البيع الأصلية وسبب رجوع البضاعة")
-    if not p.source.license_valid or not p.target.license_valid:
-        raise ValidationError("يلزم ترخيص سار للطرفين في هذه التجربة")
-    if not (p.cartons or p.loose) or p.loose > sum(r["qty"] + r["bonus"] for r in p.lines) or p.date > day:
-        raise ValidationError("تحقق من عدد الكراتين والعبوات المفردة وتاريخ الفاتورة")
+        raise ValidationError("أدخل مرجع مستند البيع الأصلي وسبب الرجوع")
+    if not p.source.license_valid:
+        raise ValidationError(f"ترخيص المرسل «{p.source.name}» غير سارٍ")
+    if not p.target.license_valid:
+        raise ValidationError(f"ترخيص المستلم «{p.target.name}» غير سارٍ")
+    if p.date > day:
+        raise ValidationError("تاريخ المستند لا يمكن أن يكون بعد اليوم")
     ids = [r["batch"] for r in p.lines]
-    if not ids or len(ids) != len(set(ids)):
-        raise ValidationError("أضف تشغيلات دون تكرار")
-    batches = {
-        b.pk: b
-        for b in Batch.objects.select_for_update().filter(pk__in=ids).order_by("pk")
-    }
-    used = {}
-    for lines in (
-        Permit.objects.filter(
-            source=p.source, state__in=["صادر", "قيد التنفيذ"], expires__gte=day
-        )
-        .exclude(pk=p.pk)
-        .values_list("lines", flat=True)
-    ):
-        for r in lines:
-            used[r["batch"]] = used.get(r["batch"], 0) + r["qty"] + r["bonus"]
+    if not ids:
+        raise ValidationError("أضف صنفًا وتشغيلة واحدة على الأقل")
+    if len(ids) != len(set(ids)):
+        raise ValidationError("التشغيلة مكررة؛ اجمع الكمية المصرح بها في سطر واحد")
+    if any(declared_quantity(r) <= 0 for r in p.lines):
+        raise ValidationError("الكمية المصرح بها يجب أن تكون أكبر من صفر")
+    if p.loose > sum(declared_quantity(r) for r in p.lines):
+        raise ValidationError("عدد العبوات المفردة أكبر من إجمالي الكمية المصرح بها")
+    batches = {b.pk: b for b in eligible_batches().filter(pk__in=ids)}
     rows = []
     for r in p.lines:
         b = batches.get(r["batch"])
-        if (
-            not b
-            or b.status != "released"
-            or b.exp_date <= day
-            or b.product.status != "registered"
-        ):
-            raise ValidationError("التشغيلة أو تسجيل الصنف غير صالح للنقل")
-        stock = (
-            dict(holdings(b)).get(p.source, 0)
-            - seized_quantity(b, p.source)
-            - used.get(b.pk, 0)
-        )
-        if r["qty"] + r["bonus"] > stock:
-            raise ValidationError(f"{b} • المتاح {max(stock,0)} عبوة")
-        rows.append(
-            [
-                b.product.trade_name,
-                b.number,
-                str(b.exp_date),
-                str(r["qty"]),
-                str(r["bonus"]),
-                str(r["qty"] + r["bonus"]),
-            ]
-        )
+        if not b:
+            raise ValidationError("تحقق من تسجيل الصنف وحالة التشغيلة وتاريخ انتهائها")
+        rows.append([b.product.trade_name, b.number, str(b.exp_date), str(declared_quantity(r))])
     return rows
 
 
@@ -190,32 +183,11 @@ def step(user, pk, action, note="", expires=None):
             raise ValidationError("أدخل مرجع إثبات التحرك أو الاستلام")
         if action == "بدء النقل":
             validate(p)
-        else:
-            from apps.supply.models import Movement
-            from django.db.models import Sum
-
-            actual = (
-                Movement.objects.filter(
-                    from_est=p.source,
-                    to_est=p.target,
-                    invoice_no=p.invoice,
-                    kind=p.kind,
-                    at__gte=p.snapshot["started"],
-                )
-                .values("batch_id")
-                .annotate(total=Sum("quantity"))
-            )
-            if {r["batch_id"]: r["total"] for r in actual} != {
-                r["batch"]: r["qty"] + r["bonus"] for r in p.lines
-            }:
-                raise ValidationError(
-                    "لا تتطابق حركات الفاتورة المسجلة بعد بدء النقل مع التشغيلات والكميات شاملة البونص"
-                )
         from django.utils.timezone import now
 
-        p.snapshot["started" if action == "بدء النقل" else "received"] = (
-            now().isoformat()
-        )
+        key = "started" if action == "بدء النقل" else "received"
+        p.snapshot[key] = now().isoformat()
+        p.snapshot[key + "_reference"] = note.strip()
     if action == "مراجعة":
         validate(p)
         p.reviewer = user

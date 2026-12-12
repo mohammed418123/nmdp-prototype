@@ -56,8 +56,8 @@ def preview(request):
             origin=destination if back else area,destination=area if back else destination,
             sender=client if back else company,recipient=company if back else client,
             url="DEMO-ONLY "+number,preview=True,branch_id=b.pk,
-            rows=[["صنف تجريبي أ","A-01",str(today+timedelta(days=360)),60,0,60],
-                  ["صنف تجريبي ب","B-02",str(today+timedelta(days=420)),40,2,42]])
+            rows=[["صنف تجريبي أ","A-01",str(today+timedelta(days=360)),60],
+                  ["صنف تجريبي ب","B-02",str(today+timedelta(days=420)),42]])
         permit=Permit(number=number,branch=b,snapshot=snapshot,kind=kind,cartons=5,loose=2,
             driver="سائق تجريبي",plate="DEMO-12",vehicle="مركبة نقل",date=today,
             invoice="RET-48" if back else "INV-120",memo="M-08",expires=today+timedelta(days=3))

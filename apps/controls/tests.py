@@ -65,7 +65,6 @@ class Transport(DemoData):
                 "form-INITIAL_FORMS": 0,
                 "form-0-batch": self.b.pk,
                 "form-0-qty": 10,
-                "form-0-bonus": 2,
             }
         )
 
@@ -157,6 +156,25 @@ class Transport(DemoData):
             p.refresh_from_db()
             self.assertEqual(p.state, "ملغى")
 
+    def test_authority_entry_and_direct_issue(self):
+        Grant.objects.filter(branch=self.branch).update(reference="محاكاة للتجربة")
+        with patch.dict("os.environ", {"NMDP_STANDALONE":"1"}):
+            configure_permit_training()
+            self.client.force_login(U("admin"))
+            r = self.client.get("/controls/new/")
+            self.assertContains(r, "الكمية المصرح بها")
+            self.assertNotContains(r, "البونص")
+            self.assertNotContains(r, "form-0-bonus")
+            data = dict(self.data, intent="issue", cartons=0, **{"form-0-qty": 50000})
+            response = self.client.post("/controls/new/", data)
+            self.assertEqual(response.status_code, 302)
+            p = Permit.objects.get()
+            self.assertEqual(p.state, "صادر")
+            self.assertEqual(p.snapshot["rows"][0][3], "50000")
+            self.assertEqual(len(p.snapshot["rows"][0]), 4)
+            self.assertNotContains(self.client.get(f"/controls/{p.pk}/file/print/"), "بونص")
+            self.assertTrue(self.client.get(f"/controls/{p.pk}/file/pdf/").content.startswith(b"%PDF"))
+
     def test_export(self):
         p = self.issue()
         self.office.name = "اسم آخر"
@@ -200,13 +218,14 @@ class Transport(DemoData):
         with self.assertRaises(ValidationError):
             step(U("dg"), p.pk, "إصدار", expires=self.day - timedelta(days=1))
 
-    def test_duplicate_and_balance(self):
+    def test_duplicate_and_declared_quantity(self):
         self.submit()
         self.client.post("/controls/new/", self.data)
         self.assertEqual(Permit.objects.count(), 1)
-        self.data.update({"invoice": "TEST-2", "form-0-bonus": 50000})
-        self.client.post("/controls/new/", self.data)
-        self.assertEqual(Permit.objects.count(), 1)
+        self.data.update({"invoice": "TEST-2", "form-0-qty": 50000})
+        self.assertEqual(self.client.post("/controls/new/", self.data).status_code, 302)
+        self.assertEqual(Permit.objects.count(), 2)
+        self.assertEqual(Permit.objects.get(invoice="TEST-2").lines, [dict(batch=self.b.pk, qty=50000)])
 
     def test_mandate(self):
         m = Mandate.objects.get()
@@ -227,13 +246,13 @@ class Transport(DemoData):
 
         self.client.force_login(U("reception"))
         wb = Workbook()
-        wb.active.append(["التشغيلة", "الكمية", "البونص"])
-        wb.active.append(["B2405", 25, 2])
+        wb.active.append(["التشغيلة", "الكمية"])
+        wb.active.append(["B2405", 27])
         f = BytesIO()
         wb.save(f)
         for name, data in [
             ("a.xlsx", f.getvalue()),
-            ("a.csv", "التشغيلة,الكمية,البونص\nB2405,25,2".encode()),
+            ("a.csv", "التشغيلة,الكمية\nB2405,27".encode()),
         ]:
             response = self.client.post(
                 "/controls/new/",
@@ -241,7 +260,7 @@ class Transport(DemoData):
             )
             self.assertEqual(
                 response.context["lines"].initial,
-                [dict(batch=self.b.pk, qty=25, bonus=2)],
+                [dict(batch=self.b.pk, qty=27)],
             )
             self.assertFalse(Permit.objects.exists())
 
@@ -351,23 +370,17 @@ class Transport(DemoData):
 
     def test_dispatch(self):
         from apps.supply.models import Movement
-
         p = self.issue()
         u = U("reception")
         Grant.objects.filter(user=u).update(dispatch=True)
+        count = Movement.objects.count()
         step(u, p.pk, "بدء النقل", "مرجع التحرك")
         with self.assertRaises(ValidationError):
-            step(u, p.pk, "تأكيد الوصول", "تجربة")
-        Movement.objects.create(
-            from_est=self.src,
-            to_est=self.dst,
-            kind="sale",
-            invoice_no=p.invoice,
-            batch=self.b,
-            quantity=12,
-        )
+            step(u, p.pk, "تأكيد الوصول", "")
         p = step(u, p.pk, "تأكيد الوصول", "سند استلام")
         self.assertEqual(p.state, "مكتمل التنفيذ")
+        self.assertEqual(p.snapshot["received_reference"], "سند استلام")
+        self.assertEqual(Movement.objects.count(), count)
         with self.assertRaises(PermissionDenied):
             step(u, p.pk, "بدء النقل", "تكرار")
 
@@ -414,8 +427,7 @@ class Transport(DemoData):
         Grant.objects.filter(user=U("reception")).update(dispatch=True)
         step(U("reception"), p.pk, "بدء النقل", "مرجع")
         with self.assertRaises(ValidationError):
-            step(U("reception"), p.pk, "تأكيد الوصول", "مرجع")
-        Movement.objects.create(from_est=self.dst, to_est=self.src, kind="return", invoice_no=p.invoice, batch=self.b, quantity=12)
+            step(U("reception"), p.pk, "تأكيد الوصول", "")
         self.assertEqual(step(U("reception"), p.pk, "تأكيد الوصول", "استلام").state, "مكتمل التنفيذ")
 
     def test_branch_closure_and_internal_correspondence(self):

@@ -1,0 +1,64 @@
+{% extends 'base.html' %}{% block content %}
+{% include "controls/permit_style.html" %}
+<style>
+.entry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px}.entry-grid>div{min-width:0}.entry-grid label,.line-row label{display:block;font-weight:700;margin-bottom:5px}.entry-grid input,.entry-grid select,.entry-grid textarea,.line-row select,.line-row input:not([type=checkbox]){width:100%;min-height:44px;font-size:16px;box-sizing:border-box}
+.entry-section{border:1px solid #ccded7;border-radius:12px;margin:12px 0;padding:12px;min-width:0}.entry-section legend{font-weight:700;color:#155440;padding:0 7px}.errorlist{color:#a52d20;font-size:14px;margin:5px 0;padding-right:20px}.entry-errors{background:#fff5f3;border:1px solid #e7c2bc;color:#8b2920;padding:10px;border-radius:8px}.line-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:8px;padding:10px 0;border-bottom:1px solid #e0ebe5}.line-row [hidden]{display:none!important}.line-row .delete{color:#a52d20;background:#fff4f1;border:1px solid #e7c2bc;border-radius:8px;min-height:42px}.entry-total{padding:10px;background:#edf5f1;border-radius:8px;font-weight:700}.entry-help{font-size:13px;color:#526963}.entry-tools{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #d3dfda;padding:8px 0}.line-search{width:100%;margin:0 0 8px}
+@media(max-width:520px){.line-row{grid-template-columns:minmax(0,1fr) auto}.line-row .batch-cell{grid-column:1/-1}.entry-section{padding:10px}.entry-tools .btn,.entry-tools button{min-height:44px}}
+</style>
+<div class="permit-heading"><div><small>المعاملات / تصاريح النقل</small><h1>{{ title }}</h1></div><span class="permit-tag">{% if p.pk %}{{ p.state }}{% else %}مسودة جديدة{% endif %}</span></div>
+<p class="entry-help">تسجيل بيانات التصريح من المستندات المقدمة للهيئة. الكمية هي الإجمالي المصرح بنقله.</p>
+{% if training and not p.pk %}<p><a class="btn secondary" href="?example=1">تعبئة نموذج تجريبي</a></p>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card" id="permit-form">{% csrf_token %}
+<div class="permit-tools entry-tools"><button class="primary" name="intent" value="save">حفظ مسودة</button>{% if full_admin %}<button class="primary" name="intent" value="issue">حفظ وإصدار تجريبي</button>{% else %}<button class="secondary" name="intent" value="submit">تقديم للمراجعة</button>{% endif %}<a class="btn secondary" href="{% if p.pk %}{% url 'permit' p.pk %}{% else %}{% url 'transport' %}{% endif %}">رجوع</a></div>
+{% if form.errors or lines.errors or lines.non_form_errors %}<div role="alert" class="entry-errors" id="errors">راجع الحقول الموضحة باللون الأحمر أدناه. لم تُفقد بياناتك.{{ form.non_field_errors }}{{ lines.non_form_errors }}</div>{% endif %}
+<fieldset class="entry-section"><legend>١. بيانات التصريح والأطراف</legend><div class="entry-grid">
+{% for fld in form %}{% if fld.name == 'kind' or fld.name == 'source' or fld.name == 'target' or fld.name == 'branch' %}<div id="wrap-{{ fld.name }}">{{ fld.label_tag }}{{ fld }}{{ fld.errors }}{% if fld.name == 'branch' %}<small id="branch-hint" class="entry-help"></small>{% endif %}{% if fld.name == 'source' or fld.name == 'target' %}<small class="entry-help" id="hint-{{ fld.name }}"></small>{% endif %}</div>{% endif %}{% endfor %}
+</div></fieldset>
+<fieldset class="entry-section"><legend>٢. المستندات والمرجع</legend><div class="entry-grid">
+{% for fld in form %}{% if fld.name == 'invoice' or fld.name == 'date' or fld.name == 'original_invoice' or fld.name == 'return_reason' or fld.name == 'memo' %}<div id="wrap-{{ fld.name }}">{{ fld.label_tag }}{{ fld }}{{ fld.errors }}</div>{% endif %}{% endfor %}
+</div></fieldset>
+<fieldset class="entry-section"><legend>٣. بيانات الأصناف والتشغيلات</legend>
+<p class="entry-help">اختر الصنف والتشغيلة المسجلة، ثم أدخل الكمية الواردة بالمستند.</p>
+<input type="search" class="line-search" id="batch-search" placeholder="بحث عن صنف أو رقم تشغيلة" aria-label="بحث عن صنف أو رقم تشغيلة">
+<details><summary>استيراد كشف الأصناف</summary><p class="entry-help">ملف CSV أو Excel بعمودين: التشغيلة، الكمية. على الهاتف استخدم CSV إذا لم تتوفر مكتبة Excel.</p><input type="file" name="sheet" accept=".csv,.xlsx"><button type="submit" name="preview" formnovalidate>معاينة الملف</button></details>
+{{ lines.management_form }}<div id="lines">{% for line in lines %}{% include "controls/permit_line.html" %}{% endfor %}</div>
+<template id="blank">{% with line=lines.empty_form %}{% include "controls/permit_line.html" %}{% endwith %}</template>
+<p><button type="button" class="secondary" id="add-line">＋ إضافة صنف</button></p><div class="entry-total">إجمالي الكمية المصرح بها: <bdi id="total-qty">0</bdi> عبوة</div>
+</fieldset>
+<fieldset class="entry-section"><legend>٤. بيانات المركبة والتعبئة</legend><div class="entry-grid">
+{% for fld in form %}{% if fld.name == 'driver' or fld.name == 'vehicle' or fld.name == 'plate' or fld.name == 'cartons' or fld.name == 'loose' or fld.name == 'remarks' %}<div>{{ fld.label_tag }}{{ fld }}{{ fld.errors }}{% if fld.name == 'cartons' or fld.name == 'loose' %}<small class="entry-help">إن وجدت</small>{% endif %}</div>{% endif %}{% endfor %}
+</div></fieldset>
+<div class="permit-tools"><button class="primary" name="intent" value="save">حفظ مسودة</button><button class="secondary" name="intent" value="submit">حفظ وتقديم</button>{% if full_admin %}<button class="primary" name="intent" value="issue">حفظ وإصدار تجريبي</button>{% endif %}</div>
+</form>
+{{ branch_data|json_script:"branch-data" }}{{ establishment_data|json_script:"establishment-data" }}
+<script>
+(()=>{
+const form=document.getElementById('permit-form'),kind=document.getElementById('id_kind'),src=document.getElementById('id_source'),dst=document.getElementById('id_target'),branch=document.getElementById('id_branch'),own="{{ applicant.pk|default:'' }}";
+const branchData=JSON.parse(document.getElementById('branch-data').textContent),est=JSON.parse(document.getElementById('establishment-data').textContent);
+function direction(swap){
+ const back=kind.value==='return';
+ if(swap){const old=src.value;src.value=dst.value;dst.value=old;}
+ if(own){const fixed=back?dst:src;fixed.value=own;src.disabled=fixed===src;dst.disabled=fixed===dst;}
+ const company=(back?dst:src).value,area=est[company]?.area;
+ for(const sel of [src,dst]){
+  const other=sel===src?dst:src, companySide=sel===(back?dst:src);
+  for(const o of sel.options){if(!o.value)continue;o.disabled=(o.value===other.value)||(companySide&&!est[o.value]?.company);if(o.selected)o.disabled=false;}
+  const h=document.getElementById('hint-'+(sel===src?'source':'target'));h.textContent=sel.value&&est[sel.value]&&!est[sel.value].valid?'الترخيص غير سارٍ؛ راجع بيانات المنشأة قبل الاعتماد':'';
+ }
+ let match=[];
+ for(const o of branch.options){if(!o.value)continue;o.disabled=!!area&&branchData[o.value]!==area;if(!o.disabled)match.push(o.value);}
+ if(area&&(!branch.value||branchData[branch.value]!==area)){branch.value=match.length===1?match[0]:'';}
+ document.getElementById('branch-hint').textContent=area&&!match.length?'لا يوجد فرع مختص ضمن صلاحيات الحساب':area?'يتم اختيار الفرع حسب محافظة الشركة':'اختر الشركة لتحديد الفرع المختص';
+ for(const key of ['original_invoice','return_reason']){const e=document.getElementById('id_'+key);document.getElementById('wrap-'+key).hidden=!back;e.required=back;}
+}
+kind.addEventListener('change',()=>direction(true));src.addEventListener('change',()=>direction(false));dst.addEventListener('change',()=>direction(false));direction(false);
+const container=document.getElementById('lines'), count=document.getElementById('id_form-TOTAL_FORMS'), search=document.getElementById('batch-search');
+function totals(){let total=0;for(const row of container.querySelectorAll('.line-row')){if(!row.querySelector('[name$="-DELETE"]').checked)total+=Math.max(0,Number(row.querySelector('[name$="-qty"]').value)||0);}document.getElementById('total-qty').textContent=total;}
+function filter(){const q=search.value.trim().toLowerCase();for(const s of container.querySelectorAll('select'))for(const o of s.options){o.hidden=!!o.value&&!o.selected&&!o.textContent.toLowerCase().includes(q);}}
+document.getElementById('add-line').onclick=()=>{if(Number(count.value)>=200)return;container.insertAdjacentHTML('beforeend',document.getElementById('blank').innerHTML.replaceAll('__prefix__',count.value));count.value=Number(count.value)+1;filter();};
+container.addEventListener('click',e=>{const b=e.target.closest('.delete');if(!b)return;const row=b.closest('.line-row');row.querySelector('[name$="-DELETE"]').checked=true;row.hidden=true;totals();});
+container.addEventListener('input',totals);container.addEventListener('change',()=>{filter();totals();});search.addEventListener('input',filter);totals();
+const err=document.getElementById('errors');if(err&&document.querySelector('.errorlist'))err.scrollIntoView({block:'center'});
+})();
+</script>
+{% endblock %}

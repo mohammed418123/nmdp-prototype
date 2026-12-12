@@ -1,0 +1,6 @@
+<div class="line-row" {% if line.DELETE.value %}hidden{% endif %}>
+<div class="batch-cell">{{ line.batch.label_tag }}{{ line.batch }}{{ line.batch.errors }}</div>
+<div>{{ line.qty.label_tag }}{{ line.qty }}{{ line.qty.errors }}</div>
+<div><button type="button" class="delete" aria-label="حذف هذا السطر">حذف</button><span hidden>{{ line.DELETE }}</span></div>
+{{ line.non_field_errors }}
+</div>
