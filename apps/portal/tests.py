@@ -77,6 +77,9 @@ class Navigation(DemoData):
         self.assertIn("js/app.js", Client().get("/").content.decode())
 
 
+from django.test import override_settings
+
+@override_settings(APP_BUILD="31")
 class AppUpdateBannerTests(TestCase):
     """تنبيه التحديث في تطبيق الهاتف وزر إغلاق التطبيق."""
 
@@ -99,8 +102,8 @@ class AppUpdateBannerTests(TestCase):
         self.assertNotContains(r, 'class="upd"')
         os.environ["NMDP_UPDATE"] = json.dumps({"kind": "small", "build": 19, "kb": 156})
         r = self.client.get("/")
-        self.assertContains(r, "نزلت النسخة 19")
-        self.assertContains(r, "أغلق التطبيق الآن")
+        self.assertContains(r, "تم التحقق من التحديث 19")
+        self.assertContains(r, "إغلاق للتفعيل")
         calls = []
         server.ACTIONS = {"restart": lambda: calls.append(1)}
         try:
@@ -113,8 +116,8 @@ class AppUpdateBannerTests(TestCase):
             self.assertContains(r, "جارٍ إغلاق التطبيق")
         finally:
             del server.ACTIONS
-        os.environ["NMDP_UPDATE"] = json.dumps({"kind": "full", "build": 30})
-        self.assertContains(self.client.get("/"), "نزّل التحديث")
+        os.environ["NMDP_UPDATE"] = json.dumps({"kind": "available", "build": 30})
+        self.assertContains(self.client.get("/"), "تحديث الآن")
 
     def test_status_fragment(self):
         import json
@@ -122,5 +125,17 @@ class AppUpdateBannerTests(TestCase):
         self.assertEqual(self.client.get("/app/status/").content.strip(), b"")
         os.environ["NMDP_UPDATE"] = json.dumps({"kind": "small", "build": 21})
         r = self.client.get("/app/status/")
-        self.assertContains(r, "نزلت النسخة 21")
+        self.assertContains(r, "تم التحقق من التحديث 21")
         self.assertNotContains(r, "<html")
+
+    def test_pull_without_redirect(self):
+        from standalone import server
+        calls=[]
+        server.ACTIONS={"download":lambda:calls.append(1)}
+        try:
+            r=self.client.post("/app/download/",HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+            self.assertEqual(r.status_code,202)
+            self.assertNotIn("Location",r)
+            self.assertEqual(calls,[1])
+        finally:
+            del server.ACTIONS

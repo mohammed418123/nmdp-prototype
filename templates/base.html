@@ -20,7 +20,7 @@
     <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
   </nav>
   {% endif %}
-  {% if app_build %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button></form>{% endif %}
+  {% if app_build %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button><small>{{ app_build }}</small></form>{% endif %}
   <div class="who">
   {% if me %}<span>{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</span>
     <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="btn">خروج</button></form>

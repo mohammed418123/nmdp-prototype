@@ -195,3 +195,8 @@ main{padding-bottom:calc(20px + var(--ime,0px))}
 .side{padding-bottom:calc(28px + var(--ime,0px))!important}
 }
 fieldset legend{font-weight:bold;color:var(--g);padding:0 9px}#update-panel{scroll-margin-top:100px}.upd p{margin:0}
+.sync{display:flex;align-items:center;gap:5px;color:white}
+.sync small{font-size:13px;font-weight:700}
+.hello .sub{color:#d1eae2}
+#update-panel .upd{flex-wrap:wrap;gap:8px;border-radius:14px}
+#update-panel .upd p{flex:1 1 165px}

@@ -631,7 +631,8 @@ def app_action(request, action):
     if not fn or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
         messages.error(request, "هذا الإجراء متاح داخل تطبيق الهاتف فقط.")
         return redirect(back)
-    if action=="restart" and __import__("json").loads(__import__("os").environ.get("NMDP_UPDATE","{}")).get("kind")!="small":
+    from .context import _app_update
+    if action == "restart" and (_app_update() or {}).get("kind") != "small":
         return HttpResponseForbidden()
     fn()
     if action == "restart":
