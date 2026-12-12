@@ -15,7 +15,8 @@ def generate(p, fmt):
         qrcode.make(s["url"], image_factory=SvgPathImage).save(qr)
     else:
         qrcode.make(s["url"]).save(qr, format="PNG")
-    title = "تصريح نقل الأدوية والمستلزمات الطبية"
+    is_return = s.get("kind", "sale") == "return"
+    title = "تصريح رجوع بضاعة إلى الشركة" if is_return else "تصريح نقل الأدوية والمستلزمات الطبية"
     warning = "نموذج تجريبي • غير صالح للاستخدام الرسمي"
     head = ["الصنف", "التشغيلة", "الانتهاء", "عبوات", "بونص", "الإجمالي"]
     info = [
@@ -41,6 +42,10 @@ def generate(p, fmt):
         info = [info[i] for i in layout["fields"]]
         if layout["intro"]:
             title += "\n" + layout["intro"]
+    if is_return:
+        info.extend([["الشركة مقدمة الطلب", s["company"]], ["فاتورة البيع الأصلية", s["original_invoice"]], ["سبب الرجوع", s["return_reason"]]])
+        if layout:
+            title = "تصريح رجوع بضاعة إلى الشركة" + ("\n" + layout["intro"] if layout["intro"] else "")
     footer = " • ".join(
         x
         for x in [

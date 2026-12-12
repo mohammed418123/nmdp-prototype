@@ -10,7 +10,7 @@ from django.utils.timezone import localdate
 from apps.core.models import audit, AuditLog
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
-from .service import grants, available, allowed, step, validate
+from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit
 
 
 class Identity(forms.ModelForm):
@@ -59,13 +59,21 @@ def settings(request):
 
 
 class Application(forms.ModelForm):
+    kind = forms.ChoiceField(label="نوع الطلب", choices=Permit.Kind.choices, required=False, initial=Permit.Kind.SALE)
+
+    def clean_kind(self):
+        return self.cleaned_data["kind"] or Permit.Kind.SALE
+
     class Meta:
         model = Permit
         fields = [
+            "kind",
             "branch",
             "source",
             "target",
             "invoice",
+            "original_invoice",
+            "return_reason",
             "date",
             "driver",
             "vehicle",
@@ -92,7 +100,7 @@ Lines = forms.formset_factory(
 @login_required
 def home(request):
     g = grants(request.user)
-    if not g.exists() and not request.user.is_superuser:
+    if not g.exists() and not request.user.is_superuser and not applicant_company(request.user):
         raise PermissionDenied
     return render(
         request,
@@ -100,7 +108,7 @@ def home(request):
         dict(
             items=available(request.user).order_by("-id"),
             rights=g,
-            create=g.filter(create=True).exists(),
+            create=g.filter(create=True).exists() or company_can_submit(request.user),
         ),
     )
 
@@ -109,7 +117,8 @@ def home(request):
 @transaction.atomic
 def edit(request, pk=None):
     g = grants(request.user).filter(create=True)
-    if not g.exists():
+    company = applicant_company(request.user)
+    if not g.exists() and not company_can_submit(request.user):
         raise PermissionDenied
     p = (
         get_object_or_404(
@@ -122,7 +131,7 @@ def edit(request, pk=None):
         else Permit(author=request.user)
     )
     f = Application(request.POST or None, instance=p)
-    f.fields["branch"].queryset = Branch.objects.filter(pk__in=g.values("branch_id"))
+    f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate) if company else Branch.objects.filter(pk__in=g.values("branch_id")))
     lines = Lines(request.POST or None, initial=p.lines or [])
     if "preview" in request.POST:
         from .imports import parse
@@ -144,18 +153,20 @@ def edit(request, pk=None):
         ]
         try:
             with transaction.atomic():
+                if company and p.company.pk != company.pk:
+                    raise ValidationError("لا يمكنك تقديم طلب باسم شركة أخرى")
                 validate(p)
                 p.state = "مقدم"
                 p.note = ""
                 p.save()
-                audit(request.user, "تقديم طلب نقل", p, p.invoice)
+                audit(request.user, "تقديم طلب " + p.get_kind_display(), p, p.invoice)
             return redirect("permit", pk=p.pk)
         except ValidationError as e:
             f.add_error(None, e)
         except IntegrityError:
             f.add_error(None, "توجد معاملة نشطة للفاتورة نفسها")
     return render(
-        request, "controls/form.html", dict(form=f, lines=lines, title="طلب تصريح نقل")
+        request, "controls/form.html", dict(form=f, lines=lines, title="طلب تصريح نقل أو رجوع بضاعة")
     )
 
 
@@ -186,7 +197,7 @@ def detail(request, pk):
                 object_type="Permit", object_id=str(p.pk)
             ).order_by("at"),
             actions=allowed(p, request.user),
-            export=grants(request.user).filter(branch=p.branch, export=True).exists(),
+            export=bool(applicant_company(request.user)) or grants(request.user).filter(branch=p.branch, export=True).exists(),
         ),
     )
 
@@ -217,7 +228,7 @@ def download(request, pk, fmt):
         state__in=["صادر", "قيد التنفيذ"],
         expires__gte=localdate(),
     )
-    if not grants(request.user).filter(branch=p.branch, export=True).exists():
+    if not applicant_company(request.user) and not grants(request.user).filter(branch=p.branch, export=True).exists():
         raise PermissionDenied
     from .documents import generate
 

@@ -311,3 +311,30 @@ class Transport(DemoData):
         result = self.client.get(f"/controls/{p.pk}/file/print/")
         self.assertContains(result, "data:image/svg+xml;base64,")
         self.assertContains(result, p.number)
+
+    def test_company_return_and_scope(self):
+        from apps.supply.models import Movement
+        self.client.force_login(U("salam"))
+        self.assertEqual(self.client.get("/controls/new/").status_code, 403)
+        self.client.force_login(U("noor"))
+        data = dict(self.data, kind="return", source=self.dst.pk, target=self.src.pk,
+                    invoice="RET-1", original_invoice="TEST-ORIGINAL", return_reason="رجوع تجريبي")
+        self.assertEqual(self.client.post("/controls/new/", dict(data, original_invoice="")).status_code, 200)
+        self.assertEqual(Permit.objects.count(), 0)
+        self.assertEqual(self.client.post("/controls/new/", data).status_code, 302)
+        p = Permit.objects.get()
+        self.assertEqual(p.company, self.src)
+        self.assertEqual(p.author, U("noor"))
+        self.assertEqual(p.kind, "return")
+        self.client.force_login(U("salam"))
+        self.assertEqual(self.client.get(f"/controls/{p.pk}/").status_code, 404)
+        step(U("head"), p.pk, "مراجعة")
+        p = step(U("dg"), p.pk, "إصدار", expires=self.end)
+        self.client.force_login(U("noor"))
+        self.assertContains(self.client.get(f"/controls/{p.pk}/file/print/"), "تصريح رجوع بضاعة إلى الشركة")
+        Grant.objects.filter(user=U("reception")).update(dispatch=True)
+        step(U("reception"), p.pk, "بدء النقل", "مرجع")
+        with self.assertRaises(ValidationError):
+            step(U("reception"), p.pk, "تأكيد الوصول", "مرجع")
+        Movement.objects.create(from_est=self.dst, to_est=self.src, kind="return", invoice_no=p.invoice, batch=self.b, quantity=12)
+        self.assertEqual(step(U("reception"), p.pk, "تأكيد الوصول", "استلام").state, "مكتمل التنفيذ")

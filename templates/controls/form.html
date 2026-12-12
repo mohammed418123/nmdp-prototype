@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% block content %}
 <style>.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px}.fields p{margin:0}.errorlist{color:#982315}.fields input:not([type=checkbox]),.fields select{width:100%}fieldset{border:1px solid #ccdeda;border-radius:12px;margin:12px 0;min-width:0}</style>
 <h1>{{ title }}</h1>
+{% if lines %}<p>في البيع تكون الشركة هي المرسل، وفي الرجوع تكون الشركة هي المستلم. أدخل رقم مستند المرتجع في خانة رقم الفاتورة ومرجع البيع الأصلي وسبب الرجوع.</p>{% endif %}
 {% if not lines %}<p>تُطبّق التعديلات على التصاريح الجديدة فقط. أدخل عنوان الخادم المتاح لمستخدمي رمز التحقق.</p>{% if office.logo %}<img src="{{ office.logo }}" height="70" alt="شعار الهيئة">{% endif %}{% endif %}
 <form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
 {{ form.non_field_errors }}

@@ -112,6 +112,13 @@ class Serial(m.Model):
 
 
 class Permit(m.Model):
+    class Kind(m.TextChoices):
+        SALE = "sale", "نقل بضاعة مباعة"
+        RETURN = "return", "رجوع بضاعة إلى الشركة"
+
+    kind = m.CharField("نوع الطلب", max_length=10, choices=Kind.choices, default=Kind.SALE)
+    original_invoice = m.CharField("مرجع فاتورة البيع الأصلية", max_length=64, blank=True)
+    return_reason = m.TextField("سبب رجوع البضاعة", blank=True)
     token = m.UUIDField(default=uuid.uuid4, unique=True)
     branch = m.ForeignKey(Branch, on_delete=m.PROTECT, verbose_name="الفرع")
     author = m.ForeignKey(User, on_delete=m.PROTECT)
@@ -142,8 +149,12 @@ class Permit(m.Model):
             )
         ]
 
+    @property
+    def company(self):
+        return self.target if self.kind == self.Kind.RETURN else self.source
+
     def __str__(self):
-        return self.number or f"طلب نقل {self.pk}"
+        return self.number or f"طلب {self.get_kind_display()} {self.pk}"
 
 
 class Checklist(m.Model):

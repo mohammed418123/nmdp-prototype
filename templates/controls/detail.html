@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block content %}
 <h1>{{ p }} • {{ p.state }}</h1>
-<section class="card"><h2>{{ p.source }} ← {{ p.target }}</h2>
+<section class="card"><p>نوع الطلب: {{ p.get_kind_display }} • الشركة مقدمة الطلب: {{ p.company }}</p>{% if p.kind == "return" %}<p>فاتورة البيع الأصلية: {{ p.original_invoice }} • سبب الرجوع: {{ p.return_reason }}</p>{% endif %}<h2>{{ p.source }} ← {{ p.target }}</h2>
 <p>{{ p.source.governorate }} • {{ p.source.address }} ← {{ p.target.governorate }} • {{ p.target.address }}</p>
 <p>فاتورة {{ p.invoice }} بتاريخ {{ p.date }} • {{ p.cartons }} كرتون</p>
 <p>{{ p.driver }} • {{ p.vehicle }} • {{ p.plate }}</p>

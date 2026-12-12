@@ -2,7 +2,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.forms.models import model_to_dict
 from django.utils.timezone import localdate
-from apps.core.models import audit
+from apps.core.models import audit, Establishment
 from apps.supply.models import Batch
 from apps.supply.services import holdings
 from apps.compliance.services import seized_quantity
@@ -19,7 +19,27 @@ def grants(user):
     return Grant.current().filter(user=user)
 
 
+COMPANY_KINDS = (Establishment.Kind.AGENT, Establishment.Kind.IMPORTER, Establishment.Kind.MANUFACTURER)
+
+
+def applicant_company(user):
+    if not user.is_authenticated or not user.is_active:
+        return None
+    profile = getattr(user, "profile", None)
+    if profile and profile.establishment_id and profile.establishment.kind in COMPANY_KINDS:
+        return profile.establishment
+    return None
+
+
+def company_can_submit(user):
+    return bool(applicant_company(user) and user.profile.can_submit)
+
+
 def available(user):
+    from django.db.models import Q
+    company = applicant_company(user)
+    if company:
+        return Permit.objects.filter(Q(kind=Permit.Kind.SALE, source=company) | Q(kind=Permit.Kind.RETURN, target=company))
     return Permit.objects.filter(branch_id__in=grants(user).values("branch_id"))
 
 
@@ -44,7 +64,7 @@ def allowed(p, user):
     if (
         p.state == "معاد للاستكمال"
         and user.pk == p.author_id
-        and g.filter(create=True).exists()
+        and (g.filter(create=True).exists() or company_can_submit(user))
     ):
         result += ["استكمال"]
     return result
@@ -52,8 +72,14 @@ def allowed(p, user):
 
 def validate(p):
     day = localdate()
-    if p.source_id == p.target_id or p.branch.area_id != p.source.governorate_id:
-        raise ValidationError("تحقق من اختلاف الطرفين واختصاص فرع المرسل")
+    if p.kind not in Permit.Kind.values:
+        raise ValidationError("نوع الطلب غير معروف")
+    if p.source_id == p.target_id or p.branch.area_id != p.company.governorate_id:
+        raise ValidationError("تحقق من اختلاف الطرفين واختصاص فرع الشركة مقدمة الطلب")
+    if p.company.kind not in COMPANY_KINDS:
+        raise ValidationError("تقدم الشركة طلب النقل أو الرجوع؛ الصيدلية والمخزن طرف في الحركة فقط")
+    if p.kind == Permit.Kind.RETURN and (not p.original_invoice.strip() or not p.return_reason.strip()):
+        raise ValidationError("أدخل مرجع فاتورة البيع الأصلية وسبب رجوع البضاعة")
     if not p.source.license_valid or not p.target.license_valid:
         raise ValidationError("يلزم ترخيص سار للطرفين في هذه التجربة")
     if not p.cartons or p.date > day:
@@ -126,7 +152,7 @@ def step(user, pk, action, note="", expires=None):
                     from_est=p.source,
                     to_est=p.target,
                     invoice_no=p.invoice,
-                    kind="sale",
+                    kind=p.kind,
                     at__gte=p.snapshot["started"],
                 )
                 .values("batch_id")
@@ -169,6 +195,10 @@ def step(user, pk, action, note="", expires=None):
 
         p.snapshot = dict(
             layout=current(),
+            kind=p.kind,
+            company=p.company.name,
+            original_invoice=p.original_invoice,
+            return_reason=p.return_reason,
             office=model_to_dict(o),
             logo=o.logo,
             branch=p.branch.name,

@@ -227,7 +227,7 @@ def facility_movement(request):
                 messages.success(request, "سُجّلت الحركة في سجل التتبع.")
         return redirect("portal:facility_movement")
     return render(request, "portal/facility_movement.html", {
-        "est": est, "targets": Establishment.objects.exclude(pk=est.pk).filter(kind__in=["pharmacy", "warehouse"]),
+        "est": est, "targets": Establishment.objects.exclude(pk=est.pk).filter(kind__in=["pharmacy", "warehouse", "agent", "importer", "manufacturer"]),
         "moves": Movement.objects.filter(Q(from_est=est) | Q(to_est=est)).select_related("batch__product", "from_est", "to_est")[:30]})
 
 

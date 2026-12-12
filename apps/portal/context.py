@@ -12,10 +12,10 @@ def portal_context(request):
     ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "can_manage_updates": can_manage_updates(request.user), "app_update": _app_update() if can_manage_updates(request.user) else None}
     ctx.update(menus.build(request))
     from apps.controls.models import Office
-    from apps.controls.service import grants
+    from apps.controls.service import grants, applicant_company
     ctx["office"] = Office.objects.filter(pk=1).first() or Office()
     from apps.controls.policy import denied
-    ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists())
+    ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)))
     return ctx
 
 
