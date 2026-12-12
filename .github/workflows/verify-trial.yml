@@ -1,0 +1,46 @@
+name: Android 16 installation comparison
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/verify-trial.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-trial
+          run-id: 48920944652
+          github-token: ${{ github.token }}
+      - run: |
+          echo "5cc9285786b88789c47be4efb2c4bd9b92d2b3be5aa3341704f4618b9dc78970  NMDP.apk" | sha256sum -c -
+          curl -fsSL https://github.com/mohammed418123/nmdp-prototype/releases/download/build-22/NMDP.apk -o old.apk
+          echo "557d8dcbfa4b96483c3b70a159f0dc2b37b2403187a3ef96b6b9deaa569fcbd0  old.apk" | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir evidence
+          cat >verify.sh <<'SH'
+          set -o pipefail
+          adb shell getprop ro.build.version.sdk > evidence/sdk.txt
+          adb install old.apk 2>&1 | tee evidence/old.txt
+          adb install NMDP.apk 2>&1 | tee evidence/trial.txt || exit 1
+          adb shell monkey -p org.nmdptrial.preview.nmdp_app -c android.intent.category.LAUNCHER 1
+          sleep 45
+          adb exec-out screencap -p > evidence/screen.png
+          adb shell pidof org.nmdptrial.preview.nmdp_app > evidence/pid.txt
+          adb logcat -d | grep -Ei 'traceback|exception|nmdp_app|python' | tail -100 > evidence/log.txt
+          test -s evidence/pid.txt
+          SH
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: bash verify.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: android-install-evidence, path: evidence}
