@@ -162,7 +162,7 @@ class NMDP(toga.App):
             self.download_notice("لا يمكن تنزيل ملف من عنوان خارج النظام.")
             return
         cookie = jclass("android.webkit.CookieManager").getInstance().getCookie(url)
-        loop = asyncio.get_event_loop()
+        loop = self.ui_loop
         self.download_notice("جارٍ تنزيل الملف…")
         threading.Thread(target=self.save_file_download,
                          args=(loop, url, str(cookie or ""), agent, disposition, mime),
@@ -213,6 +213,11 @@ class NMDP(toga.App):
                 shutil.copyfileobj(response, out, length=65536)
             if response.length not in (None, 0):
                 raise RuntimeError("Incomplete download")
+            if mime == "application/pdf":
+                with open(temp, "rb") as check:
+                    check.seek(max(0, os.path.getsize(temp) - 2048))
+                    if b"%%EOF" not in check.read():
+                        raise RuntimeError("Incomplete PDF")
             act = jclass("org.beeware.android.MainActivity").singletonThis
             sdk = jclass("android.os.Build$VERSION").SDK_INT
             if sdk >= 29:
@@ -297,6 +302,7 @@ class NMDP(toga.App):
                 write_data_files(site)
                 os.environ["NMDP_TEMPLATES_DIR"] = str(site / "templates")
                 os.environ["NMDP_STATIC_DIR"] = str(site / "static")
+                os.environ["NMDP_DOC_FONTS_DIR"] = str(site / "apps/docs/engine/fonts")
             from standalone import server
             self.ui_loop = loop
             server.ACTIONS = {"restart": self.close_app, "download": self.download_full}
