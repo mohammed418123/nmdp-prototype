@@ -1,8 +1,13 @@
 name: Transport trial packages
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/yemen-controls-20261212]
+    inputs:
+      platform:
+        description: "Trial platform"
+        type: choice
+        options: [android, windows]
+        default: android
+        required: true
 permissions:
   contents: read
 jobs:
@@ -16,6 +21,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py test
   windows:
+    if: inputs.platform == 'windows'
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -33,6 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: Windows-trial, path: dist/NMDP}
   android:
+    if: inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
