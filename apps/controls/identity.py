@@ -16,3 +16,14 @@ def symbol():
         if path.is_file()
         else ""
     )
+
+
+@lru_cache(maxsize=1)
+def republic_symbol():
+    """Public-domain reference emblem, bundled locally for marked simulations."""
+    path = Path(settings.STATICFILES_DIRS[0]) / "identity" / "republic-yemen.png"
+    return (
+        "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
+        if path.is_file()
+        else ""
+    )

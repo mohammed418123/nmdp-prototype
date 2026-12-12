@@ -2,13 +2,13 @@
 import base64
 from .pdf_engine.pdf import render_pdf, _image_info
 from .pdf_engine.png import qr_png
-from .header_profiles import profile
+from .header_profiles import with_profile
 
 WARNING = "نموذج تجريبي - غير صالح للاستخدام الرسمي"
 PAPER_COLOR = "FBE7B0"
 INK_COLOR = "171717"
 WATERMARK_COLOR = "D9C393"
-LAYOUT_REVISION = "48"
+LAYOUT_REVISION = "49"
 ENGLISH_AREAS = {
     "أمانة العاصمة": "Capital Secretariat", "صنعاء": "Sana'a", "عدن": "Aden",
     "أبين": "Abyan", "إب": "Ibb", "البيضاء": "Al Bayda", "الجوف": "Al Jawf",
@@ -47,9 +47,10 @@ def permit_sheet(p):
     is_return = s.get("kind") == "return"
     branch_area = s.get("branch_area") or s["branch"].removeprefix("فرع ").replace(" التجريبي", "")
     branch_en = ENGLISH_AREAS.get(branch_area, branch_area) + " Branch"
-    logo, logo_bytes, logo_size = header_logo(s.get("logo") or o.get("logo"))
+    identity = with_profile({"logo": s.get("logo") or o.get("logo")}, s.get("kind", "sale"))
+    logo, logo_bytes, logo_size = header_logo(identity.pop("logo"))
     return dict(
-        **profile(s.get("kind", "sale")),
+        **identity,
         logo=logo, logo_bytes=logo_bytes, logo_size=logo_size,
         office_email=o.get("email", ""), office_footer=o.get("footer", ""),
         warning=WARNING, branch_en=branch_en, branch_area=branch_area,

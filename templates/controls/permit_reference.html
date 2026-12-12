@@ -31,7 +31,7 @@ footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:
 <form method="post" action="{% if s.preview %}?branch={{ s.branch_id }}&amp;form={{ s.kind }}&amp;format=pdf{% else %}../pdf/{% endif %}">{% csrf_token %}<button type="submit">تنزيل PDF</button></form></div>
 <div class="viewport"><article class="paper">
 <header><div class="ar">الجمهورية اليمنية<br>{{ o.ministry }}<br>{{ o.name }}<br>{{ sheet.branch }}</div>
-<div class="demo">{% if sheet.logo %}<img src="{{ sheet.logo }}" alt="شعار الهوية المسجلة">{% else %}<b>DEMO</b>{% endif %}نموذج تجريبي</div>
+<div class="demo">{% if sheet.logo %}<img src="{{ sheet.logo }}" alt="{{ sheet.logo_label }}">{% else %}<b>DEMO</b>{% endif %}نموذج تجريبي</div>
 <div class="en">REPUBLIC OF YEMEN<br>Ministry of Health &amp; Population<br>Supreme Board of Drugs<br>&amp; Medical Appliances<br>{{ sheet.branch_en }}</div></header>
 <div class="warning" data-identity="{{ sheet.profile_identity }}">{{ sheet.warning }} • {{ sheet.profile_label }}</div>
 <div class="meta"><span>رقم التصريح: <bdi>{{ sheet.number }}</bdi></span><span>تاريخ التصريح: <bdi>{{ sheet.date }}</bdi></span></div>

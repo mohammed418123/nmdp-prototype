@@ -1,9 +1,11 @@
 """Distinct document letterhead profiles for the local training system.
 
-Only the existing authority image is available. A textual simulation
-identifier distinguishes republic-style documents, rather than inventing
-or copying an official emblem, signature, or stamp.
+The authority logo and the reference Republic emblem are independent
+assets. All resulting documents remain explicitly marked simulations;
+no signature or seal is generated.
 """
+from .identity import republic_symbol
+
 PROFILES = {
     "sale": ("تصاريح النقل", "republic"),
     "return": ("تصاريح رجوع البضاعة", "republic"),
@@ -32,4 +34,8 @@ def profile(kind):
 
 
 def with_profile(heading, kind):
-    return {**heading, **profile(kind)}
+    details = profile(kind)
+    logo = republic_symbol() if details["profile_identity"] == "republic" else heading.get("logo", "")
+    return {**heading, **details, "logo": logo,
+            "logo_label": "شعار الجمهورية" if details["profile_identity"] == "republic" else "شعار الهيئة"}
+

@@ -209,7 +209,7 @@ class Transport(DemoData):
         self.assertEqual(response.content, self.client.get(url + "pdf/").content)
         archive.refresh_from_db()
         self.assertEqual(bytes(archive.payload), old)
-        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd48").exists())
+        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd49").exists())
         p.refresh_from_db()
         self.assertEqual(p.number, original_number)
         self.assertEqual(p.snapshot, original_snapshot)
@@ -589,7 +589,13 @@ class BranchDefaults(DemoData):
         self.client.force_login(U("admin"))
         url = f"/controls/preview/?branch={branch.pk}&form=sale"
         result = self.client.get(url)
-        self.assertContains(result, office.logo)
+        from .identity import republic_symbol
+        self.assertTrue(republic_symbol())
+        self.assertContains(result, republic_symbol())
+        self.assertNotContains(result, office.logo)
+        authority = self.client.get(url.replace("form=sale", "form=inspection"))
+        self.assertContains(authority, office.logo)
+        self.assertNotContains(authority, republic_symbol())
         self.assertContains(result, branch.name)
         self.assertContains(result, branch.phone)
         self.assertContains(result, office.email)

@@ -2,7 +2,7 @@
 {% block content %}
 <div class="noprint"><a href="?branch={{ b.pk }}">العودة للنماذج</a> <form method="post" action="?branch={{ b.pk }}&amp;form={{ request.GET.form }}&amp;format=pdf">{% csrf_token %}<button type="submit">تنزيل PDF</button></form></div>
 <article class="sheet card">
-<header>{% if h.logo %}<img src="{{ h.logo }}" width="70" alt="شعار الهيئة">{% endif %}
+<header>{% if h.logo %}<img src="{{ h.logo }}" width="70" alt="{{ h.logo_label|default:'شعار الهيئة' }}">{% endif %}
 <div>الجمهورية اليمنية<br>{{ h.ministry }}<br><strong>{{ h.name }}</strong><br>{{ b.name }}</div>{% if h.profile_label %}<div class="doc-profile" data-identity="{{ h.profile_identity }}">{{ h.profile_label }}<br>{{ h.profile_mark }}</div>{% endif %}</header>
 <p class="sample">معاينة تجريبية • غير صالحة للاعتماد</p>
 <h1>{{ title }}</h1>
