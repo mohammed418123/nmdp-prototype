@@ -1,0 +1,28 @@
+name: Yemen prototype regression tests
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths:
+      - 'apps/**'
+      - 'templates/**'
+      - 'config/**'
+      - 'static/**'
+      - 'requirements.txt'
+      - '.github/workflows/yemen-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --verbosity 2
