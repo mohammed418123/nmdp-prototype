@@ -422,3 +422,36 @@ class BranchDefaults(DemoData):
                 self.assertContains(response, "فرع عدن")
         for model in (Permit, Serial, BranchMessage):
             self.assertFalse(model.objects.exists())
+
+    def test_all_previews_export_valid_pdf(self):
+        from .previews import TITLES
+        from .demo_setup import configure_demo
+        configure_demo()
+        self.client.force_login(U("admin"))
+        branch = Branch.objects.first()
+        for kind in TITLES:
+            with self.subTest(kind=kind):
+                response = self.client.get("/controls/preview/", dict(branch=branch.pk, form=kind, format="pdf"))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Content-Type"], "application/pdf")
+                self.assertTrue(response.content.startswith(b"%PDF-"))
+                self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
+                self.assertEqual(int(response["Content-Length"]), len(response.content))
+
+    def test_android_pdf_save_is_explicit_and_authorized(self):
+        from unittest.mock import patch
+        self.client.force_login(U("admin"))
+        branch = Branch.objects.first()
+        url = f"/controls/preview/?branch={branch.pk}&form=sale&format=pdf"
+        with patch("apps.controls.pdf_output.android_available", return_value=True), patch("apps.controls.pdf_output.save_to_downloads") as save:
+            self.assertContains(self.client.get(url), "حفظ ملف PDF")
+            save.assert_not_called()
+            result = self.client.post(url)
+            self.assertContains(result, "تم حفظ ملف PDF")
+            save.assert_called_once()
+            data, name = save.call_args.args
+            self.assertTrue(data.startswith(b"%PDF-"))
+            self.assertTrue(name.endswith(".pdf"))
+            self.client.force_login(U("reception"))
+            self.assertEqual(self.client.post(url).status_code, 403)
+            self.assertEqual(save.call_count, 1)

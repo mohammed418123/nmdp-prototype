@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card" dir="rtl">
+{% if saved %}
+<h1>تم حفظ ملف PDF</h1>
+<p>افتح تطبيق ملفاتي ← التنزيلات ← NMDP.</p><p><bdi>{{ filename }}</bdi></p>
+{% elif failed %}
+<h1>تعذر حفظ الملف</h1><p>لم يتم حفظ الملف. تأكد من توفر مساحة في الهاتف ثم أعد المحاولة.</p>
+{% else %}
+<h1>حفظ ملف PDF</h1><p>سيحفظ المستند في مجلد التنزيلات / NMDP.</p>
+<form method="post">{% csrf_token %}<button type="submit">حفظ PDF</button></form>
+{% endif %}
+<p><a class="btn" href="{{ back }}">العودة إلى المستند</a></p>
+</section>
+{% endblock %}

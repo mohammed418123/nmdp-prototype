@@ -1,5 +1,6 @@
 """Read-only preview documents. No numbers or transactions are persisted."""
 from datetime import timedelta
+from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.forms.models import model_to_dict
@@ -9,6 +10,7 @@ from django.utils import timezone
 from apps.workflow.models import Certificate
 from .branches import letterhead
 from .documents import generate
+from .pdf_output import example_pdf, memo_pdf, pdf_response, table
 from .models import Branch, Checklist, Office, Permit
 from .studio import current
 
@@ -34,6 +36,9 @@ def preview(request):
         return render(request,"controls/gallery.html",dict(branches=branches,b=b,groups=GROUPS))
     if not b or kind not in TITLES:
         raise Http404
+    pdf = request.GET.get("format") == "pdf"
+    back = request.path + "?" + urlencode({"branch": b.pk, "form": kind})
+    filename = f"preview-{b.code}-{kind}.pdf"
     today = timezone.localdate()
     other = branches.exclude(area=b.area).first()
     area = b.area.name
@@ -56,11 +61,16 @@ def preview(request):
         permit=Permit(number=number,branch=b,snapshot=snapshot,kind=kind,cartons=5,loose=2,
             driver="سائق تجريبي",plate="DEMO-12",vehicle="مركبة نقل",date=today,
             invoice="RET-48" if back else "INV-120",memo="M-08",expires=today+timedelta(days=3))
-        content,mime=generate(permit,"print")
+        if pdf:
+            content, _ = generate(permit, "pdf")
+            return pdf_response(request, content, filename, back)
+        content,mime=generate(permit,"print",request=request)
         return HttpResponse(content,content_type=mime)
     if kind in ("letter","note"):
         item=dict(pk="DEMO",created=timezone.now(),recipient=other if kind=="letter" else None,
             subject=TITLES[kind],body="يرجى متابعة بيانات الشحنة وإرفاق نتيجة المراجعة بملف الطلب.",author=request.user)
+        if pdf:
+            return pdf_response(request, memo_pdf(item,h), filename, back)
         return render(request,"controls/memo.html",dict(item=item,h=h,preview=True,b=b))
     schema = Checklist.objects.filter(active=True,site_kind="agent",visit_kind="routine").first()
     product="صنف تجريبي أ"
@@ -80,5 +90,9 @@ def preview(request):
       "release":[("المستورد",company),("رقم الشحنة","DEMO-303"),("التشغيلة","A-01"),("مرجع الفحص","LAB-08")],
     }
     questions = schema.questions.splitlines() if schema and kind=="inspection" else []
+    if pdf:
+        fields = [("الرقم", f"{b.code}/{kind.upper()}/DEMO"), ("التاريخ", today)] + documents[kind]
+        extra = [table(["البند", "النتيجة"], [(q, "للمتابعة" if i == len(questions)-1 else "مطابق") for i,q in enumerate(questions)])] if questions else []
+        return pdf_response(request, example_pdf(h, TITLES[kind], fields, extra), filename, back)
     return render(request,"controls/example.html",dict(b=b,h=h,title=TITLES[kind],today=today,
         number=f"{b.code}/{kind.upper()}/DEMO",items=documents[kind],questions=questions))

@@ -84,7 +84,7 @@ def branch_operations(request):
         ),
         senders=senders,
     )
-    if request.method == "POST":
+    if request.method == "POST" and not (request.GET.get("letter") and request.GET.get("format") == "pdf"):
         action = request.POST.get("action")
         if action in ("close", "open"):
             if not admin:
@@ -171,11 +171,12 @@ def branch_operations(request):
         mailbox = mailbox.filter(Q(sender__in=branches) | Q(recipient__in=branches))
     if request.GET.get("letter"):
         item = get_object_or_404(mailbox, pk=request.GET["letter"])
-        return render(
-            request,
-            "controls/memo.html",
-            dict(item=item, h=item.heading or letterhead(item.sender)),
-        )
+        heading = item.heading or letterhead(item.sender)
+        if request.GET.get("format") == "pdf":
+            from .pdf_output import memo_pdf, pdf_response
+            from django.urls import reverse
+            return pdf_response(request, memo_pdf(item, heading), f"memo-{item.pk}.pdf", reverse("branch_operations") + f"?letter={item.pk}")
+        return render(request, "controls/memo.html", dict(item=item, h=heading))
     from django.core.paginator import Paginator
 
     page = Paginator(mailbox, 25).get_page(request.GET.get("page"))

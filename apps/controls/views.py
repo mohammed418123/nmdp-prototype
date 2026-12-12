@@ -247,7 +247,7 @@ def download(request, pk, fmt):
     from .documents import generate
 
     if fmt == "print":
-        html, mime = generate(p, fmt)
+        html, mime = generate(p, fmt, request=request)
         audit(request.user, "معاينة طباعة تصريح نقل", p, p.number)
         return HttpResponse(
             html, content_type=mime, headers={"Cache-Control": "private, no-store"}
@@ -280,6 +280,10 @@ def download(request, pk, fmt):
     if sha256(content).hexdigest() != cached.digest:
         return HttpResponse("تعذّر التحقق من سلامة المستند المحفوظ", status=409)
     audit(request.user, "تنزيل تصريح نقل", p, fmt)
+    if fmt == "pdf":
+        from .pdf_output import pdf_response
+        from django.urls import reverse
+        return pdf_response(request, content, f"transport-{pk}.pdf", reverse("permit", args=[pk]))
     result = HttpResponse(content, content_type=mime)
     result["Content-Disposition"] = f'attachment; filename="transport-{pk}.{fmt}"'
     result["Cache-Control"] = "private, no-store"

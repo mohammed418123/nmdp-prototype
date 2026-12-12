@@ -4,7 +4,7 @@ import qrcode
 from django.template.loader import render_to_string
 
 
-def generate(p, fmt):
+def generate(p, fmt, request=None):
     s = p.snapshot
     o = s["office"]
     rows = s["rows"]
@@ -13,7 +13,7 @@ def generate(p, fmt):
         from qrcode.image.svg import SvgPathImage
 
         qrcode.make(s["url"], image_factory=SvgPathImage).save(qr)
-    else:
+    elif fmt == "docx":
         qrcode.make(s["url"]).save(qr, format="PNG")
     is_return = s.get("kind", "sale") == "return"
     title = "تصريح رجوع بضاعة إلى الشركة" if is_return else "تصريح نقل الأدوية والمستلزمات الطبية"
@@ -62,7 +62,10 @@ def generate(p, fmt):
         ]
         if x
     )
-    if fmt in ("pdf", "print"):
+    if fmt == "pdf":
+        from .pdf_output import permit_pdf
+        return permit_pdf(s, o, title, info, head, rows, footer, p.number), "application/pdf"
+    if fmt == "print":
 
         html = render_to_string(
             "controls/print.html",
@@ -79,12 +82,9 @@ def generate(p, fmt):
                 qr=base64.b64encode(qr.getvalue()).decode(),
                 interactive=fmt == "print",
             ),
+            request=request,
         )
-        if fmt == "print":
-            return html, "text/html; charset=utf-8"
-        from weasyprint import HTML
-
-        return HTML(string=html).write_pdf(), "application/pdf"
+        return html, "text/html; charset=utf-8"
     from docx import Document
     from docx.shared import Cm, Pt
     from docx.oxml import OxmlElement
