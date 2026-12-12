@@ -1,0 +1,24 @@
+name: Direct download for verified Android trial 34
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/download-transport-34.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NMDP-Trial-34
+          run-id: 48963357672
+          github-token: ${{ github.token }}
+      - name: Verify and publish original APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo 'b86de3ac80df5f2dcd0e253ffabf6edde86cbea806cc3cd02201a0fcbcf870ea  NMDP.apk' | sha256sum -c -
+          gh release create transport-34 NMDP.apk --target b54837ce9cda8ede4113bf211fb598a838bb8b6e --prerelease --title 'NMDP Transport 34 • Android' --notes 'نسخة تجريبية مستقلة ببيانات وهمية. لاستخدام الاختبار فقط. لا تتضمن قناة تحديث مفعلة.'
