@@ -173,7 +173,8 @@ def edit(request, pk=None):
         for key in ("original_invoice","return_reason"):
             data[key] = ""
     f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
-    lines = Lines(request.POST or None, initial=p.lines or example_lines)
+    # Bound formsets must use the submitted line values, not compare extras against stale initial values.
+    lines = Lines(request.POST or None, initial=(p.lines or example_lines) if request.method != "POST" else None)
     if "preview" in request.POST:
         from .imports import parse
 
