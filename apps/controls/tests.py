@@ -551,3 +551,16 @@ class BranchDefaults(DemoData):
             self.client.force_login(U("reception"))
             self.assertEqual(self.client.post(url).status_code, 403)
             self.assertEqual(save.call_count, 1)
+
+    def test_android_save_error_explains_stage_and_retry(self):
+        from unittest.mock import patch
+        from .pdf_output import AndroidSaveError
+        self.client.force_login(U("admin"))
+        branch = Branch.objects.first()
+        url = f"/controls/preview/?branch={branch.pk}&form=sale&format=pdf"
+        with patch("apps.controls.pdf_output.android_available", return_value=True), patch("apps.controls.pdf_output.save_to_downloads", side_effect=AndroidSaveError("كتابة بيانات PDF", OSError("test"))):
+            response = self.client.post(url)
+            self.assertContains(response, "كتابة بيانات PDF", status_code=503)
+            self.assertContains(response, "إعادة محاولة الحفظ", status_code=503)
+            self.assertNotContains(response, "تأكد من توفر مساحة", status_code=503)
+            self.assertEqual(response["Cache-Control"], "private, no-store")

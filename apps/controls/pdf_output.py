@@ -7,8 +7,6 @@ import base64
 import logging
 import os
 import re
-import tempfile
-from pathlib import Path
 
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -92,55 +90,91 @@ def android_available():
         return False
 
 
-def save_to_downloads(data, filename):
-    """Atomic public Download/NMDP entry via scoped storage; no broad permissions."""
-    from java import jclass
-    from java import jint
-    from django.conf import settings
+class AndroidSaveError(OSError):
+    def __init__(self, stage, cause):
+        self.stage = stage
+        self.error_kind = type(cause).__name__
+        super().__init__(stage)
 
-    # Use the application context, not a new Activity or unauthenticated URL.
-    context = jclass("org.beeware.android.MainActivity").singletonThis.getApplicationContext()
-    resolver = context.getContentResolver()
-    values = jclass("android.content.ContentValues")()
-    values.put("_display_name", filename)
-    values.put("mime_type", "application/pdf")
-    values.put("relative_path", "Download/NMDP")
-    values.put("is_pending", jclass("java.lang.Integer").valueOf(jint(1)))
-    collection = jclass("android.provider.MediaStore$Downloads").getContentUri("external_primary")
-    uri = None
-    temporary = None
+
+def _download_name(resolver, uri, fallback):
+    cursor = None
     try:
-        with tempfile.NamedTemporaryFile(dir=Path(settings.DATABASES["default"]["NAME"]).parent, delete=False) as f:
-            temporary = f.name
-            f.write(data)
+        cursor = resolver.query(uri, None, None, None, None)
+        if cursor is not None and cursor.moveToFirst():
+            index = cursor.getColumnIndex("_display_name")
+            if index >= 0:
+                return str(cursor.getString(index)) or fallback
+    except Exception:
+        log.warning("Could not read actual Android download name")
+    finally:
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+    return fallback
+
+
+def save_to_downloads(data, filename):
+    """Write authenticated PDF bytes to the Android MediaStore via its owned fd.
+
+    String ContentValues avoid ambiguous Java numeric overloads in Chaquopy.
+    A duplicated descriptor lets Python write bytes directly, without a Java
+    temporary file, boxed integers, or FileUtils.copy overload resolution.
+    """
+    from java import jclass
+    uri = resolver = None
+    stage = "اتصال بنظام حفظ أندرويد"
+    try:
+        activity = jclass("org.beeware.android.MainActivity").singletonThis
+        if activity is None:
+            raise OSError("Activity unavailable")
+        context = activity.getApplicationContext()
+        resolver = context.getContentResolver()
+        stage = "تهيئة بيانات الملف"
+        values = jclass("android.content.ContentValues")()
+        # MediaStore converts string values for numeric columns via getAsInteger.
+        values.put("_display_name", str(filename))
+        values.put("mime_type", "application/pdf")
+        values.put("relative_path", "Download/NMDP/")
+        values.put("is_pending", "1")
+        stage = "إنشاء ملف في التنزيلات"
+        collection = jclass("android.provider.MediaStore$Downloads").getContentUri("external_primary")
         uri = resolver.insert(collection, values)
         if uri is None:
             raise OSError("Unable to create download")
-        source = jclass("java.io.FileInputStream")(temporary)
+        stage = "فتح ملف التنزيل للكتابة"
+        descriptor = resolver.openFileDescriptor(uri, "w")
+        if descriptor is None:
+            raise OSError("Unable to open download")
         try:
-            output = resolver.openOutputStream(uri, "w")
-            if output is None:
-                raise OSError("Unable to write download")
-            try:
-                count = jclass("android.os.FileUtils").copy(source, output)
-                if int(count) != len(data):
+            stage = "كتابة بيانات PDF"
+            # Android retains ownership of the original descriptor.
+            with os.fdopen(os.dup(int(descriptor.getFd())), "wb") as target:
+                if target.write(data) != len(data):
                     raise OSError("Incomplete write")
-            finally:
-                output.close()
+                target.flush()
+                if os.fstat(target.fileno()).st_size != len(data):
+                    raise OSError("Unexpected file size")
         finally:
-            source.close()
-        values.clear()
-        values.put("is_pending", jclass("java.lang.Integer").valueOf(jint(0)))
-        if resolver.update(uri, values, None, None) != 1:
+            descriptor.close()
+        stage = "إظهار الملف في التنزيلات"
+        published = jclass("android.content.ContentValues")()
+        published.put("is_pending", "0")
+        if resolver.update(uri, published, None, None) != 1:
             raise OSError("Unable to finalize download")
-        saved_uri = uri
+        result = {"uri": str(uri.toString()), "filename": _download_name(resolver, uri, filename)}
         uri = None
-        return str(saved_uri.toString())
+        return result
+    except Exception as exc:
+        raise AndroidSaveError(stage, exc) from exc
     finally:
-        if uri is not None:
-            resolver.delete(uri, None, None)
-        if temporary:
-            Path(temporary).unlink(missing_ok=True)
+        if uri is not None and resolver is not None:
+            try:
+                resolver.delete(uri, None, None)
+            except Exception:
+                log.warning("Could not remove incomplete Android download", exc_info=True)
 
 
 def pdf_response(request, data, filename, back):
@@ -155,11 +189,17 @@ def pdf_response(request, data, filename, back):
         if request.method != "POST":
             return render(request, "controls/pdf_saved.html", dict(back=back, filename=filename, confirm=True))
         try:
-            save_to_downloads(data, filename)
-        except Exception:
+            saved = save_to_downloads(data, filename)
+        except Exception as exc:
             log.exception("Android PDF save failed")
-            return render(request, "controls/pdf_saved.html", dict(back=back, filename=filename, failed=True), status=503)
-        response = render(request, "controls/pdf_saved.html", dict(back=back, filename=filename, saved=True))
+            response = render(request, "controls/pdf_saved.html", dict(
+                back=back, filename=filename, failed=True,
+                error_stage=getattr(exc, "stage", "الاتصال بخدمة حفظ الملفات"),
+                error_kind=getattr(exc, "error_kind", type(exc).__name__)), status=503)
+            response["Cache-Control"] = "private, no-store"
+            return response
+        actual_name = saved.get("filename", filename) if isinstance(saved, dict) else filename
+        response = render(request, "controls/pdf_saved.html", dict(back=back, filename=actual_name, saved=True))
     else:
         response = HttpResponse(data, content_type="application/pdf")
         response["Content-Disposition"] = content_disposition_header(True, filename)
