@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.core.models import audit
 from .models import Branch, BranchMessage, Office
+from .header_profiles import with_profile
 
 
 def letterhead(branch):
@@ -185,7 +186,7 @@ def branch_operations(request):
         mailbox = mailbox.filter(Q(sender__in=branches) | Q(recipient__in=branches))
     if request.GET.get("letter"):
         item = get_object_or_404(mailbox, pk=request.GET["letter"])
-        heading = item.heading or letterhead(item.sender)
+        heading = with_profile(item.heading or letterhead(item.sender), "letter" if item.recipient_id else "note")
         if request.GET.get("format") == "pdf":
             from .pdf_output import memo_pdf, pdf_response
             from django.urls import reverse

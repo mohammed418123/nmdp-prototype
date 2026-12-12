@@ -4,8 +4,8 @@
 <style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}body{margin:0;background:#f1e9d7;color:#171717;font-family:Arial,Tahoma,sans-serif;font-size:13px}
-.actions{display:flex;justify-content:center;gap:12px;align-items:center;padding:12px;position:sticky;top:0;background:#e8ebed;z-index:5}
-.actions a,.actions button{padding:12px 18px;text-decoration:none;border:0;background:#28241e;color:#fff;border-radius:8px;font-size:15px}
+.actions{display:flex;justify-content:center;gap:12px;align-items:center;padding:12px;position:sticky;top:0;background:#f1e9d7;z-index:5}
+.actions a,.actions button{padding:12px 18px;text-decoration:none;border:0;background:#455c25;color:#fff;border-radius:8px;font-size:15px}
 .paper{position:relative;margin:0 auto 12px;width:210mm;min-height:297mm;padding:9mm 13mm;display:flex;flex-direction:column;background:#{{ sheet.paper_color }};box-shadow:0 2px 12px #0002;isolation:isolate}
 .paper::before{content:"نموذج تجريبي غير صالح";position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-38deg);font-size:44px;font-weight:bold;white-space:nowrap;color:#d9c393;z-index:-1}
 header{display:grid;grid-template-columns:3fr 1.5fr 3fr;align-items:center;gap:5px;padding:2mm 0 7mm;border-bottom:4px double #222;text-align:center;font-weight:bold;line-height:1.6}
@@ -33,7 +33,7 @@ footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:
 <header><div class="ar">الجمهورية اليمنية<br>{{ o.ministry }}<br>{{ o.name }}<br>{{ sheet.branch }}</div>
 <div class="demo">{% if sheet.logo %}<img src="{{ sheet.logo }}" alt="شعار الهوية المسجلة">{% else %}<b>DEMO</b>{% endif %}نموذج تجريبي</div>
 <div class="en">REPUBLIC OF YEMEN<br>Ministry of Health &amp; Population<br>Supreme Board of Drugs<br>&amp; Medical Appliances<br>{{ sheet.branch_en }}</div></header>
-<div class="warning">{{ sheet.warning }}</div>
+<div class="warning" data-identity="{{ sheet.profile_identity }}">{{ sheet.warning }} • {{ sheet.profile_label }}</div>
 <div class="meta"><span>رقم التصريح: <bdi>{{ sheet.number }}</bdi></span><span>تاريخ التصريح: <bdi>{{ sheet.date }}</bdi></span></div>
 <div class="addresses">{% for name in sheet.addressees %}{{ name }}<br>{% endfor %}</div>
 <div class="greeting">بعد التحية</div><h1>{{ sheet.title }}</h1>

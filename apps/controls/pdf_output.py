@@ -47,7 +47,7 @@ def layout_pdf(heading, title, fields, footer="", extra=(), qr=None, logo=None):
         body += [{"type": "image", "data": qr_png(qr, scale=5, border=4), "width_mm": 24, "height_mm": 24, "align": "center"},
                  para("رمز التحقق", align="center", size=8)]
     body.extend(extra)
-    return render_pdf({"page": {"size": "A4", "rtl": True, "font_size": 11, "color": "155440",
+    return render_pdf({"page": {"size": "A4", "rtl": True, "font_size": 11, "color": "455c25",
                                 "margins_mm": [14, 14, 14, 14], "page_numbers": True},
                        "header": header, "body": body,
                        "footer": [{"type": "rule"}, para(footer, align="center", size=8)]})
@@ -63,7 +63,7 @@ def permit_pdf(s, o, title, info, head, rows, footer, number):
 
 def example_pdf(h, title, fields, extra=()):
     footer = " • ".join(str(h.get(k) or "") for k in ("location", "direct", "address", "phone", "email", "footer"))
-    return layout_pdf([h.get("ministry"), h.get("name"), h.get("branch")],
+    return layout_pdf([h.get("ministry"), h.get("name"), h.get("branch"), h.get("profile_label"), h.get("profile_mark")],
                       title, fields, footer, extra, logo=h.get("logo"))
 
 

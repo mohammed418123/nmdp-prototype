@@ -2,12 +2,13 @@
 import base64
 from .pdf_engine.pdf import render_pdf, _image_info
 from .pdf_engine.png import qr_png
+from .header_profiles import profile
 
 WARNING = "نموذج تجريبي - غير صالح للاستخدام الرسمي"
 PAPER_COLOR = "FBE7B0"
 INK_COLOR = "171717"
 WATERMARK_COLOR = "D9C393"
-LAYOUT_REVISION = "47"
+LAYOUT_REVISION = "48"
 ENGLISH_AREAS = {
     "أمانة العاصمة": "Capital Secretariat", "صنعاء": "Sana'a", "عدن": "Aden",
     "أبين": "Abyan", "إب": "Ibb", "البيضاء": "Al Bayda", "الجوف": "Al Jawf",
@@ -48,6 +49,7 @@ def permit_sheet(p):
     branch_en = ENGLISH_AREAS.get(branch_area, branch_area) + " Branch"
     logo, logo_bytes, logo_size = header_logo(s.get("logo") or o.get("logo"))
     return dict(
+        **profile(s.get("kind", "sale")),
         logo=logo, logo_bytes=logo_bytes, logo_size=logo_size,
         office_email=o.get("email", ""), office_footer=o.get("footer", ""),
         warning=WARNING, branch_en=branch_en, branch_area=branch_area,
@@ -97,7 +99,7 @@ def pdf(p, sheet):
     if d["logo_bytes"]:
         w, h = d["logo_size"]
         center.append(dict(type="image", data=d["logo_bytes"], width_mm=w, height_mm=h, align="center"))
-    center.append(para("نموذج تجريبي", 11, True, "center", INK_COLOR))
+    center.append(para("نموذج تجريبي", 10, True, "center", INK_COLOR))
     if not d["logo_bytes"]:
         center.insert(0, para("DEMO", 20, True, "center", INK_COLOR))
     header=[row([
@@ -111,7 +113,7 @@ def pdf(p, sheet):
          para(d["branch_en"], 10, True, "center")],
     ], [3,1.5,3]),
     dict(type="rule", color=INK_COLOR, thickness=0.7, double=True)]
-    body=[para(d["warning"], 11, True, "center", INK_COLOR),
+    body=[para(d["warning"] + " • " + d["profile_label"], 10, True, "center", INK_COLOR),
         row([[para("رقم التصريح: "+d["number"],10,True)], [para("تاريخ التصريح: "+d["date"],10,True,"left")]], [1.5,1]),
         row([[para("\n".join(d["addressees"]),11,True)]], [1]),
         para("بعد التحية",10,False,"center"),

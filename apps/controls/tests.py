@@ -209,7 +209,7 @@ class Transport(DemoData):
         self.assertEqual(response.content, self.client.get(url + "pdf/").content)
         archive.refresh_from_db()
         self.assertEqual(bytes(archive.payload), old)
-        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd47").exists())
+        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd48").exists())
         p.refresh_from_db()
         self.assertEqual(p.number, original_number)
         self.assertEqual(p.snapshot, original_snapshot)
@@ -599,6 +599,19 @@ class BranchDefaults(DemoData):
         self.assertGreaterEqual(pdf_result.content.count(b"/Subtype /Image"), 2)
         self.assertEqual(header_logo("data:image/png;base64,invalid"), ("", None, None))
 
+    def test_document_header_profiles(self):
+        from .header_profiles import profile
+        from .previews import TITLES
+        self.assertEqual(profile("sale")["profile_identity"], "republic")
+        self.assertEqual(profile("inspection")["profile_identity"], "authority")
+        self.assertEqual(len({profile(kind)["profile_label"] for kind in TITLES}), len(TITLES))
+        self.client.force_login(U("admin"))
+        branch = Branch.objects.first()
+        for kind in ("inspection", "license", "sale", "return", "letter"):
+            with self.subTest(kind=kind):
+                result = self.client.get("/controls/preview/", dict(branch=branch.pk, form=kind))
+                self.assertContains(result, profile(kind)["profile_label"])
+    
     def test_reference_permit_preview_matches_grouped_layout(self):
         from .demo_setup import configure_demo
         configure_demo()

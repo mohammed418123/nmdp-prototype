@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from apps.workflow.models import Certificate
 from .branches import letterhead
+from .header_profiles import with_profile
 from .documents import generate
 from .pdf_output import example_pdf, memo_pdf, pdf_response, table, document_filename, permit_filename
 from .models import Branch, Checklist, Office, Permit
@@ -46,7 +47,7 @@ def preview(request):
     client = "صيدلية الشفاء • تجريبي"
     number = f"{b.prefix}/{b.code}/{today.year}/DEMO"
     filename = document_filename(TITLES[kind] + " تجريبي", company if kind in ("request", "sale", "return", "arrival", "license", "import") else b.name, number)
-    h = letterhead(b)
+    h = with_profile(letterhead(b), kind)
     if kind in ("sale","return"):
         is_return = kind=="return"
         o = Office.objects.filter(pk=1).first() or Office()
