@@ -72,7 +72,14 @@ class PermitFlow(DemoData):
         self.assertIn("المستند صحيح وساري", pub)
         self.assertNotIn("INV-T1", pub)
         # المنشأة تنزل PDF ولا تنزل Word
-        self.assertEqual(c.get(f"/permits/{p.pk}/file.pdf").status_code, 200)
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"NMDP_ANDROID": "1"}):
+            download = c.get(f"/permits/{p.pk}/file.pdf")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download["Content-Type"], "application/pdf")
+        self.assertTrue(download["Content-Disposition"].startswith("attachment;"))
+        self.assertEqual(int(download["Content-Length"]), len(download.content))
+        self.assertEqual(download.content, bytes(d.pdf))
         self.assertEqual(c.get(f"/permits/{p.pk}/file.docx").status_code, 403)
         # المستند لا يعدل ولا يحذف
         d.pdf = b"x"
