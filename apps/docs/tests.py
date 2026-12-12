@@ -31,3 +31,17 @@ class Documents(DemoData):
         self.assertIn("document.number", names)
         filled = fill_docx_template(tpl, {"document": {"number": "TRN/1"}, "authority": {"name": "الهيئة"}, "items": []})
         self.assertNotIn(b"{{document.number}}", filled)
+
+    def test_android_pdf_is_downloadable(self):
+        from unittest.mock import patch
+        c = Client()
+        c.force_login(User.objects.get(username="admin"))
+        dt = DocType.objects.get(code="TRN")
+        with patch.dict("os.environ", {"NMDP_ANDROID": "1"}):
+            response = c.get(f"/documents/types/{dt.pk}/preview.pdf")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response["Content-Disposition"].startswith("attachment;"))
+        self.assertEqual(int(response["Content-Length"]), len(response.content))
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+        self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
