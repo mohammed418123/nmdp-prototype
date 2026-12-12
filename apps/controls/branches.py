@@ -86,6 +86,20 @@ def branch_operations(request):
     )
     if request.method == "POST" and not (request.GET.get("letter") and request.GET.get("format") == "pdf"):
         action = request.POST.get("action")
+        if action == "identity":
+            if not admin:
+                raise PermissionDenied
+            branch = get_object_or_404(Branch.objects.select_for_update(), pk=request.POST.get("branch"))
+            address = request.POST.get("address", "").strip()
+            phone = request.POST.get("phone", "").strip()
+            if not address or len(address) > 180 or len(phone) > 50:
+                messages.error(request, "تحقق من عنوان الفرع وهاتفه")
+            else:
+                branch.address, branch.phone = address, phone
+                branch.save(update_fields=["address", "phone"])
+                audit(user, "تعديل بيانات ترويسة الفرع", branch, "تحديث العنوان والهاتف للتصاريح الجديدة")
+                messages.success(request, "تم حفظ بيانات ترويسة الفرع للتصاريح الجديدة")
+            return redirect("branch_operations")
         if action in ("close", "open"):
             if not admin:
                 raise PermissionDenied

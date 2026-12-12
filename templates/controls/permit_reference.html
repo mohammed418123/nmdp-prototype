@@ -10,7 +10,7 @@
 .paper::before{content:"نموذج تجريبي غير صالح";position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-38deg);font-size:44px;font-weight:bold;white-space:nowrap;color:#d9c393;z-index:-1}
 header{display:grid;grid-template-columns:3fr 1.5fr 3fr;align-items:center;gap:5px;padding:2mm 0 7mm;border-bottom:4px double #222;text-align:center;font-weight:bold;line-height:1.6}
 header .en{font-size:11px;direction:ltr}header .ar{font-size:13px}
-.demo{color:#171717;font-weight:bold;text-align:center}.demo b{display:block;font-size:26px}
+.demo{color:#171717;font-weight:bold;text-align:center}.demo b{display:block;font-size:26px}.demo img{display:block;max-width:17mm;max-height:17mm;width:auto;height:auto;margin:0 auto 2px;object-fit:contain}
 .warning{font-weight:700;color:#171717;text-align:center;margin:5px 0 12px}
 .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:bold;font-size:12px;margin:0 0 8px}
 .addresses{font-weight:bold;line-height:1.6}.greeting{text-align:center;margin:9px 0}
@@ -31,7 +31,7 @@ footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:
 <form method="post" action="{% if s.preview %}?branch={{ s.branch_id }}&amp;form={{ s.kind }}&amp;format=pdf{% else %}../pdf/{% endif %}">{% csrf_token %}<button type="submit">تنزيل PDF</button></form></div>
 <div class="viewport"><article class="paper">
 <header><div class="ar">الجمهورية اليمنية<br>{{ o.ministry }}<br>{{ o.name }}<br>{{ sheet.branch }}</div>
-<div class="demo"><b>DEMO</b>نموذج تجريبي</div>
+<div class="demo">{% if sheet.logo %}<img src="{{ sheet.logo }}" alt="شعار الهوية المسجلة">{% else %}<b>DEMO</b>{% endif %}نموذج تجريبي</div>
 <div class="en">REPUBLIC OF YEMEN<br>Ministry of Health &amp; Population<br>Supreme Board of Drugs<br>&amp; Medical Appliances<br>{{ sheet.branch_en }}</div></header>
 <div class="warning">{{ sheet.warning }}</div>
 <div class="meta"><span>رقم التصريح: <bdi>{{ sheet.number }}</bdi></span><span>تاريخ التصريح: <bdi>{{ sheet.date }}</bdi></span></div>
@@ -49,5 +49,5 @@ footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:
 </tbody></table>
 <div class="closing">{{ sheet.conclusion }}</div><div class="thanks">مع جزيل الشكر والتقدير</div>
 <div class="approval"><div class="notes"><b>ملاحظات:</b>{% for note in sheet.notes %}<p>• {{ note }}</p>{% endfor %}</div><div class="empty-stamp">موضع اعتماد تجريبي<br>بدون توقيع أو ختم رسمي</div></div>
-<footer><div>{{ sheet.branch }}<br>{{ sheet.address }}{% if sheet.phone %}<br>هاتف: {{ sheet.phone }}{% endif %}</div><div class="qr"><img alt="رمز تجريبي" src="data:image/svg+xml;base64,{{ qr }}">رمز تجريبي فقط</div><div class="en">{{ sheet.city_en }}{% if sheet.phone %}<br>Phone: {{ sheet.phone }}{% endif %}<br>DEMO - NOT VALID</div></footer>
+<footer><div>{{ sheet.branch }}<br>{{ sheet.address }}{% if sheet.phone %}<br>هاتف: {{ sheet.phone }}{% endif %}</div><div class="qr"><img alt="رمز تجريبي" src="data:image/svg+xml;base64,{{ qr }}">رمز تجريبي فقط{% if sheet.office_email %}<br><bdi>{{ sheet.office_email }}</bdi>{% endif %}</div><div class="en">{{ sheet.city_en }}{% if sheet.phone %}<br>Phone: {{ sheet.phone }}{% endif %}<br>DEMO - NOT VALID</div>{% if sheet.office_footer %}<div style="grid-column:1/-1;text-align:center;font-size:10px">{{ sheet.office_footer }}</div>{% endif %}</footer>
 </article></div><script>function fitPaper(){const p=document.querySelector(".paper");p.style.zoom=Math.min(1,Math.max(.2,(window.innerWidth-8)/p.offsetWidth));}fitPaper();window.addEventListener("resize",fitPaper);window.addEventListener("beforeprint",()=>document.querySelector(".paper").style.zoom=1);window.addEventListener("afterprint",fitPaper);</script></body></html>

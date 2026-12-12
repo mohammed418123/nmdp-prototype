@@ -209,7 +209,7 @@ class Transport(DemoData):
         self.assertEqual(response.content, self.client.get(url + "pdf/").content)
         archive.refresh_from_db()
         self.assertEqual(bytes(archive.payload), old)
-        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd45").exists())
+        self.assertTrue(Copy.objects.filter(permit=p, fmt="pd47").exists())
         p.refresh_from_db()
         self.assertEqual(p.number, original_number)
         self.assertEqual(p.snapshot, original_snapshot)
@@ -567,6 +567,37 @@ class BranchDefaults(DemoData):
                 self.assertTrue(response.content.startswith(b"%PDF-"))
                 self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
                 self.assertEqual(int(response["Content-Length"]), len(response.content))
+
+    def test_permit_uses_configured_identity_and_branch_contact(self):
+        from io import BytesIO
+        import base64
+        import qrcode
+        from .permit_layout import permit_sheet, pdf, header_logo
+        from .models import Office, Branch
+        from .demo_setup import configure_demo
+        configure_demo()
+        office, _ = Office.objects.get_or_create(pk=1)
+        image = BytesIO()
+        qrcode.make("DEMO LOGO TEST").save(image, format="PNG")
+        office.logo = "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()
+        office.email = "demo@example.invalid"
+        office.save()
+        branch = Branch.objects.first()
+        branch.phone = "DEMO-123"
+        branch.address = "عنوان الفرع التجريبي"
+        branch.save()
+        self.client.force_login(U("admin"))
+        url = f"/controls/preview/?branch={branch.pk}&form=sale"
+        result = self.client.get(url)
+        self.assertContains(result, office.logo)
+        self.assertContains(result, branch.name)
+        self.assertContains(result, branch.phone)
+        self.assertContains(result, office.email)
+        self.assertContains(result, "غير صالح للاستخدام الرسمي")
+        pdf_result = self.client.get(url + "&format=pdf")
+        self.assertTrue(pdf_result.content.startswith(b"%PDF-"))
+        self.assertGreaterEqual(pdf_result.content.count(b"/Subtype /Image"), 2)
+        self.assertEqual(header_logo("data:image/png;base64,invalid"), ("", None, None))
 
     def test_reference_permit_preview_matches_grouped_layout(self):
         from .demo_setup import configure_demo

@@ -1,12 +1,13 @@
 """A4 reference-inspired training layout. Never reuse an official seal or signature."""
-from .pdf_engine.pdf import render_pdf
+import base64
+from .pdf_engine.pdf import render_pdf, _image_info
 from .pdf_engine.png import qr_png
 
 WARNING = "نموذج تجريبي - غير صالح للاستخدام الرسمي"
 PAPER_COLOR = "FBE7B0"
 INK_COLOR = "171717"
 WATERMARK_COLOR = "D9C393"
-LAYOUT_REVISION = "45"
+LAYOUT_REVISION = "47"
 ENGLISH_AREAS = {
     "أمانة العاصمة": "Capital Secretariat", "صنعاء": "Sana'a", "عدن": "Aden",
     "أبين": "Abyan", "إب": "Ibb", "البيضاء": "Al Bayda", "الجوف": "Al Jawf",
@@ -18,6 +19,26 @@ ENGLISH_AREAS = {
 }
 
 
+def header_logo(value):
+    """Use the configured institutional logo, not an image of a signed permit."""
+    if not isinstance(value, str) or not value.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
+        return "", None, None
+    try:
+        data = base64.b64decode(value.split(",", 1)[1], validate=True)
+        if not data or len(data) > 1048576:
+            return "", None, None
+        info = _image_info(data)[0]
+        w, h = info["Width"], info["Height"]
+        if not (0 < w <= 4096 and 0 < h <= 4096):
+            return "", None, None
+        scale = 17 / max(w, h)
+        return value, data, (w * scale, h * scale)
+    except (ValueError, TypeError, KeyError, OSError, IndexError):
+        return "", None, None
+    except Exception:
+        return "", None, None
+
+
 def permit_sheet(p):
     s = p.snapshot
     o = s["office"]
@@ -25,7 +46,10 @@ def permit_sheet(p):
     is_return = s.get("kind") == "return"
     branch_area = s.get("branch_area") or s["branch"].removeprefix("فرع ").replace(" التجريبي", "")
     branch_en = ENGLISH_AREAS.get(branch_area, branch_area) + " Branch"
+    logo, logo_bytes, logo_size = header_logo(s.get("logo") or o.get("logo"))
     return dict(
+        logo=logo, logo_bytes=logo_bytes, logo_size=logo_size,
+        office_email=o.get("email", ""), office_footer=o.get("footer", ""),
         warning=WARNING, branch_en=branch_en, branch_area=branch_area,
         city_en=ENGLISH_AREAS.get(branch_area, branch_area), paper_color=PAPER_COLOR, layout_revision=LAYOUT_REVISION,
         title="الموضوع / تصريح رجوع بضاعة إلى الشركة" if is_return else "الموضوع / نقل الأدوية والمستلزمات الطبية",
@@ -68,12 +92,19 @@ def row(cells, widths=None, border=False, valign="top"):
 def pdf(p, sheet):
     d=sheet
     o=d["office"]
-    # Three-column letterhead and double rules; large demo marker replaces any official emblem.
+    # Use the saved identity in the central column; keep a prominent demo label.
+    center = []
+    if d["logo_bytes"]:
+        w, h = d["logo_size"]
+        center.append(dict(type="image", data=d["logo_bytes"], width_mm=w, height_mm=h, align="center"))
+    center.append(para("نموذج تجريبي", 11, True, "center", INK_COLOR))
+    if not d["logo_bytes"]:
+        center.insert(0, para("DEMO", 20, True, "center", INK_COLOR))
     header=[row([
         [para("الجمهورية اليمنية", 12, True, "center"),
          para(o["ministry"], 10, True, "center"), para(o["name"], 10, True, "center"),
          para(d["branch"], 11, True, "center")],
-        [para("DEMO", 20, True, "center", INK_COLOR), para("نموذج تجريبي", 10, True, "center", INK_COLOR)],
+        center,
         [para("REPUBLIC OF YEMEN", 10, True, "center"),
          para("Ministry of Health & Population", 9, True, "center"),
          para("Supreme Board of Drugs & Medical Appliances", 9, True, "center"),
@@ -107,7 +138,9 @@ def pdf(p, sheet):
     footer=[dict(type="rule",color=INK_COLOR,thickness=0.7,double=True),
         row([[para(d["branch"],10,True),para(d["address"],9),para("هاتف: "+d["phone"] if d["phone"] else "",9)],
              [dict(type="image",data=qr_png("DEMO ONLY | "+str(p.number),scale=4,border=2),width_mm=13,align="center"),
-              para("رمز تجريبي فقط",8,True,"center",INK_COLOR)],
+              para("رمز تجريبي فقط",8,True,"center",INK_COLOR),para(d["office_email"],8,False,"center")],
              [para(d["city_en"],10,True,"left"),para("Phone: "+d["phone"] if d["phone"] else "",9,False,"left"),para("DEMO - NOT VALID",9,True,"left",INK_COLOR)]], [2,1,2])]
+    if d["office_footer"]:
+        footer.append(para(d["office_footer"], 8, False, "center"))
     return render_pdf(dict(page=dict(size="A4",rtl=True,margins_mm=[9,13,9,13],font_size=10,
         page_numbers=False,color=INK_COLOR,background=PAPER_COLOR,watermark_color=WATERMARK_COLOR,watermark="نموذج تجريبي غير صالح"),header=header,body=body,footer=footer))

@@ -8,7 +8,7 @@
 <details class="branch-row" data-area="{{ b.name }} {{ b.area }}"><summary>{{ b.name }} <span {% if b.is_closed %}class="closed"{% endif %}>{% if b.is_closed %}مغلق{% else %}مفتوح{% endif %}</span></summary>
 <p>{{ b.address }} · <bdi>{{ b.prefix }}/{{ b.code }}</bdi></p>
 <p>{% if b.is_closed %}مغلق إداريًا منذ {{ b.closed_at|date:"Y/m/d H:i" }}<br>السبب: {{ b.closure_reason }}{% else %}مفتوح{% endif %}</p>
-{% if branch_admin %}<form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>سبب القرار</label><textarea name="reason" rows="2" maxlength="5000" required></textarea>
+{% if branch_admin %}<form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>عنوان ترويسة الفرع</label><input name="address" value="{{ b.address }}" maxlength="180" required><label>هاتف الفرع</label><input name="phone" value="{{ b.phone }}" maxlength="50"><button name="action" value="identity">حفظ بيانات الترويسة</button></form><form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>سبب القرار</label><textarea name="reason" rows="2" maxlength="5000" required></textarea>
 {% if b.is_closed %}<button name="action" value="open">إعادة فتح الفرع</button>{% else %}<button class="r" name="action" value="close">إغلاق الفرع</button>{% endif %}</form>{% endif %}
 </details>
 {% empty %}<p>لا توجد فروع ضمن نطاقك.</p>{% endfor %}</details>
