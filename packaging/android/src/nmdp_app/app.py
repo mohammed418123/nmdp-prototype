@@ -148,7 +148,7 @@ class NMDP(toga.App):
                 os.environ["NMDP_TEMPLATES_DIR"] = str(site / "templates")
                 os.environ["NMDP_STATIC_DIR"] = str(site / "static")
             from standalone import server
-            self.loop = loop
+            self.ui_loop = loop
             server.ACTIONS = {"restart": self.close_app, "download": self.download_full}
             server.prepare(self.paths.data)
             port = server.free_port()
@@ -209,14 +209,14 @@ class NMDP(toga.App):
                 jclass("org.beeware.android.MainActivity").singletonThis.finishAndRemoveTask()
             except Exception:
                 pass
-        self.loop.call_soon_threadsafe(finish)
+        self.ui_loop.call_soon_threadsafe(finish)
         threading.Timer(0.8, os._exit, (0,)).start()
 
     def download_full(self):
         """زر «نزّل التحديث»: يفتح رابط التطبيق الكامل في متصفح الهاتف."""
         url = getattr(self, "full_url", None)
         if url:
-            self.loop.call_soon_threadsafe(updater.open_in_browser, url)
+            self.ui_loop.call_soon_threadsafe(updater.open_in_browser, url)
 
 
 def main():
