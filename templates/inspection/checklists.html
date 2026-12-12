@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>نماذج التفتيش</h1><p class="sub">قوائم الفحص التي يملؤها المفتش. تختلف بنوع المنشأة ونوع الزيارة، وتعدّل من هنا دون تغيير البرنامج.</p></div>
+<a class="btn o" href="{% url 'inspection:visits' %}">تخطيط الزيارات</a></div>
+<table><tr><th>النموذج</th><th>المنشآت</th><th>الزيارات</th><th>البنود</th><th>الإصدار</th><th>الحالة</th></tr>
+{% for t in templates %}<tr><td><a href="{% url 'inspection:checklist' t.pk %}">{{ t.name }}</a></td><td>{{ t.est_kind_names }}</td>
+<td class="small">{% for k in t.visit_kinds %}{% for c, n in kinds.items %}{% if c == k %}{{ n }}{% if not forloop.parentloop.last %}، {% endif %}{% endif %}{% endfor %}{% empty %}كل الزيارات{% endfor %}</td>
+<td>{{ t.items.count }}</td><td>{{ t.version }}</td><td>{% if t.active %}<span class="tag ok">مفعل</span>{% else %}<span class="tag bad">موقوف</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا نماذج بعد.</td></tr>{% endfor %}</table>
+{% if can_edit %}<details class="card"><summary>نموذج جديد</summary><form method="post">{% csrf_token %}{% include "control/_form.html" %}<button>إنشاء</button></form></details>{% endif %}
+<p class="small mut">البنود لا تُصدر غرامة تلقائيًا. المخالفة المقترحة تظهر للمفتش عند عدم تحقق البند، ويقرر هو اختيارها.</p>
+{% endblock %}

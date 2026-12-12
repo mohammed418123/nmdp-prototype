@@ -224,7 +224,7 @@ LIVE_STATUS = {"TransportPermit": _permit_status}
 def verify(request, token):
     """صفحة التحقق العامة: بيانات محدودة غير حساسة. الموظف المسجل يرى رابطًا لصفحة التفاصيل الداخلية."""
     d = IssuedDocument.objects.select_related("doc_type").filter(token=token).first()
-    status, detail = "unknown", None
+    status, detail, status_name = "unknown", None, ""
     if d:
         detail = d.context.get("_public", {})
         status = "cancelled" if d.cancelled_at else detail.get("_status", "valid")
@@ -237,9 +237,9 @@ def verify(request, token):
             except Exception:  # noqa: BLE001 — صفحة التحقق لا تتعطل بسبب وحدة أخرى
                 got = None
             if got:
-                status = got[0]
-                detail = dict(detail, _status_name=got[1])
+                status, status_name = got
     staff_url = None
     if d and request.user.is_authenticated and hasattr(request.user, "profile") and not request.user.profile.is_facility_role:
         staff_url = d.context.get("_staff_url")
-    return render(request, "docs/verify.html", {"d": d, "status": status, "detail": detail, "staff_url": staff_url})
+    return render(request, "docs/verify.html", {"d": d, "status": status, "detail": detail, "staff_url": staff_url,
+                                                 "status_name": status_name})

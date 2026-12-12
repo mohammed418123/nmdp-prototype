@@ -141,6 +141,8 @@ ITEMS = {
     "permits": ("تصاريح نقل الأدوية", "permits:permits", "truck",
                 ("permits", "permit", "permit_new", "permit_items", "permit_doc", "vehicles"), _permits, "طلبات تصاريح تنتظر"),
     "permit_check": ("التحقق الميداني", "permits:permit_verify_staff", "qr", ("permit_verify_staff",), None, ""),
+    "insp_visits": ("زيارات التفتيش", "inspection:visits", "clip", ("visits",), None, ""),
+    "insp_forms": ("نماذج التفتيش", "inspection:checklists", "doc", ("checklists", "checklist"), None, ""),
     "documents": ("النماذج والمستندات", "docs:templates", "doc", ("templates", "doc_type", "preview", "issued", "issued_doc"), None, ""),
     "sys_home": ("لوحة الإدارة", "control:admin_home", "gear",
                  ("admin_home", "authority", "branches", "branch", "departments", "general", "setup", "backups"), None, ""),
@@ -174,9 +176,10 @@ STAFF_GROUPS = [
 ]
 
 # شاشات تظهر لمن يملك صلاحية عرض وحدتها، أيًا كان دوره (تُمنح من «الأدوار والصلاحيات»)
-PERM_ITEMS = {"permits": "permits", "permit_check": "permits", "documents": "documents", "sys_home": "settings",
+PERM_ITEMS = {"permits": "permits", "permit_check": "permits", "insp_visits": "inspection", "insp_forms": "inspection", "documents": "documents", "sys_home": "settings",
               "sys_users": "users", "sys_roles": "roles", "sys_ref": "refdata"}
-PERM_GROUP = {"permits": "الاستيراد والجودة", "permit_check": "الاستيراد والجودة"}
+PERM_GROUP = {"permits": "الاستيراد والجودة", "permit_check": "الاستيراد والجودة", "insp_visits": "الرقابة والإنفاذ",
+              "insp_forms": "الرقابة والإنفاذ"}
 
 # ما يظهر لكل دور، بترتيب الأهمية. أول أربع شاشات منها تذهب للشريط السفلي في الهاتف.
 ROLE_ITEMS = {
@@ -218,7 +221,7 @@ TAB_SHORT = {"inbox": "المهام", "committee": "اللجنة", "registry": "
              "complaints": "الشكاوى", "dashboard": "اللوحات", "audit": "التدقيق", "fac_home": "الرئيسية",
              "fac_new": "طلب جديد", "fac_move": "الحركة", "fac_stmt": "البيان", "check": "افحص عبوة", "verify": "تحقق",
              "permits": "التصاريح", "permit_check": "تحقق تصريح", "documents": "النماذج", "sys_home": "الإدارة",
-             "sys_users": "المستخدمون", "fac_permits": "التصاريح"}
+             "sys_users": "المستخدمون", "fac_permits": "التصاريح", "insp_visits": "الزيارات", "insp_forms": "نماذج التفتيش"}
 
 
 def _item(key, user, role, current, with_count=True):

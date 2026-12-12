@@ -2,16 +2,22 @@
 {% block content %}
 <div class="phone">
 <h1>{{ v.establishment.name }}</h1>
-<p class="sub">{{ v.get_kind_display }} · {{ v.establishment.get_kind_display }} · {{ v.establishment.governorate }}</p>
+<p class="sub">{{ v.visit_kind.name|default:v.get_kind_display }} · {{ v.establishment.get_kind_display }} · {{ v.establishment.governorate }}</p>
 {% if v.done_at %}<div class="card"><p>نُفذت الزيارة {{ v.done_at|date:"Y/m/d H:i" }}.</p>{% if v.violation %}<p class="small">{{ v.violation.article }}</p>{% endif %}</div>{% else %}
 <form method="post" class="card">{% csrf_token %}
-{% for i, item in items %}<label style="color:inherit;font-size:15px"><input type="checkbox" name="c{{ i }}" value="1"> {{ item }}</label>{% endfor %}
+{% if tpl %}<p class="small mut">{{ tpl.name }} · الإصدار {{ tpl.version }}{% if tpl.notes %} — {{ tpl.notes }}{% endif %}</p>
+{% for i, r in rows %}<label style="color:inherit;font-size:15px"><input type="checkbox" class="chk" name="c{{ i }}" value="1" data-rule="{{ r.rule_id|default:'' }}" data-title="{{ r.rule.title|default:'' }}"> {{ r.text }}{% if r.critical %} <span class="tag warn">جوهري</span>{% endif %}{% if r.legal_ref %} <span class="small mut">{{ r.legal_ref }}</span>{% endif %}</label>{% endfor %}
+<div id="sugg" class="msg warning" style="display:none"><b>مخالفات مقترحة للبنود غير المتحققة</b> (اقتراح فقط، اختر بنفسك إن ثبتت):<ul id="suggl"></ul></div>
+{% else %}{% for i, item in items %}<label style="color:inherit;font-size:15px"><input type="checkbox" name="c{{ i }}" value="1"> {{ item }}</label>{% endfor %}{% endif %}
 <label>الملاحظات</label><textarea name="findings"></textarea>
 <label>المخالفة من جدول اللائحة (إن وُجدت)</label><select name="rule" style="width:100%"><option value="">—</option>{% for r in rules %}<option value="{{ r.pk }}">{{ r.title }} — {{ r.amount_text }}</option>{% endfor %}</select>
 <label>عدد الأصناف (للبنود المحسوبة عن كل صنف)</label><input name="items" type="number" value="1" min="1">
 <label>قيمة البضاعة بالريال (للبنود المحسوبة نسبة)</label><input name="value" type="number">
 <p class="small mut">يحسب النظام الغرامة ويضاعفها عند التكرار، والبنود التي لها مهلة تصحيح لا تصدر غرامتها إلا بعد المتابعة.</p>
-<p><button>احفظ المحضر</button></p></form>{% endif %}
+<p><button>احفظ المحضر</button></p></form>
+<script>(function(){const b=[...document.querySelectorAll('.chk')];if(!b.length)return;const box=document.getElementById('sugg'),ul=document.getElementById('suggl'),sel=document.querySelector('select[name=rule]');
+function upd(){ul.innerHTML='';const seen={};b.filter(x=>!x.checked&&x.dataset.rule).forEach(x=>{if(seen[x.dataset.rule])return;seen[x.dataset.rule]=1;const li=document.createElement('li');const a=document.createElement('a');a.href='#';a.textContent=x.dataset.title;a.onclick=e=>{e.preventDefault();sel.value=x.dataset.rule};li.appendChild(a);ul.appendChild(li)});box.style.display=ul.children.length?'':'none'}
+b.forEach(x=>x.addEventListener('change',upd));upd()})();</script>{% endif %}
 <p><a class="btn o" href="{% url 'portal:seize' v.pk %}">حرّر محضر ضبط وحجز</a></p>
 </div>
 {% endblock %}

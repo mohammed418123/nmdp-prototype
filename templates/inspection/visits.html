@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>زيارات التفتيش</h1><p class="sub">تخطيط الزيارات بأنواعها وإسنادها للمفتشين ومتابعة ما أُنجز.</p></div>
+<a class="btn o" href="{% url 'inspection:checklists' %}">نماذج التفتيش</a></div>
+{% if can_plan %}<form method="post" class="card row">{% csrf_token %}
+<label>المنشأة <select name="establishment" required>{% for e in ests %}<option value="{{ e.pk }}">{{ e.name }}</option>{% endfor %}</select></label>
+<label>نوع الزيارة <select name="visit_kind" required>{% for k in kinds %}<option value="{{ k.pk }}">{{ k.name }}</option>{% endfor %}</select></label>
+<label>المفتش <select name="inspector" required>{% for u in inspectors %}<option value="{{ u.pk }}">{{ u.profile.full_name }}</option>{% endfor %}</select></label>
+<label>التاريخ <input type="date" name="planned_for" value="{{ today|date:'Y-m-d' }}"></label><button>تخطيط الزيارة</button></form>{% endif %}
+<div class="subnav"><a href="?" class="{% if not st %}on{% endif %}">الكل</a><a href="?st=open" class="{% if st == 'open' %}on{% endif %}">لم تُنجز</a><a href="?st=done" class="{% if st == 'done' %}on{% endif %}">أُنجزت</a></div>
+<table><tr><th>التاريخ</th><th>المنشأة</th><th>النوع</th><th>المفتش</th><th>الحالة</th></tr>
+{% for v in visits %}<tr><td>{{ v.planned_for|date:"Y/m/d" }}</td><td>{{ v.establishment.name }}</td><td>{{ v.visit_kind.name|default:v.get_kind_display }}</td>
+<td>{{ v.inspector.profile.full_name }}</td><td>{% if v.done_at %}<span class="tag ok">أُنجزت</span>{% if v.violation %} <span class="tag bad">مخالفة</span>{% endif %}{% else %}<span class="tag">مخططة</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا زيارات.</td></tr>{% endfor %}</table>
+{% endblock %}

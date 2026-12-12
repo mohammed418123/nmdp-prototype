@@ -40,6 +40,9 @@ class Command(BaseCommand):
             seed(get)
             seed_docs(django_apps.get_model("docs", "DocType"))
             self.build()
+            from apps.inspection.models import ChecklistItem, ChecklistTemplate
+            from apps.inspection.seed import seed as seed_insp
+            seed_insp(ChecklistTemplate, ChecklistItem, PenaltyRule)
             ensure_employees(get, User, Profile)
             self.permits_demo()
         self.stdout.write(self.style.SUCCESS("تم تحميل البيانات الوهمية. كلمة مرور كل الحسابات: " + PASSWORD))

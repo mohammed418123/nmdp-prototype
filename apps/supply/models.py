@@ -234,6 +234,9 @@ class InspectionVisit(models.Model):
     establishment = models.ForeignKey(Establishment, on_delete=models.PROTECT, related_name="visits")
     inspector = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="visits")
     kind = models.CharField(max_length=20, choices=Kind.choices)
+    # الأنواع التفصيلية الاثني عشر من «البيانات المرجعية» (زيارة ترخيص، حملة، متابعة سحب، فحص تخزين...)
+    visit_kind = models.ForeignKey("control.RefItem", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                   limit_choices_to={"category": "visit_kind"}, verbose_name="نوع الزيارة")
     planned_for = models.DateField()
     done_at = models.DateTimeField(null=True, blank=True)
     checklist = models.JSONField(default=dict, blank=True)

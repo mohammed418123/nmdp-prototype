@@ -13,6 +13,7 @@ urlpatterns = [
     path("system/", include("apps.control.urls")),
     path("documents/", include("apps.docs.urls")),
     path("permits/", include("apps.permits.urls")),
+    path("inspection/", include("apps.inspection.urls")),
     path("v/<str:token>", docs_views.verify, name="doc_verify"),
     path("", include("apps.portal.urls")),
 ]

@@ -596,16 +596,25 @@ def inspector(request):
 @login_required
 def visit(request, pk):
     v = get_object_or_404(InspectionVisit, pk=pk, inspector=request.user)
-    items = sup.INSPECTION_CHECKLIST.get(v.establishment.kind, sup.INSPECTION_CHECKLIST["pharmacy"])
+    from apps.inspection.models import ChecklistTemplate
+    tpl = ChecklistTemplate.for_visit(v.establishment.kind, v.visit_kind.code if v.visit_kind_id else "")
+    if tpl:
+        rows = list(tpl.items.filter(active=True).select_related("rule"))
+        items = [r.text for r in rows]
+    else:
+        rows, items = [], sup.INSPECTION_CHECKLIST.get(v.establishment.kind, sup.INSPECTION_CHECKLIST["pharmacy"])
     if request.method == "POST":
         f = request.POST
         checks = {i: f.get(f"c{n}") == "1" for n, i in enumerate(items)}
+        if tpl:
+            checks["_template"] = f"{tpl.name} (الإصدار {tpl.version})"
         rule = PenaltyRule.objects.filter(pk=f.get("rule") or 0).first()
         rule_guard(request, sup.complete_visit, v, request.user, checks, f.get("findings", ""), "", False, 0,
                    rule=rule, value=int(f.get("value") or 0) or None, items=max(1, int(f.get("items") or 1)),
                    ok="حُفظ المحضر ووصل للنظام المركزي.")
         return redirect("portal:inspector")
-    return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items)),
+    return render(request, "portal/visit.html", {"v": v, "items": list(enumerate(items)), "tpl": tpl,
+                                                 "rows": list(enumerate(rows)),
                                                  "rules": PenaltyRule.objects.order_by("regulation", "code")})
 
 

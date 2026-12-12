@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.control",
     "apps.docs",
     "apps.permits",
+    "apps.inspection",
 ]
 
 MIDDLEWARE = [
