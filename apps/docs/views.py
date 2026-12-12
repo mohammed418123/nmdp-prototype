@@ -1,5 +1,7 @@
 """إدارة النماذج والمستندات الرسمية، والمستندات الصادرة، وصفحة التحقق العامة."""
 
+import os
+
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse
@@ -162,7 +164,10 @@ def _file(data, name, inline=False):
     ctype = "application/pdf" if name.endswith(".pdf") else \
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     resp = HttpResponse(bytes(data), content_type=ctype)
-    resp["Content-Disposition"] = f'{"inline" if inline else "attachment"}; filename="{name}"'
+    from django.utils.http import content_disposition_header
+    resp["Content-Disposition"] = content_disposition_header(not inline or os.environ.get("NMDP_ANDROID") == "1", name)
+    resp["Content-Length"] = str(len(resp.content))
+    resp["Cache-Control"] = "private, no-store"
     return resp
 
 
