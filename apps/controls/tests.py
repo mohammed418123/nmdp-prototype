@@ -79,6 +79,18 @@ class Transport(DemoData):
         step(U("head"), p.pk, "مراجعة")
         return step(U("dg"), p.pk, "إصدار", expires=self.end)
 
+    def test_permit_workspace_scoped_filters_and_pagination(self):
+        p = self.submit()
+        result = self.client.get("/controls/", {"branch": self.branch.pk, "state": "مقدم", "q": p.invoice})
+        self.assertContains(result, p.invoice)
+        self.assertEqual(result.context["page"].paginator.count, 1)
+        self.assertEqual(result.context["selected_branch"], self.branch)
+        self.assertEqual(result.context["counts"]["مقدم"], 1)
+        filtered = self.client.get("/controls/", {"state": "ملغى"})
+        self.assertEqual(filtered.context["page"].paginator.count, 0)
+        self.assertContains(self.client.get("/controls/new/"), "entry-parties")
+        self.assertContains(self.client.get("/controls/new/"), "choice-search")
+
     def test_save_edit_submit_and_review(self):
         self.client.force_login(U("reception"))
         self.assertEqual(self.client.post("/controls/new/", dict(self.data, intent="save")).status_code, 302)

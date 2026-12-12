@@ -170,8 +170,16 @@ def home(request):
     g = grants(request.user)
     if not g.exists() and not request.user.is_superuser and not applicant_company(request.user):
         raise PermissionDenied
-    from django.db.models import Q
+    from django.db.models import Q, Count
+    from django.core.paginator import Paginator
+    from urllib.parse import urlencode
     items = available(request.user).select_related("branch", "source", "target").order_by("-id")
+    permitted_branches = Branch.objects.filter(Q(pk__in=g.values("branch_id")) | Q(pk__in=items.order_by().values("branch_id"))).select_related("area").order_by("area__name", "name", "pk")
+    branch_filter = request.GET.get("branch", "")
+    selected_branch = permitted_branches.filter(pk=int(branch_filter)).first() if branch_filter.isascii() and branch_filter.isdecimal() and len(branch_filter) <= 10 else None
+    if selected_branch:
+        items = items.filter(branch=selected_branch)
+    counts = dict(items.order_by().values("state").annotate(n=Count("pk")).values_list("state", "n"))
     states = ["مسودة", "مقدم", "معاد للاستكمال", "تمت المراجعة", "صادر", "قيد التنفيذ", "مكتمل التنفيذ", "مرفوض", "ملغى"]
     status = request.GET.get("state", "")
     query = request.GET.get("q", "").strip()[:100]
@@ -179,11 +187,16 @@ def home(request):
         items = items.filter(state=status)
     if query:
         items = items.filter(Q(number__icontains=query) | Q(invoice__icontains=query) | Q(source__name__icontains=query) | Q(target__name__icontains=query))
+    page = Paginator(items, 25).get_page(request.GET.get("page"))
+    filter_query = urlencode({k: v for k, v in {"q": query, "state": status if status in states else "", "branch": selected_branch.pk if selected_branch else ""}.items() if v})
     return render(
         request,
         "controls/home.html",
         dict(
-            items=items[:300], states=states, selected_state=status, query=query, training=local_training(request.user), full_admin=full_training_access(request.user),
+            items=page, page=page, filter_query=filter_query, branches=permitted_branches,
+            selected_branch=selected_branch, counts=counts, total_count=sum(counts.values()),
+            summary=[(label, counts.get(label, 0)) for label in ("مسودة", "مقدم", "تمت المراجعة", "صادر", "قيد التنفيذ")],
+            states=states, selected_state=status, query=query, training=local_training(request.user), full_admin=full_training_access(request.user),
             rights=g,
             create=g.filter(create=True, branch__is_closed=False).exists() or (company_can_submit(request.user) and Branch.objects.filter(area=applicant_company(request.user).governorate, is_closed=False).exists()),
         ),
@@ -236,7 +249,7 @@ def edit(request, pk=None):
         p.original_invoice = p.return_reason = ""
         for key in ("original_invoice","return_reason"):
             data[key] = ""
-    f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False))
+    f.fields["branch"].queryset = (Branch.objects.filter(area=company.governorate, is_closed=False) if company else Branch.objects.filter(pk__in=g.values("branch_id"), is_closed=False)).select_related("area").order_by("area__name", "name", "pk")
     # Bound formsets must use the submitted line values, not compare extras against stale initial values.
     lines = Lines(request.POST or None, initial=([dict(batch=r["batch"], qty=declared_quantity(r)) for r in (p.lines or [])] or example_lines) if request.method != "POST" else None)
     if "preview" in request.POST:
@@ -326,8 +339,8 @@ def detail(request, pk):
             return redirect("permit", pk=pk)
         except ValidationError as e:
             messages.error(request, " • ".join(e.messages))
-    batches = Batch.objects.in_bulk([r["batch"] for r in p.lines])
-    data = [(batches.get(r["batch"]) or "تشغيلة غير متاحة", declared_quantity(r)) for r in p.lines]
+    batches = Batch.objects.in_bulk([r["batch"] for r in (p.lines or [])])
+    data = [(batches.get(r["batch"]) or "تشغيلة غير متاحة", declared_quantity(r)) for r in (p.lines or [])]
     flow = ["مسودة", "مقدم", "تمت المراجعة", "صادر", "قيد التنفيذ", "مكتمل التنفيذ"]
     idx = flow.index(p.state) if p.state in flow else 1 if p.state == "معاد للاستكمال" else -1
     stages = [(label, "current" if label == p.state else "done" if i < idx else "") for i,label in enumerate(flow)]

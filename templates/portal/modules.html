@@ -1,13 +1,13 @@
 {% if can_transport or can_branch_operations or user.is_superuser %}
 <nav class="modules" aria-label="خدمات الهيئة">
-{% if can_transport %}<a href="/controls/"><i>⇄</i>تصاريح النقل</a>{% endif %}
-{% if can_branch_operations %}<a href="{% url 'branch_operations' %}"><i>✉</i>الفروع والمراسلات</a>{% endif %}
+{% if can_transport %}<a href="/controls/"><i>{% include "controls/ui_icon.html" with name="transport" %}</i>تصاريح النقل</a>{% endif %}
+{% if can_branch_operations %}<a href="{% url 'branch_operations' %}"><i>{% include "controls/ui_icon.html" with name="branch" %}</i>الفروع والمراسلات</a>{% endif %}
 {% if user.is_superuser %}
-<a href="{% url 'preview_forms' %}"><i>▤</i>معاينة النماذج</a>
-<a href="/controls/studio/"><i>☷</i>مركز التحكم</a>
-<a href="/controls/settings/"><i>⚙</i>هوية الهيئة</a>
-<a href="/admin/controls/"><i>⌘</i>الفروع والتفويضات</a>
-<a href="/admin/auth/user/"><i>♙</i>المستخدمون</a><a href="/admin/controls/checklist/"><i>✓</i>نماذج التفتيش</a>
+<a href="{% url 'preview_forms' %}"><i>{% include "controls/ui_icon.html" with name="document" %}</i>معاينة النماذج</a>
+<a href="/controls/studio/"><i>{% include "controls/ui_icon.html" with name="control" %}</i>مركز التحكم</a>
+<a href="/controls/settings/"><i>{% include "controls/ui_icon.html" with name="identity" %}</i>هوية الهيئة</a>
+<a href="/admin/controls/"><i>{% include "controls/ui_icon.html" with name="branch" %}</i>الفروع والتفويضات</a>
+<a href="/admin/auth/user/"><i>{% include "controls/ui_icon.html" with name="users" %}</i>المستخدمون</a><a href="/admin/controls/checklist/"><i>{% include "controls/ui_icon.html" with name="inspection" %}</i>نماذج التفتيش</a>
 {% endif %}
 </nav>
 {% endif %}

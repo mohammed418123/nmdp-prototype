@@ -1,17 +1,17 @@
 {% extends 'base.html' %}{% block content %}
-<h1>الفروع والمراسلات الداخلية</h1>
+<div class="hello"><div><h1>الفروع والمراسلات الداخلية</h1><p>دليل الفروع وإدارة بيانات الترويسات والمعاملات الداخلية</p></div></div>
 <p>بيئة تجريبية • المراسلات داخل النظام فقط ولا تُرسل إلى جهات خارجية. إغلاق الفرع يوقف تقديم التصاريح الجديدة وإصدارها وبدء النقل، مع الاحتفاظ بالسجل وإمكان إلغاء تصريح قائم وتأكيد وصول نقل بدأ بالفعل.</p>
-<details class="card"><summary><b>دليل الفروع وحالتها · {{ branches.count }}</b></summary>
+<section class="card"><h2>دليل الفروع · {{ branches.count }}</h2><p class="small mut">مرتبة حسب المحافظة • {{ open_count }} مفتوح • {{ closed_count }} مغلق</p>
 <label for="filterArea">بحث باسم المحافظة أو الفرع</label>
-<input type="search" id="filterArea" placeholder="مثال عدن" oninput="document.querySelectorAll('.branch-row').forEach(row=>row.hidden=!row.dataset.area.includes(this.value.trim()))">
+<input type="search" id="filterArea" placeholder="اسم المحافظة أو رمز الفرع"><label for="filterStatus">حالة الفرع</label><select id="filterStatus"><option value="">جميع الفروع</option><option value="open">مفتوح</option><option value="closed">مغلق</option></select>
 {% for b in branches %}
-<details class="branch-row" data-area="{{ b.name }} {{ b.area }}"><summary>{{ b.name }} <span {% if b.is_closed %}class="closed"{% endif %}>{% if b.is_closed %}مغلق{% else %}مفتوح{% endif %}</span></summary>
+<details class="branch-row" data-area="{{ b.name }} {{ b.area }} {{ b.code }}" data-status="{% if b.is_closed %}closed{% else %}open{% endif %}"><summary>{% include "controls/ui_icon.html" with name="branch" %} {{ b.name }} <span {% if b.is_closed %}class="closed"{% endif %}>{% if b.is_closed %}مغلق{% else %}مفتوح{% endif %}</span></summary>
 <p>{{ b.address }} · <bdi>{{ b.prefix }}/{{ b.code }}</bdi></p>
 <p>{% if b.is_closed %}مغلق إداريًا منذ {{ b.closed_at|date:"Y/m/d H:i" }}<br>السبب: {{ b.closure_reason }}{% else %}مفتوح{% endif %}</p>
 {% if branch_admin %}<form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>عنوان ترويسة الفرع</label><input name="address" value="{{ b.address }}" maxlength="180" required><label>هاتف الفرع</label><input name="phone" value="{{ b.phone }}" maxlength="50"><button name="action" value="identity">حفظ بيانات الترويسة</button></form><form method="post">{% csrf_token %}<input type="hidden" name="branch" value="{{ b.pk }}"><label>سبب القرار</label><textarea name="reason" rows="2" maxlength="5000" required></textarea>
 {% if b.is_closed %}<button name="action" value="open">إعادة فتح الفرع</button>{% else %}<button class="r" name="action" value="close">إغلاق الفرع</button>{% endif %}</form>{% endif %}
 </details>
-{% empty %}<p>لا توجد فروع ضمن نطاقك.</p>{% endfor %}</details>
+{% empty %}<p>لا توجد فروع ضمن نطاقك.</p>{% endfor %}<p id="branch-empty" hidden>لا توجد فروع مطابقة.</p></section>
 {% if can_send %}<section class="card"><h2>مراسلة أو ملاحظة جديدة</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button name="action" value="send">حفظ وإرسال داخلي</button></form></section>{% endif %}
 <h2>سجل المراسلات والملاحظات</h2>
 {% for m in mailbox %}<article class="card"><h3>{{ m.subject }}</h3><p>{{ m.sender }} ← {{ m.recipient|default:"ملاحظة داخلية" }} • {{ m.author.username }} • {{ m.created|date:"Y/m/d H:i" }}</p><p style="white-space:pre-wrap">{{ m.body }}</p><a href="?letter={{ m.pk }}">عرض المذكرة رقم {{ m.pk }} وطباعتها</a>
@@ -25,4 +25,4 @@
 {% endif %}{% endif %}</article>{% empty %}<p>لا توجد مراسلات أو ملاحظات.</p>{% endfor %}
 {% if mailbox.has_previous %}<a href="?page={{ mailbox.previous_page_number }}">الأحدث</a>{% endif %}
 {% if mailbox.has_next %}<a href="?page={{ mailbox.next_page_number }}">الأقدم</a>{% endif %}
-{% endblock %}
+<script>(()=>{const q=document.getElementById("filterArea"),s=document.getElementById("filterStatus");function filter(){let n=0;for(const row of document.querySelectorAll(".branch-row")){row.hidden=!row.dataset.area.toLowerCase().includes(q.value.trim().toLowerCase())||(s.value&&s.value!==row.dataset.status);if(!row.hidden)n++;}document.getElementById("branch-empty").hidden=n>0;}q.addEventListener("input",filter);s.addEventListener("change",filter);})();</script>{% endblock %}

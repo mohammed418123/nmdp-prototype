@@ -236,3 +236,17 @@ main .signin .submit{background:var(--g)}
 /* Unified authority-logo palette; semantic colors retain their meanings. */
 :root{color-scheme:light;--g:#455c25;--g2:#edf0df;--ink:#352a20;--mut:#6b5e4b;--bg:#f7f4eb;--line:#e4dccb;--gold:#b98b43;--blu:var(--g);--blu2:var(--g2)}
 header.top .brand img{background:#fffdf6;border-radius:8px;padding:2px}.sheet .doc-profile{font-size:14px;font-weight:700;color:var(--g)}
+
+/* Consistent mobile workspace components for the authority training system. */
+.ui-icon{width:20px;height:20px;flex-shrink:0;vertical-align:middle;display:inline-block}
+.modules i .ui-icon{width:23px;height:23px}.permit-tools .ui-icon{margin-inline-end:4px}
+.permit-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:8px;margin:12px 0 16px}
+.summary-cell{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.summary-cell b{display:block;font-size:23px;color:var(--g);line-height:1.4}.summary-cell span{font-size:12px;color:var(--mut)}
+.list-caption{font-size:13px;color:var(--mut);margin:6px 0 10px}.service-icon{background:var(--g2);color:var(--g);display:grid;place-items:center;width:38px;height:38px;border-radius:11px;flex:none}
+.permit-row>div{flex:1;min-width:0;overflow-wrap:anywhere}.permit-tag[data-state="ملغى"],.permit-tag[data-state="مرفوض"]{background:var(--red2);color:var(--red)}.permit-tag[data-state="معاد للاستكمال"]{background:var(--amb2);color:var(--amb)}
+.page-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:15px 0}
+.entry-jump{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.entry-jump a{border:1px solid var(--line);background:white;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px}
+.entry-section[id]{scroll-margin-top:calc(142px + var(--in-top))}.entry-tools{top:calc(56px + var(--in-top))!important}.choice-search{background:#fffdf6;margin-bottom:5px}
+.branch-row summary .ui-icon{margin-inline-end:6px}.branch-row[hidden]{display:none!important}
+@media(max-width:520px){.permit-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.permit-row{padding:10px}.permit-row .service-icon{width:30px;height:30px}.permit-row .permit-tag{white-space:normal;font-size:12px}.entry-jump a{flex:1;text-align:center}.entry-tools{gap:5px!important}.entry-tools button,.entry-tools a{font-size:13px;padding:7px 9px!important}}

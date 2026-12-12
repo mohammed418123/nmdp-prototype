@@ -201,6 +201,8 @@ def branch_operations(request):
         dict(
             sender_ids=list(senders.values_list("pk", flat=True)),
             branches=branches,
+            open_count=branches.filter(is_closed=False).count(),
+            closed_count=branches.filter(is_closed=True).count(),
             branch_admin=admin,
             form=form,
             can_send=senders.exists(),

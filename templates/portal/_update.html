@@ -7,7 +7,7 @@
 {% elif app_update.kind == 'busy' %}<p>جارٍ البحث عن تحديث…</p>
 {% elif app_update.kind == 'pulling' %}<div style="width:100%"><strong>{% if app_update.percent == 99 %}جارٍ التحقق من التوقيع{% else %}جارٍ تنزيل التحديث {{ app_update.build }}{% endif %}</strong>
 {% if app_update.percent != None %}<b dir="ltr">{{ app_update.percent }}%</b>{% endif %}
-<progress aria-label="نسبة تنزيل التحديث" style="display:block;width:100%;accent-color:#08745d" max="100" {% if app_update.percent != None %}value="{{ app_update.percent }}"{% endif %}></progress></div>
+<progress aria-label="نسبة تنزيل التحديث" style="display:block;width:100%;accent-color:var(--g)" max="100" {% if app_update.percent != None %}value="{{ app_update.percent }}"{% endif %}></progress></div>
 {% elif app_update.kind == 'incompatible' %}<p>يتطلب هذا الإصدار حزمة أندرويد جديدة.</p>
 {% elif app_update.kind == 'invalid' %}<p>توقف التحديث لعدم اجتياز التحقق. النسخة الحالية محفوظة.</p>
 {% else %}<p>انقطع الاتصال بقناة التحديث. تأكد من الإنترنت واضغط ↻ لإعادة المحاولة. ستبقى بياناتك محفوظة.</p>{% endif %}

@@ -4,17 +4,17 @@
 {% if b %}
 <form class="card" method="get">
 <label for="branch">اختر الفرع لتغيير الترويسة وبيانات النموذج</label>
-<select id="branch" name="branch" style="width:100%;margin:8px 0" onchange="this.form.submit()">
+<input type="search" id="branch-search" placeholder="ابحث باسم الفرع أو المحافظة" aria-label="بحث عن فرع"><select id="branch" name="branch" style="width:100%;margin:8px 0" onchange="this.form.submit()">
 {% for row in branches %}<option value="{{ row.pk }}" {% if b.pk == row.pk %}selected{% endif %}>{{ row.name }}{% if row.is_closed %} • مغلق{% endif %}</option>{% endfor %}</select>
 <noscript><button>عرض</button></noscript>
 <small>{{ b.area }} · <bdi>{{ b.prefix }}/{{ b.code }}</bdi> · {{ branches.count }} فرعًا</small>
 </form>
 {% for heading,forms in groups %}
 <h2>{{ heading }}</h2>
-<div class="modules">{% for value,label in forms %}<a href="?branch={{ b.pk }}&amp;form={{ value }}"><i aria-hidden="true">▤</i>{{ label }}</a>{% endfor %}</div>
+<div class="modules">{% for value,label in forms %}<a href="?branch={{ b.pk }}&amp;form={{ value }}"><i aria-hidden="true">{% include "controls/ui_icon.html" with name=value %}</i>{{ label }}</a>{% endfor %}</div>
 {% endfor %}
 <details class="card"><summary>كيف أجرّب إصدار تصريح؟</summary>
 <p>قدّم الطلب من حساب الشركة أو الاستقبال، ثم راجعه بحساب رئيس القسم وأصدره بحساب المدير المفوّض.</p>
 <p>حسابات التجربة بالترتيب <bdi>reception → head → dg</bdi>. حدّد فرع محافظة الشركة، وتأكد من سريان التفويض.</p></details>
 {% else %}<p>أضف فرعًا أولًا من الفروع والتفويضات.</p>{% endif %}
-{% endblock %}
+<script>const bs=document.getElementById("branch-search"),sel=document.getElementById("branch");if(bs&&sel)bs.addEventListener("input",()=>{for(const o of sel.options)o.hidden=!o.selected&&!o.textContent.includes(bs.value.trim());});</script>{% endblock %}
