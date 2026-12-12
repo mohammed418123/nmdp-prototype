@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>المحافظات</h1>
+{% include "control/_nav.html" %}
+<table><tr><th>المحافظة</th><th>المنشآت</th></tr>{% for g in rows %}<tr><td>{{ g.name }}</td><td>{{ g.n }}</td></tr>{% endfor %}</table>
+<form method="post" class="card row">{% csrf_token %}<label>محافظة جديدة <input name="name" required></label><button>إضافة</button></form>
+<p class="small mut">المديريات تُدار من قائمة «المديريات» وتُربط بمحافظتها.</p>
+{% endblock %}

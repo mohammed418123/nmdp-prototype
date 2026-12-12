@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>أصناف {{ p }}</h1><p class="sub">{{ p.sender.name }} ← {{ p.receiver_label }}. {% if editable %}اكتب جزءًا من الاسم التجاري أو رقم التسجيل وسيكمل النظام بقية البيانات من السجل الوطني.{% else %}الكشف للعرض فقط في هذه الحالة.{% endif %}</p></div>
+<a class="btn o" href="{% url 'permits:permit' p.pk %}">رجوع للطلب</a></div>
+{% if editable %}
+<div class="card row">
+<label style="flex:1">الماسح أو الباركود <input id="gs1" placeholder="امسح رمز العبوة ثم Enter (GTIN والتشغيلة والانتهاء)" autocomplete="off"></label>
+<span id="gs1msg" class="small mut"></span></div>
+<details class="card"><summary>استيراد من ملف Excel أو CSV</summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="op" value="import">
+{{ import_form.file }} <label>{{ import_form.replace }} {{ import_form.replace.label }}</label> <button>استيراد</button>
+<p class="small mut">{{ import_form.file.help_text }} الأعمدة المعروفة: الاسم التجاري، الاسم العلمي، الشكل، التركيز، العبوة، المصنع، المنشأ، رقم التسجيل، التشغيلة، الإنتاج، الانتهاء، الوحدة، الكمية، المجاني، ملاحظات.</p></form></details>
+{% endif %}
+<form method="post" id="itemsform">{% csrf_token %}
+<div style="overflow-x:auto"><table class="small items-grid" id="grid">
+<tr><th>#</th><th>الاسم التجاري *</th><th>الاسم العلمي</th><th>الشكل</th><th>التركيز</th><th>العبوة</th><th>المصنع</th><th>المنشأ</th><th>رقم التسجيل</th><th>التشغيلة</th><th>الإنتاج</th><th>الانتهاء</th><th>الوحدة</th><th>الكمية</th><th>المجاني</th><th>ملاحظات</th>{% if editable %}<th></th>{% endif %}</tr>
+{% for it in items %}<tr data-i="{{ forloop.counter }}"><td>{{ forloop.counter }}{% if it.flags %} <span class="tag warn" title="{{ it.flags }}">!</span>{% elif it.verified %} <span class="tag ok">✓</span>{% endif %}
+<input type="hidden" name="f-{{ forloop.counter }}-product" value="{{ it.product_id|default:'' }}"><input type="hidden" name="f-{{ forloop.counter }}-batch" value="{{ it.batch_id|default:'' }}"><input type="hidden" name="f-{{ forloop.counter }}-source" value="{{ it.source }}"></td>
+<td><input name="f-{{ forloop.counter }}-trade_name" value="{{ it.trade_name }}" class="tn" list="prodlist"{% if not editable %} readonly{% endif %}></td>
+<td><input name="f-{{ forloop.counter }}-generic_name" value="{{ it.generic_name }}"></td><td><input name="f-{{ forloop.counter }}-dosage_form" value="{{ it.dosage_form }}"></td>
+<td><input name="f-{{ forloop.counter }}-strength" value="{{ it.strength }}"></td><td><input name="f-{{ forloop.counter }}-pack" value="{{ it.pack }}"></td>
+<td><input name="f-{{ forloop.counter }}-manufacturer" value="{{ it.manufacturer }}"></td><td><input name="f-{{ forloop.counter }}-country" value="{{ it.country }}"></td>
+<td><input name="f-{{ forloop.counter }}-reg_no" value="{{ it.reg_no }}"></td><td><input name="f-{{ forloop.counter }}-batch_no" value="{{ it.batch_no }}" dir="ltr"></td>
+<td><input type="date" name="f-{{ forloop.counter }}-mfg_date" value="{{ it.mfg_date|date:'Y-m-d' }}"></td><td><input type="date" name="f-{{ forloop.counter }}-exp_date" value="{{ it.exp_date|date:'Y-m-d' }}"></td>
+<td><input name="f-{{ forloop.counter }}-unit" value="{{ it.unit }}"></td><td><input type="number" min="0" name="f-{{ forloop.counter }}-qty" value="{{ it.qty }}"></td>
+<td><input type="number" min="0" name="f-{{ forloop.counter }}-bonus" value="{{ it.bonus }}"></td><td><input name="f-{{ forloop.counter }}-note" value="{{ it.note }}"></td>
+{% if editable %}<td><button type="button" class="o del">حذف</button></td>{% endif %}</tr>{% endfor %}
+</table></div>
+<datalist id="prodlist"></datalist>
+<p class="row"><b>عدد الأصناف: <span id="cnt">0</span> · إجمالي الكمية مع المجاني: <span id="tot">0</span></b></p>
+{% if editable %}<p class="row"><button type="button" class="o" id="addrow">إضافة صف</button>
+<button name="stay" value="1" class="o">حفظ والبقاء</button><button>حفظ والعودة للطلب</button></p>{% endif %}
+</form>
+{% if not editable %}<script>document.querySelectorAll('#grid input').forEach(i=>i.readOnly=true)</script>{% endif %}
+<script>
+(function(){
+const grid=document.getElementById('grid'), editable={{ editable|yesno:"true,false" }};
+const LOOK="{% url 'permits:permit_lookup' %}";
+const F=["trade_name","generic_name","dosage_form","strength","pack","manufacturer","country","reg_no","batch_no","mfg_date","exp_date","unit","qty","bonus","note"];
+let cache={};
+function rows(){return [...grid.querySelectorAll('tr[data-i]')]}
+function nextI(){return rows().reduce((m,r)=>Math.max(m,+r.dataset.i),0)+1}
+function totals(){let c=0,t=0;rows().forEach(r=>{const i=r.dataset.i,n=r.querySelector(`[name=f-${i}-trade_name]`).value.trim();if(!n)return;c++;t+=(+r.querySelector(`[name=f-${i}-qty]`).value||0)+(+r.querySelector(`[name=f-${i}-bonus]`).value||0)});cnt.textContent=c;tot.textContent=t}
+function addRow(d){d=d||{};const i=nextI(),tr=document.createElement('tr');tr.dataset.i=i;
+ let h=`<td>${i}<input type=hidden name=f-${i}-product value="${d.product||''}"><input type=hidden name=f-${i}-batch value="${d.batch||''}"><input type=hidden name=f-${i}-source value="${d.source||'manual'}"></td>`;
+ F.forEach(f=>{const t=/date/.test(f)?'date':(f=='qty'||f=='bonus'?'number':'text');h+=`<td><input type=${t} ${t=='number'?'min=0':''} name=f-${i}-${f} ${f=='trade_name'?'class=tn list=prodlist':''} ${f=='batch_no'?'dir=ltr':''}></td>`});
+ h+='<td><button type=button class="o del">حذف</button></td>';tr.innerHTML=h;grid.appendChild(tr);fill(tr,d);bind(tr);totals();return tr}
+function fill(tr,d){const i=tr.dataset.i;Object.keys(d).forEach(k=>{const el=tr.querySelector(`[name=f-${i}-${k}]`);if(el&&d[k]!==undefined&&d[k]!==null&&(k=='product'||k=='batch'||k=='source'||!el.value))el.value=d[k]})}
+function bind(tr){const i=tr.dataset.i,tn=tr.querySelector(`[name=f-${i}-trade_name]`);
+ tn.addEventListener('input',async()=>{const q=tn.value.trim();if(q.length<2)return;const r=await fetch(`${LOOK}?k=product&q=${encodeURIComponent(q)}`).then(r=>r.json());
+  const dl=document.getElementById('prodlist');dl.innerHTML='';r.results.forEach(p=>{cache[p.trade_name]=p;const o=document.createElement('option');o.value=p.trade_name;o.label=`${p.strength} ${p.dosage_form} · ${p.manufacturer} · ${p.status}`;dl.appendChild(o)})});
+ tn.addEventListener('change',()=>{const p=cache[tn.value];if(p){fill(tr,p);tr.querySelector(`[name=f-${i}-source]`).value='registry'}totals()});
+ const bn=tr.querySelector(`[name=f-${i}-batch_no]`);bn.addEventListener('change',async()=>{const pid=tr.querySelector(`[name=f-${i}-product]`).value;if(!pid||!bn.value)return;
+  const r=await fetch(`${LOOK}?k=batch&product=${pid}&q=${encodeURIComponent(bn.value)}`).then(r=>r.json());const b=r.results.find(x=>x.batch_no==bn.value);if(b){tr.querySelector(`[name=f-${i}-batch]`).value=b.batch;fill(tr,b)}});
+ tr.querySelectorAll('input').forEach(x=>x.addEventListener('change',totals));
+ const del=tr.querySelector('.del');if(del)del.onclick=()=>{tr.remove();totals()}}
+rows().forEach(bind);totals();
+if(!editable)return;
+if(!rows().length)addRow();
+document.getElementById('addrow').onclick=()=>addRow().querySelector('.tn').focus();
+const g=document.getElementById('gs1'),msg=document.getElementById('gs1msg');
+g.addEventListener('keydown',async e=>{if(e.key!='Enter')return;e.preventDefault();const q=g.value.trim();if(!q)return;
+ const r=await fetch(`${LOOK}?k=gs1&q=${encodeURIComponent(q)}`).then(r=>r.json());
+ if(r.item){let tr=rows().find(t=>!t.querySelector('.tn').value.trim())||addRow();fill(tr,Object.assign({source:'barcode'},r.item));tr.querySelector(`[name=f-${tr.dataset.i}-source]`).value='barcode';msg.textContent='أُضيف: '+r.item.trade_name+'. اكتب الكمية.';tr.querySelector(`[name=f-${tr.dataset.i}-qty]`).focus()}
+ else if(r.parsed&&r.parsed.gtin){msg.textContent='الرمز غير مسجل في السجل الوطني ('+r.parsed.gtin+'). أدخل الصنف يدويًا وسيُعلَّم للمراجعة.'}
+ else msg.textContent='تعذرت قراءة الرمز.';g.value=''});
+})();
+</script>
+{% endblock %}

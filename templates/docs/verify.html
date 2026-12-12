@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}التحقق من مستند{% endblock %}
+{% block content %}
+<div class="phone"><h1>التحقق من مستند رسمي</h1>
+{% if not d %}<div class="verdict bad"><b>لم يُعثر على هذا المستند.</b><p>قد يكون الرمز غير صحيح أو المستند مزورًا. تواصل مع الهيئة.</p></div>
+{% else %}
+<div class="verdict {% if status == 'valid' %}ok{% else %}bad{% endif %}"><b>{% if status == 'valid' %}المستند صحيح وساري{% elif status == 'cancelled' %}المستند ملغى{% elif status == 'expired' %}انتهت صلاحية المستند{% else %}{{ detail._status_name|default:status }}{% endif %}</b></div>
+<table><tr><td>نوع المستند</td><td>{{ d.doc_type.name }}</td></tr><tr><td>الرقم</td><td dir="ltr">{{ d.number }}</td></tr><tr><td>تاريخ الإصدار</td><td>{{ d.issued_at|date:"Y/m/d" }}</td></tr>
+{% for k, val in detail.items %}{% if k|slice:":1" != "_" %}<tr><td>{{ k }}</td><td>{{ val }}</td></tr>{% endif %}{% endfor %}</table>
+<p class="small mut">تظهر هنا بيانات محدودة فقط. قارن الرقم والتاريخ بالنسخة الورقية.</p>
+{% if staff_url %}<p><a class="btn" href="{{ staff_url }}">التفاصيل الكاملة للموظفين</a></p>{% endif %}
+{% endif %}</div>
+{% endblock %}

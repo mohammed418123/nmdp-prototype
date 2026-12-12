@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ r.name }}</h1><p class="sub">{% if r.system %}دور أساسي يتبعه كل موظف دوره الأساسي «{{ r.name }}».{% else %}دور مخصص.{% endif %} {{ r.description }}</p>
+{% include "control/_nav.html" %}
+<p class="small"><span class="tag warn">صلاحية حساسة</span> تحتاج قرار تعيين أو تكليف أو تفويض · <span class="tag bad">ضبطية قضائية</span> تحتاج قرار ضبطية أو تكليف تفتيش · الخلايا الرمادية غير منطبقة على الوحدة.</p>
+<form method="post">{% csrf_token %}
+<div class="card fgrid"><div class="f"><label for="rn">اسم الدور</label><input id="rn" name="name" value="{{ r.name }}"{% if not can_edit %} disabled{% endif %}></div>
+<div class="f"><label for="rs">النطاق الافتراضي</label><select id="rs" name="default_scope">{% for v, n in scopes %}<option value="{{ v }}"{% if v == r.default_scope %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+{% if not r.system %}<div class="f"><label><input type="checkbox" name="active"{% if r.active %} checked{% endif %}> مفعّل</label></div>{% endif %}
+<div class="f wide"><label for="rd">الوصف</label><input id="rd" name="description" value="{{ r.description }}"></div></div>
+<div class="matrix"><table><tr><th class="mod">الوحدة</th>{% for a, n in actions %}<th>{{ n }}</th>{% endfor %}</tr>
+{% for row in rows %}<tr><td class="mod">{{ row.name }}<br><span class="small mut">{{ row.group }}</span></td>
+{% for a, applies, on, sens, jud in row.cells %}{% if applies %}<td class="{% if jud %}jud{% elif sens %}sens{% endif %}"><input type="checkbox" name="p_{{ row.code }}_{{ a }}" aria-label="{{ row.name }}: {{ a }}"{% if on %} checked{% endif %}{% if not can_edit %} disabled{% endif %}></td>{% else %}<td class="na"></td>{% endif %}{% endfor %}</tr>{% endfor %}
+</table></div>
+{% if can_edit %}<div class="card fgrid"><div class="f wide"><label for="rr">سبب التعديل *</label><input id="rr" name="reason" required></div></div><p><button>حفظ الصلاحيات</button></p>{% endif %}
+</form>
+<div class="card"><h3>من يحمل هذا الدور</h3><ul>
+{% for p in primary_holders %}<li><a href="{% url 'control:user' p.user_id %}">{{ p.full_name }}</a> <span class="small mut">دور أساسي</span></li>{% endfor %}
+{% for h in holders %}<li><a href="{% url 'control:user' h.user_id %}">{{ h.user.profile.full_name }}</a> <span class="small mut">{{ h.get_basis_type_display }} {{ h.basis_no }} · حتى {{ h.ends|default:"غير محدد" }}</span></li>{% endfor %}
+{% if not primary_holders and not holders %}<li class="mut">لا أحد.</li>{% endif %}</ul></div>
+{% endblock %}

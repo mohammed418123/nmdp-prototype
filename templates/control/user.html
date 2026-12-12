@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div class="row" style="align-items:center">
+{% if e.photo %}<img class="av-l" src="{% url 'control:photo' u.pk %}" alt="صورة {{ u.profile.full_name }}">{% endif %}
+<div><h1>{{ u.profile.full_name }}</h1><p class="sub">{{ u.username }} · {{ u.profile.get_role_display }}{% if e.branch %} · {{ e.branch }}{% endif %}{% if e.department %} · {{ e.department }}{% endif %}
+{% if e.suspended_at %} <span class="tag bad">موقوف منذ {{ e.suspended_at|date:"Y/m/d" }}</span>{% elif e.expired %} <span class="tag bad">الحساب منتهٍ</span>{% else %} <span class="tag ok">نشط</span>{% endif %}</p></div></div></div>
+{% include "control/_nav.html" %}
+{% if temp %}<div class="msg success"><b>كلمة المرور المؤقتة: <span dir="ltr" style="font-family:monospace;font-size:18px">{{ temp }}</span></b><br>
+سلّمها للموظف بنفسك؛ لن تظهر مرة أخرى، وسيُطلب منه تغييرها عند أول دخول.</div>{% endif %}
+{% if can_manage %}<div class="card"><h3>إجراءات الحساب</h3><div class="row">
+{% if e.suspended_at %}<form method="post" action="{% url 'control:user_action' u.pk 'activate' %}" class="row">{% csrf_token %}<input name="reason" placeholder="سبب إعادة التفعيل"><button>إعادة التفعيل</button></form>
+{% else %}<form method="post" action="{% url 'control:user_action' u.pk 'suspend' %}" class="row">{% csrf_token %}
+<input name="reason" list="sreasons" placeholder="سبب الإيقاف" required><datalist id="sreasons">{% for r in suspend_reasons %}<option value="{{ r.name }}">{% endfor %}</datalist><button class="r">إيقاف الحساب</button></form>{% endif %}
+<form method="post" action="{% url 'control:user_action' u.pk 'reset' %}" class="row">{% csrf_token %}<input name="reason" placeholder="سبب إعادة التعيين" required><button class="o">كلمة مرور مؤقتة جديدة</button></form>
+<form method="post" action="{% url 'control:user_action' u.pk 'end_sessions' %}">{% csrf_token %}<button class="o">إنهاء كل الجلسات</button></form>
+</div>{% if e.suspend_reason %}<p class="small">سبب الإيقاف: {{ e.suspend_reason }}</p>{% endif %}</div>{% endif %}
+<nav class="subnav" aria-label="أقسام ملف الموظف">
+<a href="?tab=info" class="{% if tab == 'info' %}on{% endif %}">البيانات</a><a href="?tab=roles" class="{% if tab == 'roles' %}on{% endif %}">الأدوار والتفويضات</a>
+<a href="?tab=effective" class="{% if tab == 'effective' %}on{% endif %}">الصلاحيات الفعلية</a><a href="?tab=sessions" class="{% if tab == 'sessions' %}on{% endif %}">الأجهزة والجلسات</a>
+<a href="?tab=activity" class="{% if tab == 'activity' %}on{% endif %}">سجل النشاط</a></nav>
+
+{% if tab == 'info' %}
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="op" value="edit">
+{% include "control/_form.html" %}
+{% if can_edit %}<div class="fgrid"><div class="f wide"><label for="reason">سبب التعديل</label><input id="reason" name="reason"></div></div><p><button>حفظ</button></p>{% endif %}</form>
+<div class="card"><h3>سجل تغييرات الحساب</h3><ul class="timeline">{% for a in changes %}<li><b>{{ a.user.profile.full_name|default:"النظام" }}</b> · {{ a.at|date:"Y/m/d H:i" }}<br><span class="small">{{ a.detail }}</span></li>{% empty %}<li class="mut">لا تغييرات.</li>{% endfor %}</ul></div>
+
+{% elif tab == 'roles' %}
+<div class="card"><h3>الدور الأساسي: {{ u.profile.get_role_display }}</h3><p class="small mut">مصدره بيانات الموظف؛ صلاحياته الحساسة تحتاج قرار تعيين أو تكليف{% if u.profile.role == 'inspector' %} أو ضبطية{% endif %}.</p></div>
+<div class="card"><h3>أدوار إضافية</h3><table><tr><th>الدور</th><th>النطاق</th><th>السند</th><th>من</th><th>إلى</th><th>الحالة</th><th></th></tr>
+{% for g in grants %}<tr><td>{{ g.role.name }}</td><td>{{ g.get_scope_display }}{% if g.scope == 'branches' %}: {{ g.branches.all|join:"، " }}{% endif %}</td>
+<td class="small">{{ g.get_basis_type_display }} {{ g.basis_no }}</td><td>{{ g.starts|date:"Y/m/d" }}</td><td>{{ g.ends|date:"Y/m/d"|default:"—" }}</td>
+<td>{% if g.revoked_at %}<span class="tag bad">مسحوب</span>{% elif g.active %}<span class="tag ok">ساري</span>{% else %}<span class="tag warn">غير ساري</span>{% endif %}</td>
+<td>{% if can_manage and not g.revoked_at %}<form method="post" action="{% url 'control:user_action' u.pk 'revoke' %}" class="row">{% csrf_token %}<input type="hidden" name="grant" value="{{ g.pk }}"><input name="reason" placeholder="السبب" required size="10"><button class="o">سحب</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا أدوار إضافية.</td></tr>{% endfor %}</table></div>
+{% if can_manage %}<details class="card"><summary><b>إسناد دور</b></summary><form method="post" action="{% url 'control:user_action' u.pk 'grant' %}">{% csrf_token %}
+{% with form=grant_form %}{% include "control/_form.html" %}{% endwith %}<p class="small mut">الصلاحيات الحساسة (الاعتماد والتوقيع والسرية وإدارة المستخدمين والتفويضات) لا تُفعَّل إلا بقرار تعيين أو تكليف أو تفويض، وصلاحيات المحاضر والضبط لا تُفعَّل إلا بصفة الضبطية القضائية أو تكليف تفتيش.</p><p><button>إسناد</button></p></form></details>{% endif %}
+<div class="card"><h3>التفويضات</h3><table>
+{% for d in delegations_in %}<tr><td>مفوَّض إليه من {{ d.from_user.profile.full_name }}</td><td>{{ d.starts }} ← {{ d.ends }}</td><td>{{ d.status }}</td></tr>{% endfor %}
+{% for d in delegations_out %}<tr><td>فوّض {{ d.to_user.profile.full_name }}</td><td>{{ d.starts }} ← {{ d.ends }}</td><td>{{ d.status }}</td></tr>{% endfor %}
+{% if not delegations_in and not delegations_out %}<tr><td class="mut">لا توجد.</td></tr>{% endif %}</table><a href="{% url 'control:delegations' %}">إدارة التفويضات</a></div>
+
+{% elif tab == 'effective' %}
+<div class="card"><h3>الصلاحيات الفعلية</h3><p class="small mut">كل صلاحية يملكها الموظف الآن، ومن أين جاءت، ونطاقها، وتاريخ انتهائها. الصفوف المظللة صلاحيات موقوفة مع السبب.</p>
+<table><tr><th>الوحدة</th><th>الإجراء</th><th>المصدر</th><th>النطاق</th><th>تنتهي</th><th></th></tr>
+{% for r in effective %}<tr class="{% if not r.ok %}late{% endif %}"><td>{{ r.module_name }}</td><td>{{ r.action_name }}</td>
+<td class="small">{% if r.ok %}{{ r.sources|join:"؛ " }}{% else %}<span class="red">{{ r.blocked|join:"؛ " }}</span>{% endif %}</td><td class="small">{{ r.scope_name }}</td><td class="small">{{ r.expires|date:"Y/m/d"|default:"" }}</td>
+<td>{% if can_manage and r.ok %}<form method="post" action="{% url 'control:user_action' u.pk 'deny' %}" class="row">{% csrf_token %}<input type="hidden" name="perm" value="{{ r.module }}.{{ r.action }}"><input name="reason" placeholder="سبب المنع" required size="10"><button class="o">منع</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا يملك صلاحيات سارية.</td></tr>{% endfor %}</table>
+{% if e.denied %}<h3>صلاحيات ممنوعة عن هذا الموظف</h3><table>{% for k in e.denied %}<tr><td dir="ltr">{{ k }}</td><td>{% if can_manage %}<form method="post" action="{% url 'control:user_action' u.pk 'allow' %}" class="row">{% csrf_token %}<input type="hidden" name="perm" value="{{ k }}"><input name="reason" placeholder="السبب" required size="10"><button class="o">رفع المنع</button></form>{% endif %}</td></tr>{% endfor %}</table>{% endif %}</div>
+
+{% elif tab == 'sessions' %}
+<div class="card"><table><tr><th>الجهاز</th><th>العنوان</th><th>بدأت</th><th>آخر نشاط</th><th>الحالة</th></tr>
+{% for s in sessions %}<tr><td>{{ s.device_label }}</td><td dir="ltr">{{ s.ip }}</td><td>{{ s.started_at|date:"Y/m/d H:i" }}</td><td>{{ s.last_seen|date:"Y/m/d H:i" }}</td>
+<td>{% if s.ended_at %}انتهت {{ s.ended_at|date:"Y/m/d H:i" }}{% if s.ended_by %} بواسطة {{ s.ended_by.profile.full_name|default:s.ended_by }}{% endif %}{% else %}<span class="tag ok">نشطة</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا جلسات.</td></tr>{% endfor %}</table></div>
+
+{% else %}
+<div class="card"><ul class="timeline">{% for a in activity %}<li>{{ a.at|date:"Y/m/d H:i" }} · <b>{{ a.action }}</b> {{ a.object_label }} {{ a.object_id }}<br><span class="small">{{ a.detail|truncatechars:200 }}</span></li>{% empty %}<li class="mut">لا نشاط مسجل.</li>{% endfor %}</ul></div>
+{% endif %}
+{% endblock %}

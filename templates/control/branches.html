@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الفروع والمكاتب والمنافذ</h1>
+<p class="sub">لكل فرع اختصاصه الجغرافي ومديره وترويسته وتوقيعاته وترقيمه والخدمات المسموح بها فيه.</p>
+{% include "control/_nav.html" %}
+<table><tr><th>الرمز</th><th>الاسم</th><th>النوع</th><th>المحافظة</th><th>المدير</th><th>الإدارات</th><th>الحالة</th></tr>
+{% for b in rows %}<tr><td>{{ b.code }}</td><td><a href="{% url 'control:branch' b.pk %}">{{ b.name }}</a>{% if b.parent %} <span class="small mut">تابع لـ {{ b.parent.name }}</span>{% endif %}</td><td>{{ b.get_kind_display }}</td>
+<td>{{ b.governorate|default:"" }}</td><td>{{ b.manager.profile.full_name|default:"—" }}</td><td>{{ b.n }}</td><td>{% if b.active %}<span class="tag ok">نشط</span>{% else %}<span class="tag bad">معطل</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا توجد فروع بعد.</td></tr>{% endfor %}</table>
+<details class="card"{% if form.errors %} open{% endif %}><summary><b>إضافة فرع أو مكتب أو منفذ</b></summary>
+<form method="post">{% csrf_token %}{% include "control/_form.html" %}<p><button>إضافة</button></p></form></details>
+{% endblock %}

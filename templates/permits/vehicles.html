@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>السيارات والسائقون</h1><p class="sub">تُحفظ تلقائيًا من طلبات التصاريح لتُختار في الطلبات القادمة. الإيقاف يخفيها من القوائم دون حذف السجل.</p></div>
+<a class="btn o" href="{% url 'permits:permits' %}">التصاريح</a></div>
+<div class="card"><h3>السيارات</h3><table><tr><th>الرقم</th><th>النوع</th><th>اللون</th><th>الجهة</th><th>الحالة</th></tr>
+{% for v in vehicles %}<tr><td>{{ v.plate }}</td><td>{{ v.kind|default:"" }}{% if v.cooled %} · مكيفة{% endif %}</td><td>{{ v.color }}</td><td>{{ v.owner|default:"" }}</td>
+<td>{% if v.active %}<span class="tag ok">مفعلة</span>{% else %}<span class="tag bad">موقوفة</span>{% endif %}
+{% if can_manage %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="obj" value="vehicle"><input type="hidden" name="pk" value="{{ v.pk }}"><button class="o small">{% if v.active %}إيقاف{% else %}تفعيل{% endif %}</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا سيارات محفوظة بعد.</td></tr>{% endfor %}</table></div>
+<div class="card"><h3>السائقون</h3><table><tr><th>الاسم</th><th>الهوية</th><th>الهاتف</th><th>الرخصة</th><th>الحالة</th></tr>
+{% for d in drivers %}<tr><td>{{ d.name }}</td><td>{{ d.id_no }}</td><td dir="ltr">{{ d.phone }}</td><td>{{ d.license_no }}</td>
+<td>{% if d.active %}<span class="tag ok">مفعل</span>{% else %}<span class="tag bad">موقوف</span>{% endif %}
+{% if can_manage %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="obj" value="driver"><input type="hidden" name="pk" value="{{ d.pk }}"><button class="o small">{% if d.active %}إيقاف{% else %}تفعيل{% endif %}</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا سائقين محفوظين بعد.</td></tr>{% endfor %}</table></div>
+{% endblock %}

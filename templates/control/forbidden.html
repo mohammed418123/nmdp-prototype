@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}غير مسموح{% endblock %}
+{% block content %}
+<div class="card" style="border-right:4px solid var(--red)"><h1>هذه الشاشة ليست ضمن صلاحياتك</h1><p>{{ text }}</p>
+<a class="btn o" href="{% url 'portal:home' %}">الرجوع إلى الرئيسية</a></div>
+{% endblock %}

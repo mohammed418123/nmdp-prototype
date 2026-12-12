@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>التحقق الميداني من تصريح نقل</h1><p class="sub">امسح رمز QR بكاميرا الهاتف والصق الرابط هنا، أو اكتب رقم التصريح.</p></div></div>
+<form class="row card" method="get"><input name="q" value="{{ q }}" style="flex:1" placeholder="رقم التصريح أو رابط رمز التحقق" autofocus><button>تحقق</button></form>
+{% if q and not p %}<div class="verdict bad"><b>لا يوجد تصريح بهذا الرقم أو الرمز.</b><p>قد يكون مزورًا. احجز الشحنة وفق الإجراءات وأبلغ الفرع المختص.</p></div>{% endif %}
+{% if p %}
+<div class="verdict {% if live.0 == 'valid' %}ok{% else %}bad{% endif %}"><b>{% if live.0 == 'valid' %}التصريح ساري{% else %}{{ live.1 }}{% endif %}</b>
+<p>{{ p.number }} · صالح حتى {{ p.valid_until|date:"Y/m/d"|default:"—" }} · {{ p.get_use_display }}</p></div>
+<table><tr><td>المرسل</td><td>{{ p.sender.name }}</td></tr><tr><td>المستلم</td><td>{{ p.receiver_label }}</td></tr>
+<tr><td>المسار</td><td>{{ p.from_place }} ← {{ p.to_place }}</td></tr>
+<tr><td>السيارة</td><td>{{ p.vehicle.kind|default:"" }} {{ p.vehicle.plate }} {{ p.vehicle.color }}</td></tr>
+<tr><td>السائق</td><td>{{ p.driver.name }} · هوية {{ p.driver.id_no }}</td></tr><tr><td>الكراتين</td><td>{{ p.cartons }}</td></tr></table>
+<p class="small mut">قارن رقم السيارة واسم السائق وهويته وعدد الكراتين بما أمامك.</p>
+<details class="card"><summary>الأصناف ({{ items|length }})</summary><table class="small"><tr><th>الصنف</th><th>التشغيلة</th><th>الانتهاء</th><th>الإجمالي</th></tr>
+{% for it in items %}<tr><td>{{ it.trade_name }} {{ it.strength }}</td><td dir="ltr">{{ it.batch_no }}</td><td>{{ it.exp_date|date:"Y/m" }}</td><td>{{ it.total }} {{ it.unit }}</td></tr>{% endfor %}</table></details>
+{% if can_check %}<form method="post" action="{% url 'permits:permit' p.pk %}" class="card row">{% csrf_token %}<input type="hidden" name="op" value="execute">
+<input name="place" required placeholder="اسم النقطة أو المكان" style="flex:1"><input name="reason" placeholder="ملاحظة"><label><input type="checkbox" name="final" value="1"> وصلت الشحنة</label><button>تسجيل المرور</button></form>{% endif %}
+<p><a href="{% url 'permits:permit' p.pk %}">صفحة التصريح الكاملة</a></p>
+{% endif %}
+{% endblock %}

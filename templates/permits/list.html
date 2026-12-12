@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>تصاريح نقل الأدوية</h1><p class="sub">{% if facility %}طلبات {{ facility.name }} لنقل الأدوية وحالة كل تصريح.{% else %}الطلبات الواردة والتصاريح الصادرة وحالتها الآن.{% endif %}</p></div>
+<div class="row">{% if can_create %}<a class="btn" href="{% url 'permits:permit_new' %}">طلب تصريح جديد</a>{% endif %}
+<a class="btn o" href="{% url 'permits:vehicles' %}">السيارات والسائقون</a>
+{% if not facility %}<a class="btn o" href="{% url 'permits:permit_verify_staff' %}">التحقق الميداني</a>{% endif %}</div></div>
+<div class="subnav">
+<a href="?" class="{% if not st %}on{% endif %}">الكل</a>
+{% if not facility %}<a href="?st=todo" class="{% if st == 'todo' %}on{% endif %}">تنتظر إجراء</a><a href="?st=mine" class="{% if st == 'mine' %}on{% endif %}">المسندة إليّ</a>{% endif %}
+{% for c, n in statuses %}{% for k, v in counts.items %}{% if k == c %}<a href="?st={{ c }}" class="{% if st == c %}on{% endif %}">{{ n }} ({{ v }})</a>{% endif %}{% endfor %}{% endfor %}
+</div>
+<form class="row card" method="get"><input type="hidden" name="st" value="{{ st }}">
+<label>بحث <input name="q" value="{{ q }}" placeholder="رقم التصريح أو الطلب، الجهة، الفاتورة، السيارة، السائق"></label>
+<button>بحث</button> <button class="o" name="export" value="csv">تصدير CSV</button></form>
+<table><tr><th>الرقم</th><th>الحالة</th><th>المرسل ← المستلم</th><th>المسار</th><th>الأصناف</th><th>صالح حتى</th></tr>
+{% for p in page %}<tr><td><a href="{% url 'permits:permit' p.pk %}">{{ p.number|default:p.request_no|default:"مسودة" }}</a>{% if p.is_amendment %} <span class="tag warn">تعديل</span>{% endif %}</td>
+<td>{% include "permits/_status.html" with s=p.status name=p.get_status_display %}</td>
+<td>{{ p.sender.name }} ← {{ p.receiver_label }}</td><td>{{ p.from_place }} ← {{ p.to_place }}</td><td>{{ p.n }}</td>
+<td>{{ p.valid_until|date:"Y/m/d"|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا توجد طلبات{% if q or st %} بهذا البحث{% endif %}.</td></tr>{% endfor %}</table>
+{% if page.has_other_pages %}<p class="row">{% if page.has_previous %}<a class="btn o" href="?page={{ page.previous_page_number }}&st={{ st }}&q={{ q|urlencode }}">السابق</a>{% endif %}
+<span class="mut">صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn o" href="?page={{ page.next_page_number }}&st={{ st }}&q={{ q|urlencode }}">التالي</a>{% endif %}</p>{% endif %}
+{% endblock %}

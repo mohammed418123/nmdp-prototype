@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ d.title }}</h1><p class="sub" dir="rtl">الرقم <span dir="ltr">{{ d.number }}</span> · صدر {{ d.issued_at|date:"Y/m/d H:i" }} بواسطة {{ d.issued_by.profile.full_name }} · قالب: {{ d.template|default:"تصميم النظام" }} · بيانات الهيئة: النسخة {{ d.authority_version }}</p>
+{% include "docs/_nav.html" %}
+{% if d.cancelled_at %}<div class="msg error">ملغى في {{ d.cancelled_at|date:"Y/m/d H:i" }}: {{ d.cancel_reason }}</div>{% endif %}
+<div class="card"><p>{% if can_print %}<a class="btn" href="{% url 'docs:issued_file' d.pk 'pdf' %}" target="_blank">PDF للطباعة</a>{% endif %}
+{% if can_word %}<a class="btn o" href="{% url 'docs:issued_file' d.pk 'docx' %}">نسخة Word</a>{% endif %}
+<a class="btn o" href="{% url 'doc_verify' d.token %}" target="_blank">صفحة التحقق</a></p>
+<p class="small mut">نسخة Word للاطلاع والأرشفة. أي تعديل عليها بعد الاعتماد يجعلها غير رسمية، والمعتمد هو ما يظهر في صفحة التحقق. البصمة: <span dir="ltr">{{ d.sha|truncatechars:20 }}</span></p></div>
+{% if can_cancel and not d.cancelled_at %}<form method="post" class="card row">{% csrf_token %}<label>سبب الإلغاء <input name="reason" required></label><button class="r">إلغاء المستند</button></form>{% endif %}
+{% endblock %}

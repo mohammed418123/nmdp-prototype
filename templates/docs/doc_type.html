@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ dt.name }}</h1><p class="sub">التسلسل <span dir="ltr">{{ dt.sequence }}</span> · {% if current %}القالب المستخدم الآن: {{ current }} ({{ current.get_kind_display }}){% else %}يُستخدم تصميم النظام حتى يُعتمد قالب.{% endif %}</p>
+{% include "docs/_nav.html" %}
+<div class="card"><h3>المعاينة</h3><p>معاينة بالبيانات التجريبية: <a class="btn" href="{% url 'docs:preview' dt.pk 'pdf' %}" target="_blank">PDF</a> <a class="btn o" href="{% url 'docs:preview' dt.pk 'docx' %}">Word</a>
+<a class="btn o" href="{% url 'docs:preview' dt.pk 'word-template' %}">تنزيل قالب Word قابل للتعديل</a></p>
+<p class="small mut">قالب Word فيه التصميم نفسه مع الحقول على شكل {% templatetag openvariable %}permit.number{% templatetag closevariable %}. عدّل الشكل والنصوص في Word، واترك الحقول كما هي، ثم ارفعه هنا إصدارًا جديدًا. الصف الذي فيه {% templatetag openvariable %}item.…{% templatetag closevariable %} يتكرر لكل صنف تلقائيًا.</p></div>
+<div class="card"><h3>الإصدارات</h3><table><tr><th>الإصدار</th><th>المصدر</th><th>الحالة</th><th>يسري من</th><th>أنشأه</th><th>اعتمده</th><th></th></tr>
+{% for t in tpls %}<tr><td>{{ t.version }} — {{ t.name }}{% if t.note %}<br><span class="small mut">{{ t.note }}</span>{% endif %}</td><td>{{ t.get_kind_display }}{% if t.file_name %}<br><span class="small mut">{{ t.file_name }}</span>{% endif %}</td>
+<td><span class="tag {% if t.status == 'approved' %}ok{% elif t.status == 'stopped' %}bad{% else %}warn{% endif %}">{{ t.get_status_display }}</span></td><td>{{ t.effective_from|date:"Y/m/d" }}</td>
+<td class="small">{{ t.created_by.profile.full_name|default:"النظام" }}</td><td class="small">{{ t.approved_by.profile.full_name|default:"" }}</td>
+<td>{% if t.kind != 'reference' %}<a href="{% url 'docs:preview' dt.pk 'pdf' %}?tpl={{ t.pk }}" target="_blank">معاينة</a>{% endif %}
+{% if can_approve %}{% if t.status != 'approved' and t.kind != 'reference' %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="op" value="approve"><input type="hidden" name="tpl" value="{{ t.pk }}"><input type="date" name="effective_from" aria-label="يسري من"><button>اعتماد</button></form>
+{% elif t.status == 'approved' %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="op" value="stop"><button class="o" name="tpl" value="{{ t.pk }}">إيقاف</button></form>{% endif %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا قوالب؛ يُستخدم تصميم النظام.</td></tr>{% endfor %}</table></div>
+{% if can_tpl %}
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<input type="hidden" name="op" value="upload"><h3>رفع قالب</h3>
+<div class="fgrid"><div class="f"><label for="uf">ملف Word (.docx) للقالب، أو PDF وصورة للمرجعية</label><input id="uf" type="file" name="file" accept=".docx,.pdf,.png,.jpg,.jpeg" required></div>
+<div class="f"><label for="un">اسم القالب</label><input id="un" name="name"></div><div class="f"><label for="unt">ملاحظة الإصدار</label><input id="unt" name="note"></div></div>
+<p><button>رفع مسودة</button></p></form>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="op" value="spec"><h3>حقول المستند وتصميمه</h3>
+<p class="small mut">سطر لكل حقل: «التسمية|المسار». ثم سطر <b>#جدول</b> وتحته أعمدة الجدول «العنوان|item.المفتاح|العرض»، ثم <b>#نص</b> وتحته الفقرات (تقبل الحقول بين {% templatetag openvariable %} {% templatetag closevariable %})، ثم <b>#توقيع</b> وتحته «الصفة|مسار الاسم».{% if dt.builtin %} لهذا المستند تصميم مدمج في النظام؛ هذه الحقول تُستخدم فقط إذا لم يكن له تصميم مدمج.{% endif %}</p>
+<div class="fgrid"><div class="f wide"><textarea name="fields_hint" rows="12" dir="rtl" aria-label="حقول المستند">{{ dt.fields_hint }}</textarea></div>
+<div class="f"><label><input type="checkbox" name="landscape"{% if dt.landscape %} checked{% endif %}> اتجاه أفقي</label></div></div>
+<p class="small">المجموعات المتاحة: {% for p in paths %}<code dir="ltr">{{ p }}</code> {% endfor %}</p><p><button>حفظ</button></p></form>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="op" value="new"><h3>إصدار جديد بإعدادات الصفحة</h3><div class="fgrid">
+<div class="f"><label for="nn">الاسم</label><input id="nn" name="name" value="{{ dt.name }}"></div>
+<div class="f"><label for="np">حجم الورق</label><select id="np" name="paper"><option>A4</option><option>A5</option><option>Letter</option></select></div>
+<div class="f"><label for="nm">الهوامش (مم): أعلى، يمين، أسفل، يسار</label><input id="nm" name="margins_mm" value="18,16,18,16" dir="ltr"></div>
+<div class="f"><label for="nw">علامة مائية</label><input id="nw" name="watermark"></div>
+<div class="f"><label><input type="checkbox" name="landscape"> أفقي</label><label><input type="checkbox" name="show_qr" checked> رمز التحقق QR</label></div>
+<div class="f"><label for="nnt">ملاحظة الإصدار</label><input id="nnt" name="note"></div></div><p><button>إنشاء مسودة</button></p></form>
+{% endif %}
+<div class="card"><h3>آخر ما صدر</h3><ul>{% for d in issued %}<li><a href="{% url 'docs:issued_doc' d.pk %}">{{ d.number }}</a> · {{ d.issued_at|date:"Y/m/d" }}{% if d.cancelled_at %} <span class="tag bad">ملغى</span>{% endif %}</li>{% empty %}<li class="mut">لم يصدر شيء بعد.</li>{% endfor %}</ul></div>
+{% endblock %}

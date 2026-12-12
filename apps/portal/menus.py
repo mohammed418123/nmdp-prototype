@@ -34,6 +34,9 @@ ICONS = {
     "menu": "M4 6h16M4 12h16M4 18h16",
     "out": "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
     "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+    "gear": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 1.8L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3 1.5 1.5L7 19l3 1 1-2h2l1 2 3-1-.5-1.8 1.5-1.5 2 .3 1-3z",
+    "key": "M15 9a4 4 0 1 1-4 4M11 13l-8 8M6 18l2 2M8 16l2 2",
+    "qr": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2",
 }
 
 
@@ -101,6 +104,16 @@ def _fac_need(user, role):
     return Application.objects.filter(establishment=est, status__in=[Status.AWAITING_APPLICANT, Status.AWAITING_PAYMENT]).count()
 
 
+def _permits(user, role):
+    from apps.permits.models import TransportPermit as T
+    return T.objects.filter(status__in=[T.Status.SUBMITTED, T.Status.UNDER_REVIEW, T.Status.AWAITING_APPROVAL]).count()
+
+
+def _fac_permits(user, role):
+    from apps.permits.models import TransportPermit as T
+    return T.objects.filter(sender=user.profile.establishment, status=T.Status.NEEDS_COMPLETION).count()
+
+
 def _fac_recalls(user, role):
     from apps.supply.models import RecallNotice
     return RecallNotice.objects.filter(establishment=user.profile.establishment, acknowledged_at=None).count()
@@ -125,6 +138,15 @@ ITEMS = {
     "complaints": ("الشكاوى والتظلمات", "portal:complaints", "chat", ("complaints",), _complaints, "شكاوى وتظلمات قيد الدراسة"),
     "dashboard": ("اللوحات والمؤشرات", "portal:dashboard", "chart", ("dashboard",), None, ""),
     "audit": ("سجل التدقيق", "portal:audit", "shield", ("audit",), None, ""),
+    "permits": ("تصاريح نقل الأدوية", "permits:permits", "truck",
+                ("permits", "permit", "permit_new", "permit_items", "permit_doc", "vehicles"), _permits, "طلبات تصاريح تنتظر"),
+    "permit_check": ("التحقق الميداني", "permits:permit_verify_staff", "qr", ("permit_verify_staff",), None, ""),
+    "documents": ("النماذج والمستندات", "docs:templates", "doc", ("templates", "doc_type", "preview", "issued", "issued_doc"), None, ""),
+    "sys_home": ("لوحة الإدارة", "control:admin_home", "gear",
+                 ("admin_home", "authority", "branches", "branch", "departments", "general", "setup", "backups"), None, ""),
+    "sys_users": ("المستخدمون", "control:users", "user", ("users", "user", "user_new", "sessions"), None, ""),
+    "sys_roles": ("الأدوار والصلاحيات", "control:roles", "key", ("roles", "role", "delegations"), None, ""),
+    "sys_ref": ("البيانات المرجعية", "control:refdata", "book", ("refdata", "refcat", "governorates", "sequences"), None, ""),
     # المفتش
     "visits": ("زياراتي", "portal:inspector", "clip", ("inspector", "visit", "seize"), _visits, "زيارات لم تُنجز"),
     "check": ("افحص عبوة", "portal:inspector", "search", (), None, "", "#check"),
@@ -136,6 +158,8 @@ ITEMS = {
     "fac_move": ("حركة الأدوية", "portal:facility_movement", "truck", ("facility_movement",), None, ""),
     "fac_stmt": ("البيان الدوري", "portal:facility_statement", "doc", ("facility_statement",), None, ""),
     "fac_stock": ("رصيدي من التشغيلات", "portal:facility", "box", (), None, "", "#stock"),
+    "fac_permits": ("تصاريح نقل الأدوية", "permits:permits", "truck",
+                    ("permits", "permit", "permit_new", "permit_items", "permit_doc", "vehicles"), _fac_permits, "طلبات تصاريح تحتاج استكمالًا"),
     # عام
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
@@ -145,8 +169,14 @@ STAFF_GROUPS = [
     ("الطلبات والتسجيل", ["inbox", "committee", "registry", "pricing", "renewals"]),
     ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
     ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
-    ("التقارير والإدارة", ["dashboard", "audit"]),
+    ("التقارير والإدارة", ["dashboard", "audit", "documents"]),
+    ("إدارة النظام", ["sys_home", "sys_users", "sys_roles", "sys_ref"]),
 ]
+
+# شاشات تظهر لمن يملك صلاحية عرض وحدتها، أيًا كان دوره (تُمنح من «الأدوار والصلاحيات»)
+PERM_ITEMS = {"permits": "permits", "permit_check": "permits", "documents": "documents", "sys_home": "settings",
+              "sys_users": "users", "sys_roles": "roles", "sys_ref": "refdata"}
+PERM_GROUP = {"permits": "الاستيراد والجودة", "permit_check": "الاستيراد والجودة"}
 
 # ما يظهر لكل دور، بترتيب الأهمية. أول أربع شاشات منها تذهب للشريط السفلي في الهاتف.
 ROLE_ITEMS = {
@@ -170,12 +200,12 @@ ROLE_ITEMS = {
 FACILITY_GROUPS = [
     ("", ["fac_home"]),
     ("الطلبات", ["fac_new", "fac_apps", "fac_recalls"]),
-    ("الأدوية والتتبع", ["fac_move", "fac_stmt", "fac_stock"]),
+    ("الأدوية والتتبع", ["fac_move", "fac_permits", "fac_stmt", "fac_stock"]),
     ("عام", ["verify"]),
 ]
 FACILITY_TABS = ["fac_home", "fac_new", "fac_move", "fac_stmt"]
 
-INSPECTOR_GROUPS = [("", ["visits"]), ("في الميدان", ["check", "verify"])]
+INSPECTOR_GROUPS = [("", ["visits"]), ("في الميدان", ["check", "permit_check", "verify"])]
 INSPECTOR_TABS = ["visits", "check", "verify"]
 
 PUBLIC_TABS = [("تحقق", "portal:public", "", "search"), ("السحب", "portal:public", "#recalls", "recall"),
@@ -186,7 +216,9 @@ PUBLIC_TABS = [("تحقق", "portal:public", "", "search"), ("السحب", "port
 TAB_SHORT = {"inbox": "المهام", "committee": "اللجنة", "registry": "السجل", "renewals": "التجديد",
              "recalls": "السحب", "reports": "اليقظة", "penalties": "المخالفات", "seizures": "الضبط",
              "complaints": "الشكاوى", "dashboard": "اللوحات", "audit": "التدقيق", "fac_home": "الرئيسية",
-             "fac_new": "طلب جديد", "fac_move": "الحركة", "fac_stmt": "البيان", "check": "افحص عبوة", "verify": "تحقق"}
+             "fac_new": "طلب جديد", "fac_move": "الحركة", "fac_stmt": "البيان", "check": "افحص عبوة", "verify": "تحقق",
+             "permits": "التصاريح", "permit_check": "تحقق تصريح", "documents": "النماذج", "sys_home": "الإدارة",
+             "sys_users": "المستخدمون", "fac_permits": "التصاريح"}
 
 
 def _item(key, user, role, current, with_count=True):
@@ -211,8 +243,15 @@ def build(request):
     elif role == "inspector":
         groups, tabs = INSPECTOR_GROUPS, INSPECTOR_TABS
     else:
-        allowed = ROLE_ITEMS.get(role, ROLE_ITEMS["admin"])
-        groups = [(g, [k for k in keys if k == "home" or k in allowed]) for g, keys in STAFF_GROUPS]
+        from apps.control.perms import modules_visible
+        visible = modules_visible(u)
+        allowed = list(ROLE_ITEMS.get(role, ROLE_ITEMS["admin"]))
+        allowed += [k for k, m in PERM_ITEMS.items() if m in visible and k not in allowed]
+        if role == "port" and "permits" in allowed:
+            allowed.remove("permits")
+            allowed.insert(1, "permits")
+        staff_groups = [(g, keys + [k for k, pg in PERM_GROUP.items() if pg == g]) for g, keys in STAFF_GROUPS]
+        groups = [(g, [k for k in keys if k == "home" or k in allowed]) for g, keys in staff_groups]
         groups = [(g, ks) for g, ks in groups if ks]
         # الشاشات مرتبة داخل كل مجموعة بترتيب أهميتها لهذا الدور
         groups = [(g, sorted(ks, key=lambda k: -1 if k == "home" else allowed.index(k))) for g, ks in groups]

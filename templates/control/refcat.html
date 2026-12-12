@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ cat_name }}</h1>
+{% include "control/_nav.html" %}
+<p><a href="{% url 'control:refdata' %}">كل القوائم</a> · <a href="?export=csv">تصدير CSV</a></p>
+<table><tr><th>الرمز</th><th>الاسم</th><th>بالإنجليزية</th><th>يتبع</th><th>الترتيب</th><th>الحالة</th><th></th></tr>
+{% for r in rows %}<tr><td dir="ltr">{{ r.code }}</td><td>{{ r.name }}</td><td dir="ltr">{{ r.name_en }}</td><td>{{ r.parent|default:"" }}{% if r.governorate %} {{ r.governorate }}{% endif %}</td><td>{{ r.order }}</td>
+<td>{% if r.active %}<span class="tag ok">مفعّل</span>{% else %}<span class="tag bad">معطل</span>{% endif %}</td>
+<td><a href="?edit={{ r.pk }}">تعديل</a> <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="op" value="delete"><button class="o" name="item" value="{{ r.pk }}">حذف</button></form></td></tr>
+{% empty %}<tr><td colspan="7" class="mut">القائمة فارغة.</td></tr>{% endfor %}</table>
+<form method="post" class="card">{% csrf_token %}<h3>{% if edit %}تعديل «{{ edit.name }}»{% else %}إضافة بند{% endif %}</h3>{% include "control/_form.html" %}
+<p><button>حفظ</button>{% if edit %} <a class="btn o" href="{% url 'control:refcat' cat %}">إلغاء</a>{% endif %}</p></form>
+<form method="post" enctype="multipart/form-data" class="card row">{% csrf_token %}<input type="hidden" name="op" value="import">
+<label>استيراد من Excel أو CSV (الأعمدة: code, name, name_en) <input type="file" name="file" accept=".xlsx,.csv" required></label><button class="o">استيراد</button></form>
+{% endblock %}

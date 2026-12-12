@@ -50,11 +50,21 @@ def staff_only(*roles):
         @login_required
         def inner(request, *a, **kw):
             p = getattr(request.user, "profile", None)
-            if not p or not p.is_staff_role or (roles and p.role not in roles and p.role not in ("admin", "auditor")):
+            if not p or not p.is_staff_role or (roles and p.role not in roles and p.role not in ("admin", "auditor")
+                                                and not _granted(request)):
                 return HttpResponseForbidden("هذه الصفحة ليست ضمن صلاحيات دورك.")
             return view(request, *a, **kw)
         return inner
     return deco
+
+
+def _granted(request):
+    """دور إضافي أو تفويض ساري يمنح عرض وحدة هذه الشاشة (من «الإعدادات وإدارة النظام»)."""
+    from apps.control.catalog import SCREEN_MODULE
+    from apps.control.perms import has_perm
+    rm = getattr(request, "resolver_match", None)
+    module = SCREEN_MODULE.get(rm.url_name) if rm else None
+    return bool(module) and has_perm(request.user, module, "view")
 
 
 def facility_only(view):

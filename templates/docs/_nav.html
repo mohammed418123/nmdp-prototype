@@ -1,0 +1,3 @@
+<nav class="subnav" aria-label="أقسام المستندات"><a href="{% url 'docs:templates' %}" class="{% if request.resolver_match.url_name in 'templates doc_type' %}on{% endif %}">أنواع المستندات والقوالب</a>
+<a href="{% url 'docs:issued' %}" class="{% if request.resolver_match.url_name in 'issued issued_doc' %}on{% endif %}">المستندات الصادرة</a>
+<a href="{% url 'control:sequences' %}">تسلسل الأرقام</a></nav>

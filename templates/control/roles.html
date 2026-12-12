@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الأدوار والصلاحيات</h1><p class="sub">أدوار النظام الأساسية، والأدوار ومجموعات الصلاحيات المخصصة. افتح الدور لتعديل مصفوفة صلاحياته.</p>
+{% include "control/_nav.html" %}
+<table><tr><th>الدور</th><th>النوع</th><th>الصلاحيات</th><th>الموظفون</th><th>النطاق الافتراضي</th><th>الحالة</th></tr>
+{% for r in rows %}<tr><td><a href="{% url 'control:role' r.pk %}">{{ r.name }}</a> <span class="small mut" dir="ltr">{{ r.code }}</span>{% if r.copied_from %} <span class="small mut">منسوخ من {{ r.copied_from.name }}</span>{% endif %}</td>
+<td>{% if r.system %}أساسي{% elif r.is_group %}مجموعة صلاحيات{% else %}مخصص{% endif %}</td><td>{{ r.n_perms }}</td>
+<td>{% if r.system %}{% for k, n in primary.items %}{% if k == r.code %}{{ n }}{% endif %}{% endfor %} أساسي{% endif %}{% if r.n_users %} + {{ r.n_users }} إسناد{% endif %}</td>
+<td>{{ r.get_default_scope_display }}</td><td>{% if r.active %}<span class="tag ok">مفعّل</span>{% else %}<span class="tag bad">معطل</span>{% endif %}</td></tr>{% endfor %}</table>
+<details class="card"><summary><b>إنشاء دور أو مجموعة صلاحيات</b></summary><form method="post">{% csrf_token %}
+{% include "control/_form.html" %}
+<div class="fgrid"><div class="f"><label for="copy">انسخ صلاحيات دور قائم (اختياري)</label><select id="copy" name="copy"><option value="">لا</option>{% for r in rows %}<option value="{{ r.pk }}">{{ r.name }}</option>{% endfor %}</select></div></div>
+<p><button>إنشاء</button></p></form></details>
+{% endblock %}

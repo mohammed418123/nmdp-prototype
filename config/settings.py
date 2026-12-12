@@ -32,6 +32,9 @@ INSTALLED_APPS = [
     "apps.compliance",
     "apps.portal",
     "apps.api",
+    "apps.control",
+    "apps.docs",
+    "apps.permits",
 ]
 
 MIDDLEWARE = [
@@ -41,6 +44,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "apps.control.middleware.AccessMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 

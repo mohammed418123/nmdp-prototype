@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>البيانات المرجعية</h1><p class="sub">القوائم التي تُختار منها القيم في كل الشاشات. يُضاف البند ويُعدّل ويُعطّل، ولا يُحذف إذا كان مستخدمًا.</p>
+{% include "control/_nav.html" %}
+<div class="tiles">{% for key, name, n, url in extra %}<a class="kpi" href="{% url url %}"><small>{{ name }}</small><b>{{ n }}</b></a>{% endfor %}
+{% for c, n, count in cats %}<a class="kpi" href="{% url 'control:refcat' c %}"><small>{{ n }}</small><b>{{ count }}</b></a>{% endfor %}</div>
+{% endblock %}

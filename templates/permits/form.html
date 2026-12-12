@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>طلب تصريح نقل أدوية</h1><p class="sub">{% if src %}نسخة من {{ src }}. راجع البيانات قبل الحفظ.{% else %}البيانات الأساسية للنقل. الأصناف تضاف في الخطوة التالية يدويًا أو من ملف Excel أو بالماسح.{% endif %}</p></div></div>
+<form method="post" class="card">{% csrf_token %}
+{% if src %}<input type="hidden" name="source" value="1"><label class="row"><input type="checkbox" name="copy_items" value="1" checked> انسخ أصناف الطلب السابق أيضًا</label>{% endif %}
+{% include "control/_form.html" %}
+<p class="small mut">السيارات والسائقون المحفوظون سابقًا يظهرون في القائمة. اكتب بيانات سيارة أو سائق جديد ليُحفظا للطلبات القادمة.</p>
+<button>حفظ ومتابعة إلى الأصناف</button> <a class="btn o" href="{% url 'permits:permits' %}">رجوع</a></form>
+{% endblock %}

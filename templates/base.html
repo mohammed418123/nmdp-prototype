@@ -26,6 +26,11 @@
   {% else %}<a class="btn" href="{% url 'portal:login' %}">دخول المنشآت والموظفين</a>{% endif %}
   </div>
 </header>
+<nav class="tabs" aria-label="أهم الشاشات">
+  {% for t in nav_tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}">{{ t.icon }}<span>{{ t.label }}</span>{% if t.count %}<b class="cnt">{{ t.count }}</b>{% endif %}</a>{% endfor %}
+  {% if nav_groups %}<label for="navt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span></label>
+  {% elif not me %}<a href="{% url 'portal:login' %}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>دخول</span></a>{% endif %}
+</nav>
 {% if nav_groups %}
 <label for="navt" class="scrim" aria-hidden="true"></label>
 <aside class="side" aria-label="القائمة الرئيسية">
@@ -50,11 +55,7 @@
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </div></main>
-<nav class="tabs" aria-label="أهم الشاشات">
-  {% for t in nav_tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}">{{ t.icon }}<span>{{ t.label }}</span>{% if t.count %}<b class="cnt">{{ t.count }}</b>{% endif %}</a>{% endfor %}
-  {% if nav_groups %}<label for="navt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span></label>
-  {% elif not me %}<a href="{% url 'portal:login' %}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>دخول</span></a>{% endif %}
-</nav>
+
 <script src="{% static 'js/app.js' %}?v={{ app_build|default:'1' }}" defer></script>
 </body>
 </html>

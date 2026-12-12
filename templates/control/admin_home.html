@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الإعدادات وإدارة النظام</h1>
+<p class="sub">{{ auth.name }} · وضع التشغيل: {% if g.mode == "trial" %}<span class="tag">تجريبي</span>{% else %}<span class="tag ok">تشغيلي</span>{% endif %}</p>
+{% include "control/_nav.html" %}
+{% for text, url in alerts %}<div class="msg warning">{{ text }} <a href="{% url url %}">افتح</a></div>{% endfor %}
+<div class="grid">
+  <a class="kpi" href="{% url 'control:users' %}"><small>المستخدمون</small><b>{{ users_total }}</b><span class="small mut">{{ users_active }} نشط · {{ users_suspended }} موقوف</span></a>
+  <a class="kpi" href="{% url 'control:sessions' %}"><small>الجلسات النشطة الآن</small><b>{{ sessions }}</b></a>
+  <a class="kpi" href="{% url 'control:branches' %}"><small>الفروع والمكاتب والمنافذ</small><b>{{ branches }}</b><span class="small mut">{{ departments }} إدارة وقسم</span></a>
+  <a class="kpi" href="{% url 'control:roles' %}"><small>الأدوار</small><b>{{ roles }}</b></a>
+  <a class="kpi" href="{% url 'control:delegations' %}"><small>تفويضات تنتهي خلال 7 أيام</small><b>{{ expiring|length }}</b></a>
+  <div class="kpi"><small>معاملات متوقفة أكثر من 14 يومًا</small><b>{{ stalled }}</b></div>
+  <div class="kpi"><small>قوالب بانتظار الاعتماد</small><b>{{ tpl_pending }}</b></div>
+  <div class="kpi"><small>أخطاء آخر 7 أيام</small><b>{{ errors_7d }}</b></div>
+</div>
+<div class="grid">
+<div class="card"><h3>حالة النظام</h3>
+<table>
+<tr><td>قاعدة البيانات</td><td>{% if db_size %}{{ db_size|filesizeformat }}{% else %}خادم قاعدة بيانات{% endif %}</td></tr>
+<tr><td>التخزين المتاح</td><td>{{ disk.free|filesizeformat }} من {{ disk.total|filesizeformat }}</td></tr>
+<tr><td>آخر نسخة احتياطية</td><td>{% if last_backup %}{{ last_backup.at|date:"Y/m/d H:i" }}{% else %}<span class="red">لا توجد</span>{% endif %} {% if backup_late %}<span class="tag bad">متأخرة</span>{% endif %}</td></tr>
+{% for n, ok in integrations %}<tr><td>{{ n }}</td><td>{% if ok %}<span class="tag ok">مفعّل</span>{% else %}<span class="tag">غير مُعدّ</span>{% endif %}</td></tr>{% endfor %}
+</table></div>
+<div class="card"><h3>آخر تغييرات الإعدادات</h3>
+<ul class="timeline">{% for a in changes %}<li><b>{{ a.user.profile.full_name|default:a.user }}</b> · {{ a.at|date:"Y/m/d H:i" }}<br><span class="small">{{ a.detail|truncatechars:160 }}</span></li>{% empty %}<li class="mut">لا توجد تغييرات بعد.</li>{% endfor %}</ul>
+</div>
+</div>
+{% if expiring or expiring_grants %}<div class="card"><h3>صلاحيات تنتهي قريبًا</h3><table>
+{% for d in expiring %}<tr><td>{{ d.get_kind_display }}</td><td>{{ d.from_user.profile.full_name }} ← {{ d.to_user.profile.full_name }}</td><td>ينتهي {{ d.ends }}</td></tr>{% endfor %}
+{% for g in expiring_grants %}<tr><td>دور</td><td>{{ g.role.name }} لـ {{ g.user.profile.full_name }}</td><td>ينتهي {{ g.ends }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+<div class="card"><h3>سجل الأخطاء</h3><table>
+{% for e in errors %}<tr><td class="small">{{ e.at|date:"Y/m/d H:i" }}</td><td class="small">{{ e.path }}</td><td class="small mut">{{ e.error|truncatechars:120 }}</td></tr>{% empty %}<tr><td class="mut">لا أخطاء مسجلة.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -31,7 +31,17 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         call_command("flush", interactive=False, verbosity=0)
         with transaction.atomic():
+            # الإفراغ يحذف بيانات الإعدادات الأولية أيضًا، فتُعاد قبل البيانات التجريبية
+            from django.apps import apps as django_apps
+
+            from apps.control.seed import ensure_employees, seed
+            from apps.docs.seed import seed as seed_docs
+            get = lambda n: django_apps.get_model("control", n)  # noqa: E731
+            seed(get)
+            seed_docs(django_apps.get_model("docs", "DocType"))
             self.build()
+            ensure_employees(get, User, Profile)
+            self.permits_demo()
         self.stdout.write(self.style.SUCCESS("تم تحميل البيانات الوهمية. كلمة مرور كل الحسابات: " + PASSWORD))
 
     # ------------------------------------------------------------------
@@ -301,3 +311,57 @@ class Command(BaseCommand):
         comp.request_destruction(salam, U["salam"], [(old, 860)])
         sup.create_report("adverse", "أموكسال", "طفح جلدي وحكة بعد الجرعة الثانية", "A1132", reporter_type="صيدلي", governorate="عدن")
         sup.create_report("suspect", "سيتافين", "عبوة بلون مختلف ورقم تشغيلة غير مقروء في سوق شعبي", "", governorate="تعز")
+
+    def permits_demo(self):
+        """تصاريح نقل بحالات مختلفة. تأتي بعد تهيئة الموظفين لأن الاعتماد يحتاج قرار تعيين."""
+        from apps.control.models import Branch, RefItem
+        from apps.permits import services as ps
+        from apps.permits.models import Driver, PermitItem, TransportPermit as T, Vehicle
+        today = timezone.localdate()
+        U = {u.username: u for u in User.objects.all()}
+        e = {x.name: x for x in E.objects.all()}
+        noor, salam, rayyan, wadi = e["شركة النور للأدوية"], e["مخزن السلام للأدوية"], e["مخزن الريان للأدوية"], e["مصنع الوادي للأدوية"]
+        kind = RefItem.objects.filter(category="vehicle_kind").first()
+        pk_ = RefItem.objects.filter(category="permit_kind").first()
+        mode = RefItem.objects.filter(category="transport_mode").first()
+        hq = Branch.objects.order_by("pk").first()
+        v1 = Vehicle.objects.create(plate="12345/1", kind=kind, color="أبيض", cooled=True, owner=noor)
+        v2 = Vehicle.objects.create(plate="67890/2", kind=kind, color="أزرق", cooled=True, owner=wadi)
+        d1 = Driver.objects.create(name="سائق تجريبي أول", id_no="01010000001", phone="770000001", license_no="DL-0001", establishment=noor)
+        d2 = Driver.objects.create(name="سائق تجريبي ثانٍ", id_no="01010000002", phone="770000002", license_no="DL-0002", establishment=wadi)
+
+        def new(sender, receiver, frm, to, veh, drv, batches, user, invoice):
+            p = T.objects.create(sender=sender, receiver=receiver, from_place=frm, to_place=to, vehicle=veh, driver=drv, kind=pk_,
+                                 transport_mode=mode, branch=hq, cartons=12, invoice_no=invoice, invoice_date=today, travel_date=today,
+                                 created_by=user)
+            for i, (num, qty, bonus) in enumerate(batches, 1):
+                b = Batch.objects.select_related("product").get(number=num)
+                d = ps.enrich_item({"trade_name": b.product.trade_name, "batch_no": b.number, "qty": qty, "bonus": bonus,
+                                    "unit": "علبة"})
+                PermitItem.objects.create(permit=p, line=i, product_id=d.pop("product", None), batch_id=d.pop("batch", None),
+                                          source="registry", **{k: v for k, v in d.items() if hasattr(PermitItem, k)})
+            ps.PermitEvent.objects.create(permit=p, user=user, action="create", to_status=p.status)
+            return p
+
+        # 1) صادر وساري
+        p1 = new(noor, salam, "أمانة العاصمة", "أمانة العاصمة", v1, d1, [("B2405", 200, 10), ("A1132", 100, 0)], U["noor"], "F-9101")
+        p1.use = T.Use.MULTI
+        p1.save()
+        ps.transition(U["noor"], p1, "submit")
+        ps.transition(U["reception"], p1, "receive")
+        ps.transition(U["reviewer1"], p1, "refer")
+        ps.transition(U["dg"], p1, "approve")
+        ps.transition(U["inspector"], p1, "execute", place="نقطة تفتيش تجريبية", note="مطابق")
+        # 2) بانتظار الاعتماد
+        p2 = new(wadi, rayyan, "حضرموت", "عدن", v2, d2, [("G0871", 400, 20)], U["wadi"], "F-9102")
+        ps.transition(U["wadi"], p2, "submit")
+        ps.transition(U["reception"], p2, "receive")
+        ps.transition(U["reviewer2"], p2, "refer")
+        # 3) أعيد لاستكمال البيانات
+        p3 = new(noor, rayyan, "أمانة العاصمة", "عدن", v1, None, [("B2409", 150, 0)], U["noor"], "F-9103")
+        ps.transition(U["noor"], p3, "submit")
+        ps.transition(U["reception"], p3, "return", note="بيانات السائق ناقصة")
+        # 4) مسودة ومستلم غير مسجل
+        p4 = new(noor, None, "أمانة العاصمة", "تعز", v1, d1, [("B2405", 50, 0)], U["noor_staff"], "")
+        p4.receiver_name, p4.receiver_address = "مستشفى تجريبي", "تعز"
+        p4.save()

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الإعدادات العامة</h1>
+<p class="sub">اللغة والتوقيت والتقويم والعملات والدوام والطباعة والمرفقات والأرشفة والنسخ والإشعارات والتكامل.</p>
+{% include "control/_nav.html" %}
+<form method="post">{% csrf_token %}
+{% for title, fields in groups %}<div class="card"><h3>{{ title }}</h3><div class="fgrid">
+{% for key, label, kind, val in fields %}<div class="f{% if kind == 'text' %} wide{% endif %}"><label for="g_{{ key }}">{{ label }}</label>
+{% if kind == "bool" %}<input type="checkbox" id="g_{{ key }}" name="{{ key }}"{% if val %} checked{% endif %}>
+{% elif kind == "text" %}<textarea id="g_{{ key }}" name="{{ key }}" rows="3">{{ val }}</textarea>
+{% elif kind %}<select id="g_{{ key }}" name="{{ key }}">{% for v, n in kind %}<option value="{{ v }}"{% if v == val %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+{% else %}<input id="g_{{ key }}" name="{{ key }}" value="{{ val }}">{% endif %}</div>{% endfor %}
+</div></div>{% endfor %}
+<div class="card"><div class="fgrid"><div class="f wide"><label for="g_note">سبب التعديل *</label><input id="g_note" name="note" required></div></div>
+<p><button>حفظ الإعدادات</button></p></div></form>
+<div class="card"><h3>العطل الرسمية</h3><table>{% for h in holidays %}<tr><td>{{ h.date|date:"Y/m/d" }}</td><td>{{ h.name }}</td>
+<td><form method="post" class="inline">{% csrf_token %}<button class="o" name="del_holiday" value="{{ h.pk }}">حذف</button></form></td></tr>{% empty %}<tr><td class="mut">لا توجد عطل مسجلة.</td></tr>{% endfor %}</table>
+<form method="post" class="row">{% csrf_token %}<label>التاريخ <input type="date" name="holiday_date" required></label><label>المناسبة <input name="holiday_name"></label><button>إضافة</button></form></div>
+{% endblock %}

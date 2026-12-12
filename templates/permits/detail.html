@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>{% if p.number %}تصريح نقل {{ p.number }}{% else %}طلب تصريح نقل {{ p.request_no|default:"(مسودة)" }}{% endif %}</h1>
+<p class="sub">{% include "permits/_status.html" with s=p.status name=p.get_status_display %}{% if p.status_reason %} — {{ p.status_reason }}{% endif %}
+{% if p.is_amendment and p.source %} · تعديل رسمي للتصريح <a href="{% url 'permits:permit' p.source.pk %}">{{ p.source }}</a>{% endif %}</p></div>
+<div class="row">{% if can_pdf %}<a class="btn" href="{% url 'permits:permit_doc' p.pk 'pdf' %}" target="_blank">التصريح PDF</a>{% endif %}
+{% if can_docx %}<a class="btn o" href="{% url 'permits:permit_doc' p.pk 'docx' %}">نسخة Word</a>{% endif %}
+<a class="btn o" href="{% url 'permits:permit_new' %}?copy={{ p.pk }}">طلب جديد مثله</a></div></div>
+
+{% if problems %}<div class="msg warning"><b>قبل الاعتماد:</b><ul>{% for x in problems %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+{% if can_docx %}<p class="small mut">نسخة Word للأرشيف والمراسلات. أي تعديل عليها بعد الاعتماد لا يجعلها رسمية؛ المعتمد هو PDF المحفوظ في النظام برمز التحقق.</p>{% endif %}
+
+{% if ops %}<div class="card"><h3>الإجراءات المتاحة لك</h3>
+{% for op, name in ops %}<form method="post" class="row" style="margin:.3rem 0">{% csrf_token %}<input type="hidden" name="op" value="{{ op }}">
+{% if op in reason_ops %}<input name="reason" required placeholder="السبب (يظهر في السجل)" style="flex:1">{% endif %}
+{% if op == 'extend' %}<input name="days" type="number" min="1" max="60" required placeholder="أيام التمديد" style="width:9rem">{% endif %}
+{% if op == 'execute' %}<input name="place" required placeholder="النقطة أو المكان" style="flex:1"><input name="reason" placeholder="ملاحظة"><label><input type="checkbox" name="final" value="1"> وصلت الشحنة</label>{% endif %}
+<button class="{% if op == 'reject' or op == 'cancel' or op == 'suspend' %}danger{% elif op == 'return' %}o{% endif %}">{{ name }}</button></form>{% endfor %}
+{% if can_amend %}<form method="post" class="row">{% csrf_token %}<input type="hidden" name="op" value="amend"><button class="o">إنشاء تعديل رسمي</button>
+<span class="small mut">يُنشأ طلب جديد برقم جديد، ويلغى هذا التصريح عند اعتماد التعديل.</span></form>{% endif %}
+</div>{% endif %}
+
+<div class="card"><h3>بيانات النقل</h3>
+<table><tr><td>الجهة المرسلة</td><td>{{ p.sender.name }} <span class="small mut">{{ p.sender.uid }}</span>{% if not p.sender.license_valid %} <span class="tag bad">الترخيص غير ساري</span>{% endif %}</td></tr>
+<tr><td>الجهة المستلمة</td><td>{{ p.receiver_label }} {{ p.receiver_address }}</td></tr>
+<tr><td>من ← إلى</td><td>{{ p.from_place }} ← {{ p.to_place }}</td></tr>
+<tr><td>نوع البضاعة · الكراتين</td><td>{{ p.goods_type }} · {{ p.cartons }}</td></tr>
+<tr><td>الفاتورة</td><td>{{ p.invoice_no|default:"—" }} {{ p.invoice_date|date:"Y/m/d" }}</td></tr>
+<tr><td>السيارة</td><td>{% if p.vehicle %}{{ p.vehicle.kind|default:"" }} رقم {{ p.vehicle.plate }} {{ p.vehicle.color }}{% else %}<span class="tag warn">ناقصة</span>{% endif %}</td></tr>
+<tr><td>السائق</td><td>{% if p.driver %}{{ p.driver.name }} · هوية {{ p.driver.id_no }} · {{ p.driver.phone }}{% else %}<span class="tag warn">ناقص</span>{% endif %}</td></tr>
+<tr><td>الصلاحية</td><td>{{ p.valid_days }} أيام{% if p.valid_until %} · حتى {{ p.valid_until|date:"Y/m/d" }}{% endif %} · {{ p.get_use_display }}</td></tr>
+<tr><td>الفرع المختص</td><td>{{ p.branch|default:"—" }}</td></tr>
+{% if p.notes %}<tr><td>ملاحظات</td><td>{{ p.notes|linebreaksbr }}</td></tr>{% endif %}</table>
+{% if form %}<details><summary>تعديل البيانات</summary><form method="post">{% csrf_token %}<input type="hidden" name="op" value="edit">{% include "control/_form.html" %}<button>حفظ</button></form></details>{% endif %}
+</div>
+
+<div class="card"><div class="row" style="justify-content:space-between"><h3>الأصناف ({{ n }}، إجمالي الكمية {{ total }})</h3>
+<a class="btn {% if can_edit %}{% else %}o{% endif %}" href="{% url 'permits:permit_items' p.pk %}">{% if can_edit %}تعديل الأصناف{% else %}عرض الكشف كاملًا{% endif %}</a></div>
+<div style="overflow-x:auto"><table class="small"><tr><th>#</th><th>الاسم التجاري</th><th>التشغيلة</th><th>الانتهاء</th><th>الكمية</th><th>المجاني</th><th>الإجمالي</th>{% if staff %}<th>المطابقة</th>{% endif %}</tr>
+{% for it in items|slice:":15" %}<tr><td>{{ it.line }}</td><td>{{ it.trade_name }} <span class="mut">{{ it.strength }}</span></td><td dir="ltr">{{ it.batch_no }}</td><td>{{ it.exp_date|date:"Y/m" }}</td>
+<td>{{ it.qty }} {{ it.unit }}</td><td>{{ it.bonus }}</td><td>{{ it.total }}</td>{% if staff %}<td>{% if it.verified %}<span class="tag ok">مطابق</span>{% elif it.flags %}<span class="tag warn" title="{{ it.flags }}">{{ it.flags|truncatechars:50 }}</span>{% else %}<span class="mut">لم يُفحص</span>{% endif %}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="8" class="mut">لم تُضف أصناف بعد.</td></tr>{% endfor %}</table></div>
+{% if n > 15 %}<p class="small mut">يظهر أول 15 صنفًا. الكشف الكامل في صفحة الأصناف وفي ملحق التصريح.</p>{% endif %}</div>
+
+<div class="card"><h3>المرفقات</h3>
+<ul>{% for a in attachments %}<li><a href="{% url 'permits:permit_attachment' p.pk a.pk %}">{{ a.name }}</a> <span class="small mut">{{ a.kind|default:"" }} · {{ a.size|filesizeformat }}</span>
+{% if can_edit %}<form method="post" action="{% url 'permits:permit_attachment' p.pk a.pk %}" style="display:inline">{% csrf_token %}<button class="o small">حذف</button></form>{% endif %}</li>
+{% empty %}<li class="mut">لا مرفقات. أرفق الفاتورة وصور الوثائق المطلوبة.</li>{% endfor %}</ul>
+{% if can_edit or staff %}<form method="post" enctype="multipart/form-data" class="row">{% csrf_token %}<input type="hidden" name="op" value="attach">{{ attach_form.kind }} {{ attach_form.file }}<button class="o">إرفاق</button></form>{% endif %}</div>
+
+{% if executions %}<div class="card"><h3>سجل المرور والتنفيذ</h3><table><tr><th>الوقت</th><th>المكان</th><th>بواسطة</th><th>ملاحظة</th></tr>
+{% for x in executions %}<tr><td>{{ x.at|date:"Y/m/d H:i" }}</td><td>{{ x.place }}{% if x.final %} <span class="tag ok">وصلت</span>{% endif %}</td><td>{{ x.by.profile.full_name|default:x.by }}</td><td>{{ x.note }}</td></tr>{% endfor %}</table></div>{% endif %}
+
+{% if versions %}<div class="card"><h3>الإصدارات</h3><table><tr><th>الرقم</th><th>تاريخ الإصدار</th><th>الحالة</th><th></th></tr>
+{% for d in versions %}<tr><td dir="ltr">{{ d.number }}</td><td>{{ d.issued_at|date:"Y/m/d H:i" }}</td><td>{% if d.cancelled_at %}<span class="tag bad">ملغى</span> <span class="small mut">{{ d.cancel_reason }}</span>{% else %}<span class="tag ok">ساري</span>{% endif %}</td>
+<td>{% if can_pdf %}<a href="{% url 'permits:permit_doc' p.pk 'pdf' %}?v={{ d.pk }}" target="_blank">PDF</a>{% endif %} <a href="{% url 'doc_verify' d.token %}" target="_blank">صفحة التحقق</a></td></tr>{% endfor %}</table></div>{% endif %}
+
+<div class="card"><h3>سجل الطلب</h3><ul class="steplist">{% for e in events %}<li><b>{{ e.at|date:"Y/m/d H:i" }}</b> {{ e.user.profile.full_name|default:"النظام" }} — {{ e.action }}{% if e.to_status and e.to_status != e.from_status %} ({{ e.from_status|default:"جديد" }} ← {{ e.to_status }}){% endif %}{% if e.note %}: {{ e.note }}{% endif %}</li>{% endfor %}</ul>
+{% if copies %}<p class="small">طلبات مأخوذة من هذا الطلب: {% for c in copies %}<a href="{% url 'permits:permit' c.pk %}">{{ c }}</a> {% endfor %}</p>{% endif %}</div>
+{% endblock %}
