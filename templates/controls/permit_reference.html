@@ -25,7 +25,7 @@ td{border:1px solid #444;padding:6px 8px;vertical-align:top;overflow-wrap:anywhe
 footer{border-top:4px double #222;display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px;align-items:center;margin-top:auto;padding-top:7px;font-size:11px;font-weight:bold;line-height:1.5}
 footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:10px;color:#a52620}footer img{display:block;width:13mm;height:13mm;margin:auto}
 @media print{body{background:#fff}.actions{display:none}.paper{margin:0;box-shadow:none;break-inside:avoid}}
-@media screen and (max-width:850px){.viewport{overflow-x:auto;padding:0 4px}.paper{width:100%;min-width:600px;min-height:850px;padding:18px 24px}.actions{position:relative}}
+@media screen and (max-width:850px){.viewport{overflow-x:auto;padding:0 4px}.actions{position:relative}}
 </style></head><body>
 <div class="actions">{% if s.preview %}<a href="?branch={{ s.branch_id }}">العودة للنماذج</a>{% else %}<a href="../../">العودة إلى التصريح</a>{% endif %}
 <form method="post" action="{% if s.preview %}?branch={{ s.branch_id }}&amp;form={{ s.kind }}&amp;format=pdf{% else %}../pdf/{% endif %}">{% csrf_token %}<button type="submit">تنزيل PDF</button></form></div>
@@ -50,4 +50,4 @@ footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:
 <div class="closing">{{ sheet.conclusion }}</div><div class="thanks">مع جزيل الشكر والتقدير</div>
 <div class="approval"><div class="notes"><b>ملاحظات:</b>{% for note in sheet.notes %}<p>• {{ note }}</p>{% endfor %}</div><div class="empty-stamp">موضع اعتماد تجريبي<br>بدون توقيع أو ختم رسمي</div></div>
 <footer><div>{{ sheet.branch }}<br>{{ sheet.address }}{% if sheet.phone %}<br>هاتف: {{ sheet.phone }}{% endif %}</div><div class="qr"><img alt="رمز تجريبي" src="data:image/svg+xml;base64,{{ qr }}">رمز تجريبي فقط</div><div class="en">{{ sheet.branch_en }}<br>DEMO - NOT VALID</div></footer>
-</article></div></body></html>
+</article></div><script>function fitPaper(){const p=document.querySelector(".paper");p.style.zoom=Math.min(1,Math.max(.2,(window.innerWidth-8)/p.offsetWidth));}fitPaper();window.addEventListener("resize",fitPaper);window.addEventListener("beforeprint",()=>document.querySelector(".paper").style.zoom=1);window.addEventListener("afterprint",fitPaper);</script></body></html>

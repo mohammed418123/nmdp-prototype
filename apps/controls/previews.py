@@ -48,19 +48,19 @@ def preview(request):
     number = f"{b.prefix}/{b.code}/{today.year}/DEMO"
     h = letterhead(b)
     if kind in ("sale","return"):
-        back = kind=="return"
+        is_return = kind=="return"
         o = Office.objects.filter(pk=1).first() or Office()
         snapshot = dict(office=model_to_dict(o),layout=current(),logo=o.logo,branch=b.name,address=b.address,
             phone=b.phone,branch_area=area,kind=kind,issued=str(today),issuer="المدير المفوّض • للعرض فقط",
             company=company,original_invoice="INV-120",return_reason="إعادة العبوات الزائدة",
-            origin=destination if back else area,destination=area if back else destination,
-            sender=client if back else company,recipient=company if back else client,
+            origin=destination if is_return else area,destination=area if is_return else destination,
+            sender=client if is_return else company,recipient=company if is_return else client,
             url="DEMO-ONLY "+number,preview=True,branch_id=b.pk,
             rows=[["صنف تجريبي أ","A-01",str(today+timedelta(days=360)),60],
                   ["صنف تجريبي ب","B-02",str(today+timedelta(days=420)),42]])
         permit=Permit(number=number,branch=b,snapshot=snapshot,kind=kind,cartons=5,loose=2,
             driver="سائق تجريبي",plate="DEMO-12",vehicle="مركبة نقل",date=today,
-            invoice="RET-48" if back else "INV-120",memo="M-08",expires=today+timedelta(days=3))
+            invoice="RET-48" if is_return else "INV-120",memo="M-08",expires=today+timedelta(days=3))
         if pdf:
             content, _ = generate(permit, "pdf")
             return pdf_response(request, content, filename, back)

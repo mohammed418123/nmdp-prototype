@@ -560,6 +560,7 @@ class BranchDefaults(DemoData):
             save.assert_not_called()
             result = self.client.post(url)
             self.assertContains(result, "تم حفظ ملف PDF")
+            self.assertContains(result, f"/controls/preview/?branch={branch.pk}&amp;form=sale")
             save.assert_called_once()
             data, name = save.call_args.args
             self.assertTrue(data.startswith(b"%PDF-"))
