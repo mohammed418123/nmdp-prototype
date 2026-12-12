@@ -10,7 +10,7 @@ from django.utils.timezone import localdate
 from apps.core.models import audit, AuditLog
 from apps.supply.models import Batch
 from .models import Office, Branch, Permit
-from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit, can_edit_draft, can_delete_draft, validate_draft
+from .service import grants, available, allowed, step, validate, applicant_company, company_can_submit, can_edit_draft, can_delete_draft, validate_draft, full_training_access
 from .demo_setup import local_training
 
 
@@ -119,7 +119,7 @@ def home(request):
         request,
         "controls/home.html",
         dict(
-            items=items[:300], states=states, selected_state=status, query=query, training=local_training(request.user),
+            items=items[:300], states=states, selected_state=status, query=query, training=local_training(request.user), full_admin=full_training_access(request.user),
             rights=g,
             create=g.filter(create=True, branch__is_closed=False).exists() or (company_can_submit(request.user) and Branch.objects.filter(area=applicant_company(request.user).governorate, is_closed=False).exists()),
         ),
@@ -137,7 +137,6 @@ def edit(request, pk=None):
         get_object_or_404(
             available(request.user).select_for_update(),
             pk=pk,
-            author=request.user,
             state__in=["مسودة", "معاد للاستكمال"],
         )
         if pk

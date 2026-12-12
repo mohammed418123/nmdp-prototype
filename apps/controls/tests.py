@@ -129,8 +129,33 @@ class Transport(DemoData):
             self.assertContains(self.client.get("/controls/new/?example=1"), "حفظ")
         grant = Grant.objects.get(user=U("admin"), branch=self.branch)
         self.assertTrue(grant.create)
-        self.assertFalse(grant.approve)
-        self.assertFalse(grant.review)
+        self.assertTrue(grant.approve)
+        self.assertTrue(grant.review)
+        self.assertTrue(grant.dispatch)
+        self.assertTrue(grant.revoke)
+        self.assertTrue(grant.export)
+        with patch.dict("os.environ", {"NMDP_STANDALONE":"0"}):
+            from .service import grants
+            self.assertFalse(grants(U("admin")).exists())
+
+    def test_admin_full_local_workflow(self):
+        Grant.objects.filter(branch=self.branch).update(reference="محاكاة للتجربة")
+        with patch.dict("os.environ", {"NMDP_STANDALONE":"1"}):
+            configure_permit_training()
+            self.client.force_login(U("admin"))
+            self.assertEqual(self.client.post("/controls/new/", dict(self.data, intent="save")).status_code, 302)
+            p = Permit.objects.get()
+            url = f"/controls/{p.pk}/"
+            self.assertEqual(self.client.post(url, {"action":"تقديم"}).status_code, 302)
+            self.assertEqual(self.client.post(url, {"action":"مراجعة"}).status_code, 302)
+            self.assertEqual(self.client.post(url, {"action":"إصدار","expires":self.end}).status_code, 302)
+            p.refresh_from_db()
+            self.assertEqual(p.state, "صادر")
+            self.assertEqual(p.reviewer, U("admin"))
+            self.assertTrue(p.number)
+            self.assertEqual(self.client.post(url, {"action":"إلغاء","note":"اختبار محلي"}).status_code, 302)
+            p.refresh_from_db()
+            self.assertEqual(p.state, "ملغى")
 
     def test_export(self):
         p = self.issue()

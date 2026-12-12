@@ -53,11 +53,8 @@ def _migrate_and_seed(data_dir):
             from apps.controls.demo_setup import configure_demo
             configure_demo()
             marker.write_text("1")
-    permit_marker = data_dir / "demo-permits-40.ok"
-    if not permit_marker.exists():
-        from apps.controls.demo_setup import configure_permit_training
-        configure_permit_training()
-        permit_marker.write_text("1")
+    from apps.controls.demo_setup import configure_permit_training
+    configure_permit_training()
 
 
 def reset(data_dir):

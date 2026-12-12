@@ -7,6 +7,7 @@ from apps.supply.models import Batch
 from apps.supply.services import holdings
 from apps.compliance.services import seized_quantity
 from .models import Grant, Office, Permit, Serial
+from .demo_setup import training_admin, TRAINING_REF, OLD_TRAINING_REF
 
 
 def grants(user):
@@ -16,7 +17,17 @@ def grants(user):
         or getattr(getattr(user, "profile", None), "establishment_id", None)
     ):
         return Grant.objects.none()
-    return Grant.current().filter(user=user)
+    result = Grant.current().filter(user=user)
+    if not training_admin(user):
+        result = result.exclude(reference__in=[TRAINING_REF, OLD_TRAINING_REF])
+    return result
+
+
+def full_training_access(user, branch=None):
+    if not training_admin(user):
+        return False
+    qs = grants(user).filter(reference=TRAINING_REF, create=True, review=True, approve=True)
+    return qs.filter(branch=branch).exists() if branch is not None else qs.exists()
 
 
 COMPANY_KINDS = (Establishment.Kind.AGENT, Establishment.Kind.IMPORTER, Establishment.Kind.MANUFACTURER)
@@ -38,20 +49,25 @@ def company_can_submit(user):
 def available(user):
     from django.db.models import Q
     company = applicant_company(user)
-    visible = Permit.objects.exclude(Q(state="مسودة") & ~Q(author=user))
+    visible = Permit.objects.all()
+    if not full_training_access(user):
+        visible = visible.exclude(Q(state="مسودة") & ~Q(author=user))
+    else:
+        scope = grants(user).filter(reference=TRAINING_REF).values("branch_id")
+        visible = visible.exclude(Q(state="مسودة") & ~Q(author=user) & ~Q(branch_id__in=scope))
     if company:
         return visible.filter(Q(kind=Permit.Kind.SALE, source=company) | Q(kind=Permit.Kind.RETURN, target=company))
     return visible.filter(branch_id__in=grants(user).values("branch_id"))
 
 
 def can_edit_draft(p, user):
-    return (p.author_id == user.pk and p.state in ("مسودة", "معاد للاستكمال")
+    return ((p.author_id == user.pk or full_training_access(user, p.branch)) and p.state in ("مسودة", "معاد للاستكمال")
             and not p.branch.is_closed and
             (grants(user).filter(branch=p.branch, create=True).exists() or company_can_submit(user)))
 
 
 def can_delete_draft(p, user):
-    return (p.state == "مسودة" and p.number is None and p.author_id == user.pk and
+    return (p.state == "مسودة" and p.number is None and (p.author_id == user.pk or full_training_access(user, p.branch)) and
             (grants(user).filter(branch=p.branch, create=True).exists() or company_can_submit(user)))
 
 
@@ -68,17 +84,18 @@ def validate_draft(p):
 def allowed(p, user):
     g = grants(user).filter(branch=p.branch)
     result = []
+    demo_admin = full_training_access(user, p.branch)
     if p.state == "مسودة" and can_edit_draft(p, user):
         result.append("تقديم")
-    if p.state == "مقدم" and p.author_id != user.pk and g.filter(review=True).exists():
+    if p.state == "مقدم" and (demo_admin or p.author_id != user.pk) and g.filter(review=True).exists():
         result += ["مراجعة", "إرجاع"]
     if (
         p.state == "تمت المراجعة"
-        and user.pk not in (p.author_id, p.reviewer_id)
+        and (demo_admin or user.pk not in (p.author_id, p.reviewer_id))
         and g.filter(approve=True).exists()
     ):
         result += ["إصدار", "رفض"]
-    if p.state == "صادر" and user.pk != p.author_id and g.filter(revoke=True).exists():
+    if p.state == "صادر" and (demo_admin or user.pk != p.author_id) and g.filter(revoke=True).exists():
         result += ["إلغاء"]
     if g.filter(dispatch=True).exists():
         if p.state == "صادر" and p.expires >= localdate():
@@ -87,7 +104,7 @@ def allowed(p, user):
             result.append("تأكيد الوصول")
     if (
         p.state == "معاد للاستكمال"
-        and user.pk == p.author_id
+        and (demo_admin or user.pk == p.author_id)
         and (g.filter(create=True).exists() or company_can_submit(user))
     ):
         result += ["استكمال"]
@@ -255,5 +272,5 @@ def step(user, pk, action, note="", expires=None):
     }[action]
     p.note = note
     p.save()
-    audit(user, action + " طلب نقل", p, f"{p} | {note}")
+    audit(user, action + " طلب نقل", p, f"{p} | {note}" + (" | صلاحية مسؤول النظام في التجربة المحلية" if full_training_access(user, p.branch) else ""))
     return p

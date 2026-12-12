@@ -70,7 +70,8 @@ def configure_demo():
                     questions="\n".join(INSPECTION_CHECKLIST[kind]))
 
 
-TRAINING_REF = "تفويض إنشاء المسودات للتجربة المحلية"
+TRAINING_REF = "تفويض مسؤول النظام الكامل للتجربة المحلية"
+OLD_TRAINING_REF = "تفويض إنشاء المسودات للتجربة المحلية"
 
 
 def local_training(user):
@@ -81,15 +82,29 @@ def local_training(user):
             and not getattr(user.profile, "establishment_id", None))
 
 
+def training_admin(user):
+    return local_training(user) and user.is_superuser and user.username == "admin"
+
+
 @transaction.atomic
 def configure_permit_training():
-    """Only the seeded local demo; never grant review or approval to admin."""
+    """Full workflow access for the main administrator on the seeded local demo only."""
     admin = User.objects.filter(username="admin", is_superuser=True, is_active=True).first()
-    if not admin or not local_training(admin):
+    if not admin or not training_admin(admin):
         return
     today = localdate()
     demo = Grant.objects.filter(reference__in=["محاكاة للتجربة", "تفويض تجريبي لمدة ٣٠ يومًا"])
-    for branch in Branch.objects.filter(pk__in=demo.values("branch_id"), is_closed=False):
-        if not Grant.objects.filter(user=admin, branch=branch).exists():
+    if not demo.exists():
+        return
+    flags = dict(create=True, review=True, approve=True, revoke=True, dispatch=True, export=True)
+    for branch in Branch.objects.all():
+        grant = Grant.objects.filter(user=admin, branch=branch, reference__in=[TRAINING_REF, OLD_TRAINING_REF]).first()
+        if not grant:
             Grant.objects.create(user=admin, branch=branch, start=today, end=today+timedelta(days=30),
-                                 reference=TRAINING_REF, create=True, export=True)
+                                 reference=TRAINING_REF, **flags)
+        elif grant.reference != TRAINING_REF or not grant.active or grant.start > today or grant.end < today or not all(getattr(grant, k) for k in flags):
+            grant.reference = TRAINING_REF
+            grant.start, grant.end, grant.active = today, today+timedelta(days=30), True
+            for k, v in flags.items():
+                setattr(grant, k, v)
+            grant.save()
