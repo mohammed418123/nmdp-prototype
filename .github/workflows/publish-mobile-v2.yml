@@ -1,0 +1,139 @@
+name: Publish stable mobile v2
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (33 for first full APK; 34+ for signed code updates)"
+        required: true
+        default: "33"
+      bootstrap:
+        description: "Build first full signed APK"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: nmdp-mobile-v2
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Require configured permanent signing keys
+        env:
+          CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY_V2 }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.NMDP_ANDROID_KEYSTORE_B64_V2 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.NMDP_ANDROID_KEYSTORE_PASS_V2 }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CHANNEL_PRIVATE_KEY" ] || [ -z "$ANDROID_KEYSTORE_B64" ] || [ -z "$ANDROID_KEYSTORE_PASS" ]; then
+            echo "::error::Permanent v2 signing secrets are missing. Run the one-time authorized setup script."
+            exit 1
+          fi
+          [[ "$VERSION" =~ ^[0-9]+$ ]]
+          test "$VERSION" -ge 33
+          umask 077
+          DIR="$(mktemp -d "$RUNNER_TEMP/nmdp-v2.XXXXXX")"
+          echo "NMDP_SIGNING_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "NMDP_CHANNEL_KEY=$DIR/channel.pem" >> "$GITHUB_ENV"
+          printf '%s\n' "$CHANNEL_PRIVATE_KEY" > "$DIR/channel.pem"
+          printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$DIR/sign.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_PASS" > "$DIR/pass"
+          keytool -list -keystore "$DIR/sign.keystore" -storepass:file "$DIR/pass" -alias nmdp >/dev/null
+      - name: Regression tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+      - run: python packaging/android/prepare_mobile_v2.py
+      - name: Stage verified update
+        env:
+          VERSION: ${{ inputs.version }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
+        run: |
+          if [ "$BOOTSTRAP" = true ]; then
+            python packaging/android/publish_mobile_v2.py "$VERSION" --bootstrap
+          else
+            python packaging/android/publish_mobile_v2.py "$VERSION"
+          fi
+      - name: Build initial signed APK
+        if: inputs.bootstrap
+        env:
+          NMDP_BUILD: ${{ inputs.version }}
+        run: bash packaging/android/build_apk.sh
+      - name: Verify Android startup on API 36
+        if: inputs.bootstrap
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p evidence
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: inputs.bootstrap
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install packaging/android/dist/NMDP.apk
+            adb shell monkey -p org.nmdptrial.mobile.v2.nmdp_app -c android.intent.category.LAUNCHER 1
+            sleep 60
+            adb shell pidof org.nmdptrial.mobile.v2.nmdp_app > evidence/pid.txt
+            test -s evidence/pid.txt
+            adb exec-out screencap -p > evidence/screen.png
+            adb shell uiautomator dump /sdcard/nmdp-window.xml
+            adb pull /sdcard/nmdp-window.xml evidence/window.xml
+            grep -q 'منصة الدواء الوطنية\|الهيئة العليا\|تحقق من دوائك' evidence/window.xml
+      - name: Package verified initial APK
+        if: inputs.bootstrap
+        run: |
+          cd packaging/android/dist
+          sha256sum NMDP.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: inputs.bootstrap
+        with:
+          name: NMDP-V2-Stable-33
+          path: |
+            packaging/android/dist/NMDP.apk
+            packaging/android/dist/SHA256SUMS.txt
+            evidence/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-v2-channel
+          path: mobile-channel-v2/
+          if-no-files-found: error
+      - name: Clean private key files
+        if: always()
+        run: |
+          if [ -n "${NMDP_SIGNING_DIR:-}" ]; then rm -rf -- "$NMDP_SIGNING_DIR"; fi
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-v2-channel
+          path: mobile-channel-v2/
+      - name: Publish signed channel atomically
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mobile-channel-v2/
+          git diff --cached --quiet && exit 1
+          git commit -m "Publish verified mobile v2 code update"
+          git push origin HEAD:refs/heads/feature/yemen-controls-20261212

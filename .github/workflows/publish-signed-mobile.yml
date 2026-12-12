@@ -1,8 +1,5 @@
 name: Publish signed mobile update
 on:
-  push:
-    branches: [feature/yemen-controls-20261212]
-    paths: ['.github/workflows/publish-signed-mobile.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,16 +15,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - name: Restore previous build signing cache (read only)
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.nmdp-signing
-          key: nmdp-signing-v1
       - name: Verify signing material is available
         env:
           NMDP_CHANNEL_PRIVATE_KEY: ${{ secrets.NMDP_CHANNEL_PRIVATE_KEY }}
         run: |
-          if [ -z "$NMDP_CHANNEL_PRIVATE_KEY" ] && { [ ! -s "$HOME/.nmdp-signing/sign.keystore" ] || [ ! -s "$HOME/.nmdp-signing/pass" ]; }; then
+          if [ -z "$NMDP_CHANNEL_PRIVATE_KEY" ]; then
             echo "::error::No existing signing material available. Configure the original NMDP_CHANNEL_PRIVATE_KEY; do not generate a replacement."
             exit 1
           fi
@@ -42,11 +34,7 @@ jobs:
           umask 077
           export NMDP_CHANNEL_KEY="$(mktemp "$RUNNER_TEMP/nmdp-channel.XXXXXX")"
           trap 'rm -f "$NMDP_CHANNEL_KEY"' EXIT
-          if [ -n "$NMDP_CHANNEL_PRIVATE_KEY" ]; then
-            printf '%s\n' "$NMDP_CHANNEL_PRIVATE_KEY" > "$NMDP_CHANNEL_KEY"
-          else
-            openssl pkcs12 -in "$HOME/.nmdp-signing/sign.keystore" -nocerts -nodes -passin "file:$HOME/.nmdp-signing/pass" 2>/dev/null | openssl pkey -out "$NMDP_CHANNEL_KEY"
-          fi
+          printf '%s\n' "$NMDP_CHANNEL_PRIVATE_KEY" > "$NMDP_CHANNEL_KEY"
           unset NMDP_CHANNEL_PRIVATE_KEY
           # Verify that this is the original channel key before producing any update.
           printf 'nmdp-channel-key-check' > "$RUNNER_TEMP/nmdp-check.txt"
