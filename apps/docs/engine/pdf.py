@@ -42,6 +42,12 @@ _TTF_CACHE = {}
 
 def _load_font_bytes(fname):
     here = os.path.dirname(os.path.abspath(__file__))
+    external = os.environ.get("NMDP_DOC_FONTS_DIR")
+    if external:
+        bundled = os.path.join(external, fname)
+        if os.path.isfile(bundled):
+            with open(bundled, "rb") as f:
+                return f.read()
     path = os.path.join(here, "fonts", fname)
     try:
         with open(path, "rb") as f:
