@@ -170,3 +170,30 @@ class AppUpdateBannerTests(TestCase):
                 del server.ACTIONS
             else:
                 server.ACTIONS = previous
+
+
+@override_settings(APP_BUILD="37")
+class RememberDeviceTests(DemoData):
+    def test_reopen_and_logout(self):
+        self.assertContains(self.client.get("/login/"), 'name="remember" value="1" checked')
+        response = self.client.post("/login/", dict(username="admin", password="demo1234", remember="1"))
+        self.assertEqual(response.status_code, 302)
+        cookie = response.cookies["sessionid"]
+        self.assertEqual(int(cookie["max-age"]), 30 * 86400)
+        reopened = Client()
+        reopened.cookies["sessionid"] = cookie.value
+        self.assertRedirects(reopened.get("/"), "/home/", fetch_redirect_response=False)
+        self.assertEqual(reopened.get("/?public=1").status_code, 200)
+        reopened.post("/logout/")
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/login/").status_code, 200)
+
+    def test_opt_out_and_failed_attempt(self):
+        failed = self.client.post("/login/", dict(username="noor", password="never-display"))
+        self.assertContains(failed, 'value="noor"')
+        self.assertNotContains(failed, "never-display")
+        self.assertNotContains(failed, 'name="remember" value="1" checked')
+        response = self.client.post("/login/", dict(username="noor", password="demo1234"))
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(response.cookies["sessionid"]["expires"])
+        self.assertTrue(self.client.session.get_expire_at_browser_close())

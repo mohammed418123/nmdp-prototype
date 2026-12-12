@@ -77,6 +77,10 @@ def qr_svg(text):
 # ---------- البوابة العامة ----------
 
 def public(request):
+    if (request.method == "GET" and not request.GET and settings.APP_BUILD
+            and request.user.is_authenticated and request.session.get("remember_device")
+            and getattr(request.user, "profile", None)):
+        return redirect("portal:home")
     q = request.GET.get("q", "").strip()
     result = sup.verify(query=q) if q else None
     recalls = Recall.objects.select_related("batch__product").all()[:6]
@@ -92,7 +96,7 @@ def report(request):
                               f.get("outcome", ""), f.get("reporter", "مواطن"), f.get("governorate", ""), photo.name if photo else "")
         messages.success(request, f"استلمنا بلاغك برقم {r.number}، ووصل لمقيّمي الهيئة." +
                          (" صُنّف خطيرًا فوصل للمقيّم فورًا." if r.severity == "serious" else ""))
-    return redirect(reverse("portal:public") + "#report")
+    return redirect(reverse("portal:public") + "?public=1#report")
 
 
 def verify_certificate(request, code):
@@ -110,10 +114,21 @@ def certificate(request, code):
 
 class Login(auth_views.LoginView):
     template_name = "portal/login.html"
+    redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        remember = self.request.POST.get("remember") == "1"
+        self.request.session["remember_device"] = remember
+        self.request.session.set_expiry(30 * 86400 if remember else 0)
+        return response
 
     def get_context_data(self, **kw):
         ctx = super().get_context_data(**kw)
-        ctx["accounts"] = Profile.objects.select_related("user", "establishment").order_by("id")
+        ctx["remember"] = (self.request.POST.get("remember") == "1"
+                           if self.request.method == "POST" else bool(settings.APP_BUILD))
+        if settings.APP_BUILD or settings.DEBUG:
+            ctx["accounts"] = Profile.objects.filter(user__is_active=True).select_related("user", "establishment").order_by("id")
         return ctx
 
 
