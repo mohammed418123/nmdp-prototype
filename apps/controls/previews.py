@@ -51,7 +51,7 @@ def preview(request):
         back = kind=="return"
         o = Office.objects.filter(pk=1).first() or Office()
         snapshot = dict(office=model_to_dict(o),layout=current(),logo=o.logo,branch=b.name,address=b.address,
-            phone=b.phone,kind=kind,issued=str(today),issuer="المدير المفوّض • للعرض فقط",
+            phone=b.phone,branch_area=area,kind=kind,issued=str(today),issuer="المدير المفوّض • للعرض فقط",
             company=company,original_invoice="INV-120",return_reason="إعادة العبوات الزائدة",
             origin=destination if back else area,destination=area if back else destination,
             sender=client if back else company,recipient=company if back else client,

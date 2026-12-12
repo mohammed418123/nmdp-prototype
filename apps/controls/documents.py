@@ -10,6 +10,17 @@ def generate(p, fmt, request=None):
     rows = s["rows"]
     # Legacy signed snapshots keep their original six-column layout.
     modern = bool(rows and len(rows[0]) == 4)
+    reference = modern and not (s.get("layout") or {}).get("version")
+    if reference and fmt in ("pdf", "print"):
+        from .permit_layout import permit_sheet, pdf
+        sheet = permit_sheet(p)
+        if fmt == "pdf":
+            return pdf(p, sheet), "application/pdf"
+        from qrcode.image.svg import SvgPathImage
+        qr = BytesIO()
+        qrcode.make("DEMO ONLY | " + str(p.number), image_factory=SvgPathImage).save(qr)
+        return render_to_string("controls/permit_reference.html", dict(s=s, o=o, sheet=sheet,
+            qr=base64.b64encode(qr.getvalue()).decode()), request=request), "text/html; charset=utf-8"
     qr = BytesIO()
     if fmt == "print":
         from qrcode.image.svg import SvgPathImage

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ sheet.title }}</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}body{margin:0;background:#e8ebed;color:#171717;font-family:Arial,Tahoma,sans-serif;font-size:13px}
+.actions{display:flex;justify-content:center;gap:12px;align-items:center;padding:12px;position:sticky;top:0;background:#e8ebed;z-index:5}
+.actions a,.actions button{padding:12px 18px;text-decoration:none;border:0;background:#155440;color:#fff;border-radius:8px;font-size:15px}
+.paper{position:relative;margin:0 auto 12px;width:210mm;min-height:297mm;padding:9mm 13mm;display:flex;flex-direction:column;background:#fff;box-shadow:0 2px 12px #0002;isolation:isolate}
+.paper::before{content:"نموذج تجريبي غير صالح";position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-38deg);font-size:44px;font-weight:bold;white-space:nowrap;color:#d1d1d1;z-index:-1}
+header{display:grid;grid-template-columns:3fr 1.5fr 3fr;align-items:center;gap:5px;padding:2mm 0 7mm;border-bottom:4px double #222;text-align:center;font-weight:bold;line-height:1.6}
+header .en{font-size:11px;direction:ltr}header .ar{font-size:13px}
+.demo{color:#a52620;font-weight:bold;text-align:center}.demo b{display:block;font-size:26px}
+.warning{font-weight:700;color:#a52620;text-align:center;margin:5px 0 12px}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:bold;font-size:12px;margin:0 0 8px}
+.addresses{font-weight:bold;line-height:1.6}.greeting{text-align:center;margin:9px 0}
+h1{font-size:19px;text-align:center;text-decoration:underline;margin:10px 0 14px}
+.intro,.closing{font-weight:bold;line-height:1.55;margin:9px 0}
+table{width:100%;border-collapse:collapse;border:1px solid #333;font-size:13px;table-layout:fixed;font-weight:bold}
+td{border:1px solid #444;padding:6px 8px;vertical-align:top;overflow-wrap:anywhere;line-height:1.55}
+.cargo{display:grid;grid-template-columns:3fr 1.3fr 1.3fr;gap:8px}.cargo .number{text-align:center}
+.thanks{text-align:center;margin:3px 0 10px}
+.approval{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;align-items:center;margin:8px 0 18px;font-size:12px}
+.notes{line-height:1.5}.notes p{margin:3px 0}.empty-stamp{color:#a52620;border:2px dashed #a52620;text-align:center;padding:14px;font-weight:bold}
+footer{border-top:4px double #222;display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px;align-items:center;margin-top:auto;padding-top:7px;font-size:11px;font-weight:bold;line-height:1.5}
+footer .en{text-align:left;direction:ltr}footer .qr{text-align:center;font-size:10px;color:#a52620}footer img{display:block;width:13mm;height:13mm;margin:auto}
+@media print{body{background:#fff}.actions{display:none}.paper{margin:0;box-shadow:none;break-inside:avoid}}
+@media screen and (max-width:850px){.viewport{overflow-x:auto;padding:0 4px}.paper{width:100%;min-width:600px;min-height:850px;padding:18px 24px}.actions{position:relative}}
+</style></head><body>
+<div class="actions">{% if s.preview %}<a href="?branch={{ s.branch_id }}">العودة للنماذج</a>{% else %}<a href="../../">العودة إلى التصريح</a>{% endif %}
+<form method="post" action="{% if s.preview %}?branch={{ s.branch_id }}&amp;form={{ s.kind }}&amp;format=pdf{% else %}../pdf/{% endif %}">{% csrf_token %}<button type="submit">تنزيل PDF</button></form></div>
+<div class="viewport"><article class="paper">
+<header><div class="ar">الجمهورية اليمنية<br>{{ o.ministry }}<br>{{ o.name }}<br>{{ sheet.branch }}</div>
+<div class="demo"><b>DEMO</b>نموذج تجريبي</div>
+<div class="en">REPUBLIC OF YEMEN<br>Ministry of Health &amp; Population<br>Supreme Board of Drugs<br>&amp; Medical Appliances<br>{{ sheet.branch_en }}</div></header>
+<div class="warning">{{ sheet.warning }}</div>
+<div class="meta"><span>رقم التصريح: <bdi>{{ sheet.number }}</bdi></span><span>تاريخ التصريح: <bdi>{{ sheet.date }}</bdi></span></div>
+<div class="addresses">{% for name in sheet.addressees %}{{ name }}<br>{% endfor %}</div>
+<div class="greeting">بعد التحية</div><h1>{{ sheet.title }}</h1>
+<div class="intro">{{ sheet.intro }}</div>
+<table><tbody>
+<tr><td>اسم الشركة: {{ sheet.company }}</td></tr>
+<tr><td>الجهة: {{ sheet.recipient }}<br>من: {{ sheet.origin }}<br>إلى: {{ sheet.destination }}</td></tr>
+<tr><td><div class="cargo"><div>نوع البضاعة: {{ sheet.cargo }}<br>تبدأ بالصنف: {{ sheet.first }}<br>وتنتهي بالصنف: {{ sheet.last }}</div><div class="number">عدد: ({{ sheet.cartons }}) كرتون</div><div class="number">عدد الأصناف: ({{ sheet.count }}) صنف</div></div></td></tr>
+<tr><td>رقم الفاتورة: <bdi>{{ sheet.invoice }}</bdi><br>تاريخ: <bdi>{{ sheet.invoice_date }}</bdi></td></tr>
+<tr><td>الاسم: {{ sheet.driver }}</td></tr>
+<tr><td>نوع السيارة: {{ sheet.vehicle }}<br>رقم السيارة: <bdi>{{ sheet.plate }}</bdi></td></tr>
+{% if sheet.extra %}<tr><td>{% for line in sheet.extra %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
+</tbody></table>
+<div class="closing">{{ sheet.conclusion }}</div><div class="thanks">مع جزيل الشكر والتقدير</div>
+<div class="approval"><div class="notes"><b>ملاحظات:</b>{% for note in sheet.notes %}<p>• {{ note }}</p>{% endfor %}</div><div class="empty-stamp">موضع اعتماد تجريبي<br>بدون توقيع أو ختم رسمي</div></div>
+<footer><div>{{ sheet.branch }}<br>{{ sheet.address }}{% if sheet.phone %}<br>هاتف: {{ sheet.phone }}{% endif %}</div><div class="qr"><img alt="رمز تجريبي" src="data:image/svg+xml;base64,{{ qr }}">رمز تجريبي فقط</div><div class="en">{{ sheet.branch_en }}<br>DEMO - NOT VALID</div></footer>
+</article></div></body></html>

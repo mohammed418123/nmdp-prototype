@@ -221,6 +221,7 @@ def step(user, pk, action, note="", expires=None):
             office=model_to_dict(o),
             logo=o.logo,
             branch=p.branch.name,
+            branch_area=str(p.branch.area),
             address=p.branch.address,
             phone=p.branch.phone,
             issued=str(day),

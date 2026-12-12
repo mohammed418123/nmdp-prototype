@@ -534,6 +534,22 @@ class BranchDefaults(DemoData):
                 self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
                 self.assertEqual(int(response["Content-Length"]), len(response.content))
 
+    def test_reference_permit_preview_matches_grouped_layout(self):
+        from .demo_setup import configure_demo
+        configure_demo()
+        self.client.force_login(U("admin"))
+        branch = Branch.objects.filter(area__name="مأرب").first() or Branch.objects.first()
+        url = f"/controls/preview/?branch={branch.pk}&form=sale"
+        response = self.client.get(url)
+        for label in ("REPUBLIC OF YEMEN", "اسم الشركة:", "نوع البضاعة:", "تبدأ بالصنف:", "رقم الفاتورة:", "نوع السيارة:", "بدون توقيع أو ختم رسمي", "غير صالح للاستخدام الرسمي"):
+            self.assertContains(response, label)
+        self.assertNotContains(response, "البونص")
+        response = self.client.get(url + "&format=pdf")
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+        import re
+        self.assertEqual(len(re.findall(rb"/Type /Page\\b", response.content)), 1)
+        self.assertTrue(response.content.rstrip().endswith(b"%%EOF"))
+
     def test_android_pdf_save_is_explicit_and_authorized(self):
         from unittest.mock import patch
         self.client.force_login(U("admin"))
