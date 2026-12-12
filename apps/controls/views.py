@@ -250,19 +250,27 @@ def edit(request, pk=None):
                 audit(request.user, ("حفظ مسودة " if save_only else "تقديم طلب ") + p.get_kind_display(), p, p.invoice)
                 if intent == "issue":
                     step(request.user, p.pk, "مراجعة")
-                    step(request.user, p.pk, "إصدار", expires=suggested_expiry(p))
+                    expiry = forms.DateField(required=False, error_messages={"invalid":"أدخل تاريخ صلاحية صحيحًا"}).clean(request.POST.get("expiry"))
+                    step(request.user, p.pk, "إصدار", expires=expiry or suggested_expiry(p))
                 messages.success(request, "تم إصدار التصريح التجريبي" if intent == "issue" else "تم الحفظ" if save_only else "تم تقديم الطلب للمراجعة")
             return redirect("permit", pk=p.pk)
         except ValidationError as e:
+            if not pk:
+                p.pk = None
+                p.state = "مسودة"
             f.add_error(None, e)
         except IntegrityError:
+            if not pk:
+                p.pk = None
+                p.state = "مسودة"
             f.add_error(None, "توجد معاملة نشطة للفاتورة نفسها")
     branch_data = {str(b.pk): str(b.area_id) for b in f.fields["branch"].queryset}
     establishment_data = {str(e.pk): {"area": str(e.governorate_id), "company": e.kind in COMPANY_KINDS, "valid": e.license_valid}
                           for e in f.fields["source"].queryset}
     return render(request, "controls/permit_edit.html", dict(form=f, lines=lines, applicant=company, p=p,
         training=training, full_admin=full_training_access(request.user), branch_data=branch_data,
-        establishment_data=establishment_data, title="تعديل طلب التصريح" if pk else "تصريح نقل جديد"))
+        establishment_data=establishment_data, today=localdate(), expiry=request.POST.get("expiry", ""),
+        title="تعديل طلب التصريح" if pk else "تصريح نقل جديد"))
 
 
 @login_required
