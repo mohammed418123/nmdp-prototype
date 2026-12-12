@@ -391,10 +391,12 @@ def download(request, pk, fmt):
         return HttpResponse("تعذّر التحقق من سلامة المستند المحفوظ", status=409)
     audit(request.user, "تنزيل تصريح نقل", p, fmt)
     if fmt == "pdf":
-        from .pdf_output import pdf_response
+        from .pdf_output import pdf_response, permit_filename
         from django.urls import reverse
-        return pdf_response(request, content, f"transport-demo-{pk}-layout{LAYOUT_REVISION}.pdf", reverse("permit", args=[pk]))
+        return pdf_response(request, content, permit_filename(p), reverse("permit", args=[pk]))
     result = HttpResponse(content, content_type=mime)
-    result["Content-Disposition"] = f'attachment; filename="transport-{pk}.{fmt}"'
+    from .pdf_output import permit_filename
+    from django.utils.http import content_disposition_header
+    result["Content-Disposition"] = content_disposition_header(True, permit_filename(p, fmt))
     result["Cache-Control"] = "private, no-store"
     return result

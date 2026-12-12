@@ -202,7 +202,10 @@ class Transport(DemoData):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b"%PDF-"))
         self.assertNotEqual(response.content, old)
-        self.assertIn("layout45.pdf", response["Content-Disposition"])
+        from urllib.parse import unquote
+        self.assertIn("تصريح نقل تجريبي", unquote(response["Content-Disposition"]))
+        self.assertIn(p.number.replace("/", "-"), unquote(response["Content-Disposition"]))
+        self.assertIn(p.snapshot["company"], unquote(response["Content-Disposition"]))
         self.assertEqual(response.content, self.client.get(url + "pdf/").content)
         archive.refresh_from_db()
         self.assertEqual(bytes(archive.payload), old)

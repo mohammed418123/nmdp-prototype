@@ -10,7 +10,7 @@ from django.utils import timezone
 from apps.workflow.models import Certificate
 from .branches import letterhead
 from .documents import generate
-from .pdf_output import example_pdf, memo_pdf, pdf_response, table
+from .pdf_output import example_pdf, memo_pdf, pdf_response, table, document_filename, permit_filename
 from .models import Branch, Checklist, Office, Permit
 from .studio import current
 
@@ -38,8 +38,6 @@ def preview(request):
         raise Http404
     pdf = request.GET.get("format") == "pdf"
     back = request.path + "?" + urlencode({"branch": b.pk, "form": kind})
-    from .permit_layout import LAYOUT_REVISION
-    filename = f"preview-{b.code}-{kind}-layout{LAYOUT_REVISION}.pdf" if kind in ("sale", "return") else f"preview-{b.code}-{kind}.pdf"
     today = timezone.localdate()
     other = branches.exclude(area=b.area).first()
     area = b.area.name
@@ -47,6 +45,7 @@ def preview(request):
     company = "شركة النور للأدوية • تجريبي"
     client = "صيدلية الشفاء • تجريبي"
     number = f"{b.prefix}/{b.code}/{today.year}/DEMO"
+    filename = document_filename(TITLES[kind] + " تجريبي", company if kind in ("request", "sale", "return", "arrival", "license", "import") else b.name, number)
     h = letterhead(b)
     if kind in ("sale","return"):
         is_return = kind=="return"
@@ -64,7 +63,7 @@ def preview(request):
             invoice="RET-48" if is_return else "INV-120",memo="M-08",expires=today+timedelta(days=3))
         if pdf:
             content, _ = generate(permit, "pdf")
-            return pdf_response(request, content, filename, back)
+            return pdf_response(request, content, permit_filename(permit), back)
         content,mime=generate(permit,"print",request=request)
         return HttpResponse(content,content_type=mime)
     if kind in ("letter","note"):

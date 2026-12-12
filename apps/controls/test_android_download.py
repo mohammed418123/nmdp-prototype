@@ -115,3 +115,21 @@ class AndroidDownload(SimpleTestCase):
                 self.assertEqual(error.exception.stage, expected)
                 self.assertTrue(resolver.deleted)
                 self.assertFalse(os.path.exists(path))
+
+    def test_arabic_filename_preserves_identifier_and_sanitizes_paths(self):
+        from .pdf_output import document_filename
+        name = document_filename("تصريح نقل تجريبي", "شركة النور / للأدوية", "TRN/YEAD/2026/000001")
+        self.assertIn("تصريح نقل تجريبي", name)
+        self.assertIn("TRN-YEAD-2026-000001", name)
+        self.assertIn("شركة النور", name)
+        self.assertNotIn("/", name)
+        self.assertTrue(name.endswith(".pdf"))
+        long = document_filename("تصريح تجريبي", "أ" * 300, "TRN/2026/123")
+        self.assertLessEqual(len(long.encode("utf-8")), 224)
+        self.assertIn("TRN-2026-123", long)
+
+    def test_notification_unavailable_does_not_raise(self):
+        from .pdf_output import notify_saved_pdf
+        context = SimpleNamespace(getSystemService=lambda name: SimpleNamespace(areNotificationsEnabled=lambda: False))
+        with patch.dict(sys.modules, {"java": SimpleNamespace(jclass=lambda name: None)}), patch("apps.controls.pdf_output._android_context", return_value=(None, context)):
+            self.assertFalse(notify_saved_pdf("content://media/external_primary/downloads/42", "test.pdf"))

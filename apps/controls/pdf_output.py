@@ -7,6 +7,7 @@ import base64
 import logging
 import os
 import re
+import unicodedata
 
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -78,6 +79,31 @@ def memo_pdf(item, h):
     if get("reply_to_id"):
         fields.append(("إشارة إلى المذكرة", get("reply_to_id")))
     return example_pdf(h, get("subject"), fields, [para(get("body"))])
+
+
+def safe_filename(value, extension="pdf"):
+    # Keep Arabic and spaces, replace path separators/control characters.
+    stem = unicodedata.normalize("NFC", str(value or "مستند"))
+    suffix = "." + extension
+    if stem.lower().endswith(suffix):
+        stem = stem[:-len(suffix)]
+    stem = "".join(ch if unicodedata.category(ch)[0] in ("L", "N", "M") or ch in " -_()." else "-" for ch in stem)
+    stem = re.sub(r"\s+", " ", stem).strip(" .-") or "مستند"
+    # Android filesystem components are limited in bytes, not characters.
+    return stem.encode("utf-8")[:220].decode("utf-8", "ignore").rstrip(" .-") + suffix
+
+
+def document_filename(title, company, number, extension="pdf"):
+    # Put the identifier first, so long company names cannot truncate it.
+    return safe_filename(" - ".join(str(v) for v in (title, number, company) if v), extension)
+
+
+def permit_filename(p, extension="pdf"):
+    from .permit_layout import LAYOUT_REVISION
+    snapshot = p.snapshot or {}
+    title = "تصريح رجوع تجريبي" if p.kind == "return" else "تصريح نقل تجريبي"
+    company = snapshot.get("company") or snapshot.get("sender") or "منشأة"
+    return document_filename(title, company, p.number or ("مسودة-" + str(p.pk)), extension)
 
 
 def android_available():
@@ -177,15 +203,101 @@ def save_to_downloads(data, filename):
                 log.warning("Could not remove incomplete Android download", exc_info=True)
 
 
+def _android_context():
+    from java import jclass
+    activity = jclass("org.beeware.android.MainActivity").singletonThis
+    if activity is None:
+        raise OSError("Activity unavailable")
+    return activity, activity.getApplicationContext()
+
+
+def _view_intent(uri):
+    from java import jclass
+    Intent = jclass("android.content.Intent")
+    intent = Intent(Intent.ACTION_VIEW)
+    intent.setDataAndType(jclass("android.net.Uri").parse(uri), "application/pdf")
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK)
+    return intent
+
+
+def open_saved_pdf(uri):
+    activity, _ = _android_context()
+    activity.startActivity(_view_intent(uri))
+
+
+def notify_saved_pdf(uri, filename):
+    """Best effort, without granting permissions or changing OS settings."""
+    try:
+        from java import jclass
+        import zlib
+        _, context = _android_context()
+        manager = context.getSystemService("notification")
+        if manager is None or not manager.areNotificationsEnabled():
+            return False
+        channel_id = "nmdp_downloads"
+        Manager = jclass("android.app.NotificationManager")
+        channel = jclass("android.app.NotificationChannel")(channel_id, "الملفات المحفوظة", Manager.IMPORTANCE_DEFAULT)
+        manager.createNotificationChannel(channel)
+        if manager.getNotificationChannel(channel_id).getImportance() == Manager.IMPORTANCE_NONE:
+            return False
+        ident = zlib.crc32(uri.encode("utf-8")) & 0x7fffffff
+        PendingIntent = jclass("android.app.PendingIntent")
+        pending = PendingIntent.getActivity(context, ident, _view_intent(uri),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+        builder = jclass("android.app.Notification$Builder")(context, channel_id)
+        builder.setSmallIcon(jclass("android.R$drawable").stat_sys_download_done)
+        builder.setContentTitle("تم حفظ ملف PDF")
+        builder.setContentText(filename)
+        builder.setContentIntent(pending)
+        builder.setAutoCancel(True)
+        builder.setVisibility(jclass("android.app.Notification").VISIBILITY_PRIVATE)
+        manager.notify(ident, builder.build())
+        return True
+    except Exception:
+        log.warning("Android download notification unavailable", exc_info=True)
+        return False
+
+
+def _saved_token(request, uri):
+    from django.core import signing
+    return signing.dumps({"uri": uri, "user": request.user.pk, "path": request.get_full_path()},
+                         salt="nmdp.pdf.saved")
+
+
+def _saved_uri(request, token):
+    from django.core import signing
+    try:
+        data = signing.loads(token, salt="nmdp.pdf.saved", max_age=86400)
+        uri = data["uri"]
+        if data["user"] == request.user.pk and data["path"] == request.get_full_path() and re.fullmatch(r"content://media/[A-Za-z0-9_]+/downloads/[0-9]+", uri):
+            return uri
+    except (signing.BadSignature, KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
 def pdf_response(request, data, filename, back):
     from django.utils.http import content_disposition_header
     data = bytes(data)
     if not data.startswith(b"%PDF-") or not data.rstrip().endswith(b"%%EOF"):
         return HttpResponse("تعذّر التحقق من سلامة ملف PDF.", status=500)
-    filename = re.sub(r'[^\w.-]+', '-', filename, flags=re.UNICODE).strip(".-") or "document.pdf"
-    if not filename.lower().endswith(".pdf"):
-        filename += ".pdf"
+    filename = safe_filename(filename)
     if android_available():
+        if request.method == "POST" and request.POST.get("pdf_action") == "open":
+            token = request.POST.get("saved_token", "")
+            uri = _saved_uri(request, token)
+            if not uri:
+                return HttpResponse("انتهت صلاحية رابط الملف، افتحه من التنزيلات.", status=403)
+            opened = True
+            try:
+                open_saved_pdf(uri)
+            except Exception:
+                opened = False
+                log.warning("Could not open saved PDF", exc_info=True)
+            response = render(request, "controls/pdf_saved.html", dict(back=back, filename=filename, saved=True,
+                saved_token=token, open_failed=not opened, opened=opened))
+            response["Cache-Control"] = "private, no-store"
+            return response
         if request.method != "POST":
             return render(request, "controls/pdf_saved.html", dict(back=back, filename=filename, confirm=True))
         try:
@@ -199,7 +311,11 @@ def pdf_response(request, data, filename, back):
             response["Cache-Control"] = "private, no-store"
             return response
         actual_name = saved.get("filename", filename) if isinstance(saved, dict) else filename
-        response = render(request, "controls/pdf_saved.html", dict(back=back, filename=actual_name, saved=True))
+        uri = saved.get("uri") if isinstance(saved, dict) else None
+        token = _saved_token(request, uri) if uri and re.fullmatch(r"content://media/[A-Za-z0-9_]+/downloads/[0-9]+", uri) else ""
+        notified = notify_saved_pdf(uri, actual_name) if token else False
+        response = render(request, "controls/pdf_saved.html", dict(back=back, filename=actual_name,
+            saved=True, saved_token=token, notified=notified))
     else:
         response = HttpResponse(data, content_type="application/pdf")
         response["Content-Disposition"] = content_disposition_header(True, filename)

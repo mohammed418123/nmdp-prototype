@@ -3,7 +3,11 @@
 <section class="card" dir="rtl">
 {% if saved %}
 <h1>تم حفظ ملف PDF</h1>
-<p>افتح تطبيق ملفاتي ← التنزيلات ← NMDP.</p><p><bdi>{{ filename }}</bdi></p>
+<p style="overflow-wrap:anywhere"><bdi>{{ filename }}</bdi></p>
+{% if saved_token %}<form method="post">{% csrf_token %}<input type="hidden" name="saved_token" value="{{ saved_token }}"><button class="primary" name="pdf_action" value="open">📄 فتح الملف المحفوظ</button></form>{% endif %}
+{% if notified %}<p>يمكنك فتحه أيضًا من إشعار اكتمال الحفظ.</p>{% elif not opened %}<p>إذا لم يظهر إشعار، يمكنك فتح الملف من الزر أعلاه أو من تطبيق ملفاتي.</p>{% endif %}
+{% if open_failed %}<p>لم يتمكن الهاتف من فتح الملف مباشرة. استخدم تطبيقًا يدعم PDF.</p>{% endif %}
+<p>الموقع: ملفاتي ← التنزيلات ← NMDP.</p>
 {% elif failed %}
 <h1>تعذر حفظ الملف</h1><p>تم إنشاء PDF، لكن أندرويد لم يكمل حفظه.</p><p>مرحلة التعذر: {{ error_stage }}.</p><small>رمز التشخيص: <bdi>{{ error_kind }}</bdi></small><form method="post">{% csrf_token %}<button type="submit">إعادة محاولة الحفظ</button></form>
 {% else %}
