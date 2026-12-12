@@ -3,7 +3,15 @@
 <h1>{{ title }}</h1>
 {% if not lines %}<p>تُطبّق التعديلات على التصاريح الجديدة فقط. أدخل عنوان الخادم المتاح لمستخدمي رمز التحقق.</p>{% if office.logo %}<img src="{{ office.logo }}" height="70" alt="شعار الهيئة">{% endif %}{% endif %}
 <form class="card" method="post" enctype="multipart/form-data">{% csrf_token %}
-<div class="fields">{{ form.as_p }}</div>
+{{ form.non_field_errors }}
+{% for fld in form %}
+{% if forloop.first or fld.name == "invoice" or fld.name == "driver" or fld.name == "address" or fld.name == "footer" %}
+{% if not forloop.first %}</div></fieldset>{% endif %}
+<fieldset><legend>{% if fld.name == "invoice" %}الفاتورة{% elif fld.name == "driver" %}السائق والمركبة{% elif fld.name == "address" %}العنوان والتواصل{% elif fld.name == "footer" %}المستندات والشعار{% elif lines %}الفرع وطرفا النقل{% else %}بيانات الهيئة{% endif %}</legend><div class="fields">
+{% endif %}
+<p>{{ fld.label_tag }}{{ fld }}{{ fld.errors }}</p>
+{% if forloop.last %}</div></fieldset>{% endif %}
+{% endfor %}
 {% if lines %}<h2>الأصناف والتشغيلات</h2>
 <details><summary>استيراد أصناف من Excel أو CSV</summary><p>الأعمدة بالترتيب • التشغيلة، الكمية، البونص. تستبدل المعاينة البنود الحالية.</p><input type="file" name="sheet" accept=".xlsx,.csv"><button name="preview" formnovalidate>معاينة الملف</button></details>
 {{ lines.management_form }}{{ lines.non_form_errors }}

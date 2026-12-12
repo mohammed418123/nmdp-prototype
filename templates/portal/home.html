@@ -2,9 +2,10 @@
 {% block title %}الرئيسية{% endblock %}
 {% block content %}
 <div class="hello">
-  <div><h1>مرحبًا {{ me.full_name }}</h1><p class="sub">{{ me.get_role_display }}{% if me.governorate %} · {{ me.governorate.name }}{% endif %}</p></div>
+  <div><h1>مرحبًا {{ me.full_name }}</h1><p class="sub">{{ office.name }} · {{ me.get_role_display }}{% if me.governorate %} · {{ me.governorate.name }}{% endif %}</p></div>
 </div>
 
+{% include "portal/modules.html" %}
 <h2>ما ينتظرك الآن</h2>
 {% if nav_waiting %}
 <div class="waiting">

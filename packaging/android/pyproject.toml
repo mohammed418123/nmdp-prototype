@@ -1,13 +1,13 @@
 # بناء نسخة أندرويد بـ Briefcase:  bash build_apk.sh
 [tool.briefcase]
 project_name = "NMDP"
-bundle = "ye.gov.nmdp"
+bundle = "org.nmdptrial.mobile"
 version = "0.1.0"
 license.text = "Prototype"
 author = "NMDP"
 
 [tool.briefcase.app.nmdp_app]
-formal_name = "منصة الدواء الوطنية"
+formal_name = "NMDP Mobile"
 description = "نموذج تجريبي لنظام الهيئة العليا للأدوية"
 sources = ["src/nmdp_app"]
 requires = ["Django>=5.2,<7", "djangorestframework>=3.15", "qrcode>=7.4", "waitress>=3.0", "tzdata"]

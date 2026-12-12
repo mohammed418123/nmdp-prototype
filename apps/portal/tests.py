@@ -14,11 +14,6 @@ def nav(html):
     return re.findall(r'<a class="nl[^"]*" href="([^"]+)"[^>]*>.*?<span>([^<]+)</span>', side.group(0) if side else "", re.S)
 
 
-def tabs(html):
-    t = re.search(r'<nav class="tabs".*?</nav>', html, re.S).group(0)
-    return re.findall(r"<span>([^<]+)</span>", t)
-
-
 def active(html):
     m = re.search(r'<a class="nl on" href="[^"]+" aria-current="page">.*?<span>([^<]+)</span>', html, re.S)
     return m.group(1) if m else None
@@ -54,15 +49,14 @@ class Navigation(DemoData):
         self.assertEqual(insp[0], "زياراتي")
         self.assertNotIn("المنفذ", insp)
 
-    def test_phone_bar_has_at_most_five_entries_and_ends_with_menu(self):
-        for name in ("head", "port", "noor", "inspector", "dg", "finance"):
-            c = self.client_for(name)
-            t = tabs(c.get("/home/", follow=True).content.decode())
-            self.assertLessEqual(len(t), 5, name)
-            self.assertEqual(t[-1], "القائمة", name)
-            self.assertTrue(all(len(x) <= 12 for x in t), t)  # تتسع في سطر واحد
-        t = tabs(Client().get("/").content.decode())
-        self.assertEqual(t, ["تحقق", "السحب", "أبلغ", "دخول"])
+    def test_mobile_navigation_without_bottom_bar(self):
+        for name in ("head","port","noor","inspector","dg","finance"):
+            html=self.client_for(name).get("/home/",follow=True).content.decode()
+            self.assertNotIn('<nav class="tabs"',html)
+            self.assertIn('class="burger"',html)
+        page=Client().get("/").content.decode()
+        self.assertNotIn('<nav class="tabs"',page)
+        self.assertIn('href="/login/"',page)
 
     def test_staff_home_shows_waiting_work_and_shortcuts(self):
         html = self.client_for("head").get("/home/").content.decode()

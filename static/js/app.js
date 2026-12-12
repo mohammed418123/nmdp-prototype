@@ -39,24 +39,31 @@
     document.querySelectorAll(".side a").forEach(function (a) { a.addEventListener("click", function () { t.checked = false; }); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") t.checked = false; });
   }
-  // 3) داخل تطبيق الهاتف: إذا نزل تحديث والصفحة مفتوحة، يظهر تنبيهه أعلاها دون إعادة تحميلها.
-  var statusUrl = document.body.getAttribute("data-app");
-  var wrap = document.querySelector("main .wrap");
-  if (statusUrl && wrap) {
-    var tries = 0;
-    var poll = function () {
-      if (document.querySelector(".upd")) return;
-      fetch(statusUrl, { credentials: "same-origin" }).then(function (r) { return r.text(); }).then(function (html) {
-        if (html.trim() && !document.querySelector(".upd")) {
-          var box = document.createElement("div");
-          box.innerHTML = html;
-          var crumb = wrap.querySelector(".crumb");
-          while (box.firstChild) wrap.insertBefore(box.firstChild, crumb ? crumb.nextSibling : wrap.firstChild);
-        }
-      }).catch(function () {});
-      tries += 1;
-      setTimeout(poll, tries < 4 ? 10000 : 120000);
-    };
-    setTimeout(poll, 6000);
+  const url=document.body.dataset.app, panel=document.getElementById("update-panel");
+  if(!panel||!url)return;
+  let timer, last=panel.innerHTML;
+  async function poll(){
+    clearTimeout(timer);
+    try{
+      const res=await fetch(url,{cache:"no-store"});
+      if(!res.ok)throw Error();
+      const html=await res.text();
+      if(html!==last||panel.textContent.includes("لحظة")){panel.innerHTML=html;last=html}
+    }catch(e){panel.textContent="تعذر الاتصال بخدمة التحديث المحلية."}
+    timer=setTimeout(poll,panel.querySelector("[data-busy]")?1200:30000);
   }
+  document.addEventListener("submit",async e=>{
+    const f=e.target;
+    if(!f.matches("form.sync,form.pull"))return;
+    e.preventDefault();
+    const body=new FormData(f);
+    panel.textContent="لحظة، جارٍ التحقق…";
+    panel.scrollIntoView({block:"center"});
+    try{
+      const res=await fetch(f.action,{method:"POST",body,headers:{"X-Requested-With":"XMLHttpRequest"}});
+      if(res.status!==202)throw Error();
+      clearTimeout(timer);timer=setTimeout(poll,600);
+    }catch(e){panel.textContent="تعذر بدء التحديث. أعد المحاولة."}
+  });
+  setTimeout(poll,4000);
 })();

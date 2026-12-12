@@ -1,5 +1,12 @@
-{% if app_update %}<div class="upd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-  <p>{% if app_update.kind == 'small' %}نزلت النسخة {{ app_update.build }}{% if app_update.kb %} ({{ app_update.kb }} كيلوبايت فقط){% endif %} وهي جاهزة. تعمل بعد إغلاق التطبيق وفتحه، وبياناتك كما هي.
-  {% else %}النسخة {{ app_update.build }} متاحة، وتحتاج هذه المرة تنزيل التطبيق كاملًا. يُثبَّت فوق الحالي وتبقى بياناتك.{% endif %}</p>
-  <form method="post" action="{% if app_update.kind == 'small' %}{% url 'portal:app_action' 'restart' %}{% else %}{% url 'portal:app_action' 'download' %}{% endif %}">{% csrf_token %}
-    <button class="btn">{% if app_update.kind == 'small' %}أغلق التطبيق الآن{% else %}نزّل التحديث{% endif %}</button></form></div>{% endif %}
+{% if app_update %}<div class="upd" role="status" {% if app_update.kind == 'busy' or app_update.kind == 'pulling' %}data-busy{% endif %}>
+{% if app_update.kind == 'available' %}<p>تحديث تجريبي متاح • {{ app_update.build }}</p>
+<form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تحديث الآن</button></form>
+{% elif app_update.kind == 'small' %}<p>تم التحقق من التحديث {{ app_update.build }}. احفظ أعمالك ثم أغلق التطبيق وافتحه لتفعيله.</p>
+<form method="post" action="{% url 'portal:app_action' 'restart' %}">{% csrf_token %}<button>إغلاق للتفعيل</button></form>
+{% elif app_update.kind == 'current' %}<p>تستخدم أحدث إصدار تجريبي • {{ app_update.build }}</p>
+{% elif app_update.kind == 'busy' %}<p>جارٍ البحث عن تحديث…</p>
+{% elif app_update.kind == 'pulling' %}<p>جارٍ تنزيل التحديث والتحقق من التوقيع…</p>
+{% elif app_update.kind == 'incompatible' %}<p>يتطلب هذا الإصدار حزمة أندرويد جديدة.</p>
+{% elif app_update.kind == 'invalid' %}<p>توقف التحديث لعدم اجتياز التحقق. النسخة الحالية محفوظة.</p>
+{% else %}<p>تعذّر الاتصال بقناة التحديث. اضغط ↻ لإعادة المحاولة.</p>{% endif %}
+</div>{% endif %}

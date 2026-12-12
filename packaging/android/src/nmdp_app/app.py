@@ -13,6 +13,7 @@ import toga
 from toga.style import Pack
 
 from . import ota, updater
+from .channel_key import CHANNEL_KEY
 
 HERE = Path(__file__).resolve().parent
 BUNDLED_CODE = HERE / "nmdp"  # كود النظام يُنسخ هنا عند البناء
@@ -50,6 +51,7 @@ def fit_screen(webview):
         bar = act.getSupportActionBar()
         if bar is not None:
             bar.hide()
+        act.getWindow().setSoftInputMode(16)
         sdk = jclass("android.os.Build$VERSION").SDK_INT
         if sdk >= 30:
             try:  # أيقونات شريط الحالة بيضاء فوق الرأس الأخضر
@@ -76,6 +78,13 @@ def fit_screen(webview):
             target.getLocationOnScreen(v)
             over_top = max(0, (d[1] + top) - v[1])
             over_bottom = max(0, (v[1] + target.getHeight()) - (d[1] + decor.getHeight() - bottom))
+            if sdk >= 30 and webview is not None:
+                ime = ins.getInsets(T.ime()).bottom
+                overlap = max(0, v[1]+target.getHeight()-d[1]-decor.getHeight()+ime) if ime else 0
+                pixels=round(overlap/density)
+                if getattr(measure,"last",None)!=pixels:
+                    measure.last=pixels
+                    webview.evaluateJavascript(f"window.nmdpIme && window.nmdpIme({pixels})",None)
             value = f"{round(over_top / density)},{round(over_bottom / density)}"
             if os.environ.get("NMDP_INSETS") != value:
                 os.environ["NMDP_INSETS"] = value
@@ -149,7 +158,8 @@ class NMDP(toga.App):
                 os.environ["NMDP_STATIC_DIR"] = str(site / "static")
             from standalone import server
             self.ui_loop = loop
-            server.ACTIONS = {"restart": self.close_app, "download": self.download_full}
+            self.update_lock=threading.Lock()
+            server.ACTIONS={"restart":self.close_app,"check":self.request_update,"download":lambda:self.request_update(True)}
             server.prepare(self.paths.data)
             port = server.free_port()
             server.start(port)
@@ -173,29 +183,40 @@ class NMDP(toga.App):
             loop.call_soon_threadsafe(self.view.set_content, "http://127.0.0.1/",
                                       f"<pre dir='ltr' style='white-space:pre-wrap'>تعذّر التشغيل: {html.escape(str(e))}{note}\n{msg}</pre>")
 
-    def check_update(self, loop):
-        """يسأل عن آخر نسخة بعد أن يعمل النظام. بلا إنترنت أو عند أي خطأ لا يظهر شيء.
-
-        إن كانت النسخة الأحدث على الأساس نفسه، تُنزَّل حزمة النظام الصغيرة وحدها.
-        وإن تغيّر الأساس، يُعرض تنزيل التطبيق كاملًا. يظهر الخبر تنبيهًا أعلى صفحات النظام.
-        """
-        data = Path(self.paths.data)
-        rels = updater.releases()
-        newest = rels[0] if rels else None
-        if not newest or newest["build"] <= self.running_build:
-            print("NMDP update: up to date at", self.running_build, flush=True)
+    def check_update(self, loop=None, pull=False, manual=False):
+        if not self.update_lock.acquire(blocking=False):
             return
-        if PUBKEY:
-            status, size = ota.install(data, newest, self.running_build, BASE, PUBKEY)
-            print("NMDP update:", status, newest["build"], size, flush=True)
-            if status in ("installed", "pending"):
-                self.announce(kind="small", build=newest["build"], kb=round(size / 1024) if size else None)
-            if status != "nofit":
-                return  # تحديث صغير نزل أو ينتظر إعادة الفتح، فلا حاجة للتطبيق كاملًا
-        found = updater.latest(rels=rels)
-        if updater.newer_than(BUILD, found):
-            self.full_url = found[1]
-            self.announce(kind="full", build=found[0])
+        try:
+            if manual:self.announce(kind="busy")
+            newest=updater.releases()[0]
+            build=newest["build"]
+            if build<=self.running_build:
+                if manual:self.announce(kind="current",build=self.running_build)
+                return
+            if newest["base"]!=BASE:
+                self.announce(kind="incompatible",build=build)
+                return
+            st=ota._load(Path(self.paths.data))
+            if st.get("active")==build and st.get("base")==BASE:
+                self.announce(kind="small",build=build)
+                return
+            if not pull:
+                self.announce(kind="available",build=build)
+                return
+            self.announce(kind="pulling",build=build)
+            status,size=ota.install(Path(self.paths.data),newest,self.running_build,BASE,CHANNEL_KEY)
+            if status in ("installed","pending"):
+                self.announce(kind="small",build=build,kb=round(size/1024))
+            else:
+                self.announce(kind="invalid")
+        except Exception as exc:
+            print("Update failed:",type(exc).__name__,flush=True)
+            if manual:self.announce(kind="error")
+        finally:
+            self.update_lock.release()
+
+    def request_update(self,pull=False):
+        threading.Thread(target=self.check_update,kwargs=dict(pull=pull,manual=True),daemon=True).start()
 
     def announce(self, **info):
         import json
@@ -212,12 +233,5 @@ class NMDP(toga.App):
         self.ui_loop.call_soon_threadsafe(finish)
         threading.Timer(0.8, os._exit, (0,)).start()
 
-    def download_full(self):
-        """زر «نزّل التحديث»: يفتح رابط التطبيق الكامل في متصفح الهاتف."""
-        url = getattr(self, "full_url", None)
-        if url:
-            self.ui_loop.call_soon_threadsafe(updater.open_in_browser, url)
-
-
 def main():
-    return NMDP("منصة الدواء الوطنية", "ye.gov.nmdp.prototype")
+    return NMDP("منصة الدواء الوطنية", "org.nmdptrial.mobile.nmdp_app")

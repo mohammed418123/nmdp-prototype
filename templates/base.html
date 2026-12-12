@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0b6e4f">
 <title>{% block title %}{% if crumb %}{{ crumb.label }}{% else %}{{ office.app }}{% endif %}{% endblock %} — {{ office.name }}</title>
 <link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ app_build|default:'1' }}">
@@ -20,10 +20,11 @@
     <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
   </nav>
   {% endif %}
+  {% if app_build %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button></form>{% endif %}
   <div class="who">
   {% if me %}<span>{{ me.full_name }} · {{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</span>
     <form class="inline" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button class="btn">خروج</button></form>
-  {% else %}<a class="btn" href="{% url 'portal:login' %}">دخول المنشآت والموظفين</a>{% endif %}
+  {% else %}<a class="btn" href="{% url 'portal:login' %}">دخول</a>{% endif %}
   </div>
 </header>
 {% if nav_groups %}
@@ -40,22 +41,18 @@
   {% for g in nav_groups %}<div class="grp">{% if g.label %}<div class="glabel">{{ g.label }}</div>{% endif %}
     {% for it in g.items %}<a class="nl{% if it.on %} on{% endif %}" href="{{ it.url }}"{% if it.on %} aria-current="page"{% endif %}>{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt" title="{{ it.hint }}">{{ it.count }}</b>{% endif %}</a>{% endfor %}
   </div>{% endfor %}
+  {% include "portal/modules.html" %}
   <form class="out" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></form>
   {% if app_build %}<p class="ver">نسخة التطبيق {{ app_build }}</p>{% endif %}
 </aside>
 {% endif %}
 <main><div class="wrap">
-{% if can_transport or user.is_superuser %}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">{% if can_transport %}<a class="btn" href="/controls/">تصاريح النقل</a>{% endif %}{% if user.is_superuser %}<a class="btn" href="/controls/studio/">مركز التحكم</a><a class="btn" href="/controls/settings/">إعدادات الهيئة</a><a class="btn" href="/admin/controls/">الفروع والتفويضات</a><a class="btn" href="/admin/auth/user/">المستخدمون</a>{% endif %}</div>{% endif %}
 {% if crumb and crumb.group %}<div class="crumb"><a href="{{ nav_home }}">الرئيسية</a> › {{ crumb.group }} › <a href="{{ crumb.url }}">{{ crumb.label }}</a></div>{% endif %}
-{% include 'portal/_update.html' %}
+{% if app_build %}<div id="update-panel">{% include 'portal/_update.html' %}</div>{% endif %}
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}
 </div></main>
-<nav class="tabs" aria-label="أهم الشاشات">
-  {% for t in nav_tabs %}<a href="{{ t.url }}" class="{% if t.on %}on{% endif %}">{{ t.icon }}<span>{{ t.label }}</span>{% if t.count %}<b class="cnt">{{ t.count }}</b>{% endif %}</a>{% endfor %}
-  {% if nav_groups %}<label for="navt"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>القائمة</span></label>
-  {% elif not me %}<a href="{% url 'portal:login' %}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>دخول</span></a>{% endif %}
-</nav>
+<script src="{% static 'js/focus.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}?v={{ app_build|default:'1' }}" defer></script>
 </body>
 </html>

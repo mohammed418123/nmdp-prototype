@@ -611,7 +611,9 @@ def visit(request, pk):
 
 def app_status(request):
     """تنبيه التحديث وحده، تطلبه الصفحة المفتوحة من حين لآخر فيظهر دون إعادة تحميلها."""
-    return render(request, "portal/_update.html")
+    response=render(request,"portal/_update.html")
+    response["Cache-Control"]="no-store"
+    return response
 
 
 @require_POST
@@ -629,9 +631,12 @@ def app_action(request, action):
     if not fn or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
         messages.error(request, "هذا الإجراء متاح داخل تطبيق الهاتف فقط.")
         return redirect(back)
+    if action=="restart" and __import__("json").loads(__import__("os").environ.get("NMDP_UPDATE","{}")).get("kind")!="small":
+        return HttpResponseForbidden()
     fn()
     if action == "restart":
         return HttpResponse('<html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding-top:40%;color:#0b6e4f">'
                             "<h2>جارٍ إغلاق التطبيق…</h2><p>افتحه من جديد ليعمل بالنسخة الجديدة.</p></body></html>")
-    messages.success(request, "فُتح رابط التنزيل في المتصفح. بعد التنزيل افتح الملف واختر «تحديث».")
+    if request.headers.get("X-Requested-With")=="XMLHttpRequest":
+        return HttpResponse(status=202)
     return redirect(back)

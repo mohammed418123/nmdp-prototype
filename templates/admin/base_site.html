@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{{ title }} | {{ office.app }}{% endblock %}
+{% block branding %}<div id="site-name"><a href="/home/">{{ office.app }}</a></div>{% endblock %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'js/focus.js' %}" defer></script>{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+@font-face{font-family:Tajawal;src:url("{% static 'fonts/Tajawal-Regular.woff2' %}")}
+:root,html[data-theme]{--primary:#075e51;--secondary:#094b46;--accent:#fff;--header-bg:#075e51;--header-color:white;--breadcrumbs-bg:#114e48;--button-bg:#075e51;--default-button-bg:#075e51;--font-family-primary:Tajawal,Tahoma,sans-serif}
+#header{padding-top:calc(14px + {{ insets.top|default:0 }}px)}#content{padding-bottom:calc(36px + var(--ime,0px))}#site-name a{color:white}#content h1{font-size:21px;font-weight:bold}.module{border-radius:12px;overflow:auto}.module caption{background:#075e51}
+@media(max-width:767px){input,select,textarea{font-size:16px!important;max-width:100%}#content{padding-inline:14px}#header{gap:8px}#user-tools{font-size:13px}#site-name{font-size:18px}}
+</style>{% endblock %}
+{% block nav-global %}<a href="/controls/studio/">مركز التحكم</a>{% endblock %}

@@ -112,7 +112,7 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
 
 /* ===== الهاتف والأجهزة اللوحية الصغيرة ===== */
 @media (max-width:900px){
-  body{overflow-x:hidden;padding-bottom:calc(76px + var(--in-bottom) + env(safe-area-inset-bottom))}
+  body{overflow-x:hidden;padding-bottom:calc(16px + var(--in-bottom) + env(safe-area-inset-bottom))}
   header.top{padding:0 10px;gap:8px}
   .burger{display:grid}
   body.has-side header.top .brand .t{display:none}
@@ -127,16 +127,7 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
   .navt:checked~.scrim{display:block;position:fixed;inset:0;background:rgba(15,25,30,.45);z-index:55}
   body.has-side main{margin-right:0}
   .crumb{display:none}
-  /* الشريط السفلي: أيقونة داخل كبسولة تتلوّن للشاشة الحالية، والاسم تحتها؛ يلتصق بأسفل الشاشة تمامًا */
-  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;bottom:0;left:0;right:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--in-bottom) + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.06)}
-  .tabs a,.tabs label{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:52px;color:var(--mut);font-size:12px;line-height:1.2;text-align:center;cursor:pointer;position:relative;padding:0 2px;-webkit-tap-highlight-color:transparent}
-  .tabs a:hover{text-decoration:none}
-  .tabs .ic{width:24px;height:24px;padding:4px 16px;box-sizing:content-box;border-radius:16px;transition:background .15s}
-  .tabs a:active .ic,.tabs label:active .ic{background:#eef1f3}
-  .tabs .on{color:var(--g);font-weight:700}
-  .tabs .on .ic{background:var(--g2);stroke-width:2.2}
-  .tabs span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tabs .cnt{position:absolute;top:-3px;left:calc(50% - 30px);min-width:18px;height:18px;font-size:11px;padding:0 5px;border:2px solid #fff;box-sizing:content-box}
+
 }
 @media (max-width:700px){
   main{padding:12px}
@@ -177,3 +168,30 @@ body.has-side main>.wrap{max-width:1180px;margin:0 auto}
 .upd p{margin:0;flex:1;min-width:200px;font-size:14px}
 .upd form{margin:0}
 .side .ver{color:var(--mut);font-size:12px;text-align:center;margin:10px 0 0}
+:root{--g:#075e51;--g2:#e0f3eb;--bg:#f3f7f6;--ink:#15312f;--blu:#11655e}
+header.top{background:linear-gradient(100deg,#0a4a45,#056651)}
+header.top .ptitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.top .sync{margin-inline-start:auto;flex:none}
+.sync button{font:24px sans-serif;border:1px solid #ffffff55;color:white;background:transparent;border-radius:50%;width:40px;height:40px;min-height:40px;padding:0}
+.modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-block:15px}
+.modules a{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:bold;background:white;border:1px solid #d5e6df;border-radius:14px;padding:12px;line-height:1.4}
+.modules i{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:var(--g2);color:var(--g);font:21px sans-serif}
+.side .modules{display:block;border-top:1px solid var(--line)}
+.side .modules a{border:none;padding:6px 10px;color:#16473c}
+.hello{background:#094b46;padding:20px;border-radius:18px;border-inline-start:5px solid #d6af69}
+.hello h1,.hello .sub{color:#fff;margin:0}
+input,textarea,select{scroll-margin-block:100px}
+input:focus,textarea:focus,select:focus{outline:3px solid #13816835;border-color:#158069}
+.card,.tiles a{border-radius:14px;box-shadow:0 2px 6px #18393206}
+@media(max-width:900px){
+body:not(.has-side) header.top .who{display:flex;margin-inline-start:auto;flex:none}
+body:not(.has-side) header.top .who span{display:none}
+header.top .who .btn{padding:6px 12px}
+header.top .brand{flex-shrink:1}
+body.has-side header.top .brand{flex-shrink:0}
+.modules{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modules a{padding:10px;font-size:14px}
+main{padding-bottom:calc(20px + var(--ime,0px))}
+.side{padding-bottom:calc(28px + var(--ime,0px))!important}
+}
+fieldset legend{font-weight:bold;color:var(--g);padding:0 9px}#update-panel{scroll-margin-top:100px}.upd p{margin:0}

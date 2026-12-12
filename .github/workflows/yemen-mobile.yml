@@ -1,0 +1,22 @@
+name: Android mobile trial
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/yemen-mobile.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - run: bash packaging/android/build_apk.sh
+        env:
+          NMDP_BUILD: "31"
+      - uses: actions/upload-artifact@v4
+        with: {name: NMDP-Mobile, path: packaging/android/dist/NMDP.apk}
