@@ -393,3 +393,32 @@ class Transport(DemoData):
         item.refresh_from_db()
         self.assertEqual(item.receiver, U("reviewer1"))
         self.assertEqual(BranchMessage.objects.get(reply_to=item).recipient, self.branch)
+
+
+class BranchDefaults(DemoData):
+    def test_upgrade_and_preview(self):
+        from .demo_setup import configure_demo
+        from .models import Checklist, BranchMessage, Serial
+        from .previews import TITLES
+        custom = Branch.objects.get(code="ADENTEST")
+        custom.phone = "12345"
+        custom.save()
+        configure_demo()
+        configure_demo()
+        custom.refresh_from_db()
+        self.assertEqual(custom.phone, "12345")
+        self.assertEqual(Branch.objects.count(), 22)
+        self.assertEqual(Branch.objects.values("area").distinct().count(), 22)
+        self.assertEqual(Grant.objects.filter(approve=True).count(), 22)
+        self.assertEqual(Checklist.objects.filter(active=True).count(), 15)
+        self.client.force_login(U("reception"))
+        url = "/controls/preview/"
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(U("admin"))
+        self.assertContains(self.client.get(url), "أرخبيل سقطرى")
+        for kind in TITLES:
+            with self.subTest(kind=kind):
+                response = self.client.get(url, dict(form=kind,branch=custom.pk))
+                self.assertContains(response, "فرع عدن")
+        for model in (Permit, Serial, BranchMessage):
+            self.assertFalse(model.objects.exists())

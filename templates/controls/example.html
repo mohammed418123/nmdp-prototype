@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="noprint"><a href="?branch={{ b.pk }}">العودة للنماذج</a> · <button onclick="window.print()">طباعة</button></div>
+<article class="sheet card">
+<header>{% if h.logo %}<img src="{{ h.logo }}" width="70" alt="شعار الهيئة">{% endif %}
+<div>الجمهورية اليمنية<br>{{ h.ministry }}<br><strong>{{ h.name }}</strong><br>{{ b.name }}</div></header>
+<p class="sample">معاينة تجريبية • غير صالحة للاعتماد</p>
+<h1>{{ title }}</h1>
+<p><bdi>{{ number }}</bdi> · {{ today|date:"Y/m/d" }}</p>
+{% for label,value in items %}<div class="line"><b>{{ label }}</b><span>{{ value }}</span></div>{% endfor %}
+{% if questions %}<h2>بنود التفتيش</h2>{% for q in questions %}<div class="line"><span>{{ q }}</span><b>{% if forloop.last %}للمتابعة{% else %}مطابق{% endif %}</b></div>{% endfor %}{% endif %}
+<footer>{{ h.location }} {{ h.direct }}<br>{{ h.address }} · {{ h.phone }} · {{ h.email }}<br>{{ h.footer }}</footer>
+</article>
+{% endblock %}

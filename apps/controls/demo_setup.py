@@ -1,0 +1,70 @@
+"""One-time fixtures for standalone demo installations only."""
+from datetime import timedelta
+from django.db import transaction
+from django.utils.timezone import localdate
+from django.contrib.auth.models import User
+from apps.core.models import Governorate
+from apps.supply.models import InspectionVisit
+from apps.supply.services import INSPECTION_CHECKLIST
+from .models import Branch, Grant, Checklist, Office
+
+AREAS = {
+    "SA": "أمانة العاصمة", "SN": "صنعاء", "AD": "عدن", "AB": "أبين",
+    "IB": "إب", "BA": "البيضاء", "JA": "الجوف", "HU": "الحديدة",
+    "DA": "الضالع", "MA": "المحويت", "MR": "المهرة", "TA": "تعز",
+    "HJ": "حجة", "HD": "حضرموت", "DH": "ذمار", "RA": "ريمة",
+    "SH": "شبوة", "SD": "صعدة", "AM": "عمران", "LA": "لحج",
+    "MB": "مأرب", "SU": "أرخبيل سقطرى",
+}
+ALIASES = {"SU": ["سقطرى"], "SA": ["امانة العاصمة", "أمانة العاصمة صنعاء"],
+           "MB": ["مارب"], "IB": ["اب"], "AB": ["ابين"]}
+
+
+@transaction.atomic
+def configure_demo():
+    today = localdate()
+    users = {u.username: u for u in User.objects.filter(
+        username__in=["reception","head","dg"],is_active=True
+    ).select_related("profile") if getattr(u,"profile",None) and
+        u.profile.role == u.username and not u.profile.establishment_id}
+    office, _ = Office.objects.get_or_create(pk=1)
+    if not office.verify_base:
+        office.verify_base = "http://127.0.0.1:8765"
+        office.save(update_fields=["verify_base"])
+    for code, name in AREAS.items():
+        area = Governorate.objects.filter(name__in=[name,*ALIASES.get(code,[])]).first()
+        if not area:
+            area = Governorate.objects.create(name=name)
+        branch = Branch.objects.filter(area=area).first()
+        if branch:
+            legacy = {("SAMPLE","فرع تجريبي","SA"),("ADENTEST","فرع عدن التجريبي","AD")}
+            if (branch.code,branch.name,code) not in legacy:
+                continue
+            if not Branch.objects.filter(name="فرع "+name).exists():
+                branch.name = "فرع "+name
+                if branch.address in ("عنوان افتراضي","عدن • بيانات تجريبية"):
+                    branch.address = name+" • الجمهورية اليمنية"
+                branch.save(update_fields=["name","address"])
+        else:
+            label = "فرع "+name
+            if Branch.objects.filter(name=label).exists():
+                label += " • "+code
+            key = "YE"+code
+            index = 0
+            while Branch.objects.filter(code=key).exists():
+                index += 1
+                key = f"YE{code}{index}"
+            branch = Branch.objects.create(area=area,name=label,code=key,address=name+" • الجمهورية اليمنية")
+        if branch.is_closed or Grant.objects.filter(branch=branch).exists():
+            continue
+        for user, right in (("reception","create"),("head","review"),("dg","approve")):
+            if user in users:
+                Grant.objects.create(user=users[user],branch=branch,start=today,end=today+timedelta(days=30),
+                    reference="تفويض تجريبي لمدة ٣٠ يومًا",dispatch=user=="reception",
+                    export=user=="dg",revoke=user=="dg",**{right:True})
+    for kind in ("agent","importer","manufacturer"):
+        for visit in InspectionVisit.Kind.values:
+            if not Checklist.objects.filter(site_kind=kind,visit_kind=visit).exists():
+                Checklist.objects.create(site_kind=kind,visit_kind=visit,version="DEMO-1",
+                    reference="قائمة تجريبية للمعاينة",active=True,
+                    questions="\n".join(INSPECTION_CHECKLIST[kind]))

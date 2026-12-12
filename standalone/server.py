@@ -45,12 +45,22 @@ def _migrate_and_seed(data_dir):
             with transaction.atomic():
                 Command().build()
         done.write_text("1")
+    # Upgrade the bundled demo without flushing existing records.
+    marker = data_dir / "demo-branches-38.ok"
+    if not marker.exists():
+        from apps.controls.models import Branch
+        if Branch.objects.filter(code__in=["SAMPLE","ADENTEST"]).exists():
+            from apps.controls.demo_setup import configure_demo
+            configure_demo()
+            marker.write_text("1")
 
 
 def reset(data_dir):
     """يعيد البيانات الوهمية إلى بدايتها."""
     from django.core.management import call_command
     call_command("seed_demo", verbosity=0, stdout=io.StringIO())
+    from apps.controls.demo_setup import configure_demo
+    configure_demo()
 
 
 def free_port(preferred=8765):

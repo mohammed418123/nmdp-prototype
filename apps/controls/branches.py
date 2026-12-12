@@ -39,7 +39,7 @@ class MessageForm(forms.ModelForm):
     def __init__(self, *args, senders, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["sender"].queryset = senders
-        self.fields["recipient"].queryset = Branch.objects.all()
+        self.fields["recipient"].queryset = Branch.objects.order_by("area__name","name")
         self.fields["recipient"].empty_label = "ملاحظة داخلية للفرع"
 
     def clean(self):
@@ -60,6 +60,7 @@ def branch_operations(request):
         if admin
         else Branch.objects.filter(pk__in=scope.values("branch_id"))
     )
+    branches = branches.select_related("area").order_by("area__name","name")
     if not admin and not branches.exists():
         raise PermissionDenied
     senders = (

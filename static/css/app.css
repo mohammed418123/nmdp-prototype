@@ -200,3 +200,35 @@ fieldset legend{font-weight:bold;color:var(--g);padding:0 9px}#update-panel{scro
 .hello .sub{color:#d1eae2}
 #update-panel .upd{flex-wrap:wrap;gap:8px;border-radius:14px}
 #update-panel .upd p{flex:1 1 165px}
+
+/* ألوان مستوحاة من شجرة الشعار وإطاره الذهبي */
+:root{--g:#155440;--g2:#e7f1e9;--ink:#18362f;--mut:#51675e;--line:#d8e3db;--bg:#f4f6f1;--gold:#c79b47;--honey:#fbf3df;--blu:#185e57;--blu2:#e4f2ef}
+header.top{background:linear-gradient(112deg,#103e33,#1c6248);box-shadow:inset 0 -2px var(--gold)}
+.side .glabel,main h2{color:#205440}
+.side a.nl.on{box-shadow:inset -3px 0 var(--gold)}
+main .hello{background:linear-gradient(115deg,#153e33,#206349);padding:18px 20px;border-radius:18px;color:white;border-bottom:3px solid var(--gold)}
+main .hello h1{color:white;line-height:1.5}
+main .hello p{margin:3px 0 0;color:#f6edd6}
+main .modules a{border-color:var(--line);box-shadow:0 3px 8px #143e2d06;line-height:1.55;overflow-wrap:anywhere;min-height:64px}
+main .modules i{font-size:20px;width:31px;height:34px}
+.modules a[href*="preview"] i,.modules a[href*="studio"] i,.modules a[href*="settings"] i{background:var(--honey);color:#805618}
+main .modules a:active,main .modules a:hover,.tiles a:hover{background:#fffdf6;border-color:var(--gold);text-decoration:none}
+main .card,main .tiles a{border-color:var(--line);box-shadow:0 3px 12px #143e2d08}
+main .signin .card{border-top:4px solid var(--gold)}
+main .signin .submit{background:var(--g)}
+:focus-visible{outline:3px solid #ad7626;outline-offset:3px}
+.branch-row{margin-bottom:8px;padding:12px 14px;border:1px solid var(--line);background:white;border-radius:13px}
+.branch-row summary{cursor:pointer;color:var(--g);font-weight:700}
+.branch-row summary span{float:left;font-size:13px;padding:1px 8px;border-radius:8px;background:var(--g2)}
+.branch-row summary span.closed{background:var(--red2);color:var(--red)}
+.branch-row[open]{border-color:var(--gold)}
+.branch-row textarea,#filterArea{width:100%;margin:8px 0}
+.sheet{max-width:760px;margin:16px auto;text-align:center;overflow-wrap:anywhere}
+.sheet header,.sheet footer{padding:12px;color:var(--g);line-height:1.7}
+.sheet header{border-bottom:3px double var(--gold)}
+.sheet footer{margin-top:20px;border-top:1px solid var(--gold);font-size:13px}
+.sheet .line{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px;text-align:right;border-bottom:1px solid var(--line);break-inside:avoid}
+.sheet .line b{color:var(--g);flex-shrink:0}
+.sheet .sample{background:var(--honey);color:#704811;padding:6px;border-radius:8px;font-weight:bold}
+@media(max-width:380px){main .modules a{font-size:13px;padding:8px;gap:6px}}
+@media print{main .sheet{box-shadow:none;border:0}.sheet footer{break-inside:avoid}}
