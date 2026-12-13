@@ -162,3 +162,17 @@ class Price(models.Model):
         verbose_name = "سعر"
         verbose_name_plural = "الأسعار"
         ordering = ["-effective_from"]
+
+
+class ReferenceEntry(models.Model):
+    """Imported commercial reference only; never constitutes regulatory registration."""
+    category = models.CharField(max_length=24)
+    source_code = models.CharField(max_length=160)
+    label = models.CharField(max_length=500)
+    values = models.JSONField(default=list)
+    search_text = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["label", "source_code"]
+        constraints = [models.UniqueConstraint(fields=["category", "source_code"], name="registry_ref_category_code")]
+        indexes = [models.Index(fields=["category", "label"], name="registry_ref_cat_label")]
