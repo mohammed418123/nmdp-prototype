@@ -45,6 +45,7 @@
     {% for it in g.items %}<a class="nl{% if it.on %} on{% endif %}" href="{{ it.url }}"{% if it.on %} aria-current="page"{% endif %}>{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt" title="{{ it.hint }}">{{ it.count }}</b>{% endif %}</a>{% endfor %}
   </div>{% endfor %}
   {% if user.is_superuser %}<details class="grp tech"><summary class="glabel">الإعدادات الفنية</summary>{% include "portal/modules.html" %}</details>{% else %}{% include "portal/modules.html" %}{% endif %}
+  {% if can_device_lock %}<form class="out" method="post" action="{% url 'portal:app_action' 'lock' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4"/></svg>قفل التطبيق</button></form>{% endif %}
   <form class="out" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></form>
   {% if app_build %}<p class="ver">نسخة التطبيق {{ app_build }}</p>{% endif %}
 </aside>
