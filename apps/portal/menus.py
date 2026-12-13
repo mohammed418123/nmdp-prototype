@@ -182,6 +182,7 @@ ITEMS = {
     "sys_users": ("الموظفون وكلمات المرور", "control:users", "user", ("users", "user", "user_new", "sessions"), None, ""),
     "sys_roles": ("الأدوار والصلاحيات", "control:roles", "key", ("roles", "role", "delegations"), None, ""),
     "sys_ref": ("البيانات المرجعية", "control:refdata", "book", ("refdata", "refcat", "governorates", "sequences"), None, ""),
+    "reference_sync": ("المزامنة وتحديث البيانات", "portal:reference_sync", "renew", ("reference_sync",), None, ""),
     # عام
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
@@ -334,6 +335,12 @@ def build(request):
         from apps.control.perms import modules_visible
         shown = modules_visible(u)
         extra = [k for k, m in PERM_ITEMS.items() if m in shown]
+        from apps.control.perms import has_perm
+        if p.is_staff_role and "registry" in shown and (u.is_superuser or (role == "admin" and has_perm(u, "registry", "edit"))):
+            if "sys_ref" in extra:
+                extra.insert(extra.index("sys_ref") + 1, "reference_sync")
+            else:
+                extra.append("reference_sync")
         if extra:
             sysg = next((i for i, (g, _) in enumerate(groups) if g == "إدارة النظام"), None)
             if sysg is None:
