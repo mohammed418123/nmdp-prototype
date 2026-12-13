@@ -40,6 +40,10 @@ sed -i -E "s/^version = \".*\"/version = \"1.${BUILD}.0\"/" pyproject.toml
 grep '^version' pyproject.toml
 pip install "briefcase>=0.3.20"
 briefcase create android --no-input
+# Native device authentication is compiled into the Android wrapper, not the OTA bundle.
+LOCK_SRC=build/nmdp_app/android/gradle/app/src/main/java/org/nmdp/security
+mkdir -p "$LOCK_SRC"
+cp native/AppLock.java "$LOCK_SRC/AppLock.java"
 # نسخة إصدار (غير قابلة للتصحيح) بدل نسخة التطوير
 briefcase package android -p apk --no-input
 ls -la dist/
