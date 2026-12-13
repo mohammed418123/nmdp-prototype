@@ -34,6 +34,12 @@ ICONS = {
     "menu": "M4 6h16M4 12h16M4 18h16",
     "out": "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
     "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+    "tasks": "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
+    "map": "M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
+    "org": "M10 3h4v4h-4zM4 17h4v4H4zM16 17h4v4h-4zM12 7v5M6 17v-3h12v3",
+    "up": "M12 20V5M6 11l6-6 6 6",
+    "bell": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+    "list": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
 }
 
 
@@ -90,6 +96,25 @@ def _complaints(user, role):
     return Complaint.objects.filter(status__in=["received", "referred"]).count()
 
 
+def _my_tasks(user, role):
+    from apps.controls.models import Escalation
+    from apps.controls import network
+    n = Escalation.objects.filter(author=user, state="returned").count()
+    if network.is_center(user):
+        n += Escalation.objects.filter(state="pending").exclude(author=user).count()
+    return n
+
+
+def _unread(user, role):
+    from apps.controls.models import Branch, Receipt
+    from apps.controls import network
+    post = network.posting(user)
+    if not post:
+        return 0
+    done = Receipt.objects.filter(unit=post.unit).values("circular_id")
+    return network.circulars_for(Branch.objects.filter(pk=post.unit_id)).exclude(pk__in=done).count()
+
+
 def _visits(user, role):
     from apps.supply.models import InspectionVisit
     return InspectionVisit.objects.filter(inspector=user, done_at=None).count()
@@ -136,6 +161,13 @@ ITEMS = {
     "fac_move": ("حركة الأدوية", "portal:facility_movement", "truck", ("facility_movement",), None, ""),
     "fac_stmt": ("البيان الدوري", "portal:facility_statement", "doc", ("facility_statement",), None, ""),
     "fac_stock": ("رصيدي من التشغيلات", "portal:facility", "box", (), None, "", "#stock"),
+    # الهيكل: المركز والفروع
+    "tasks": ("مهامي", "my_tasks", "tasks", ("my_tasks",), _my_tasks, "قرارات تنتظرك أو طلبات أُعيدت إليك"),
+    "board": ("لوحة الفروع", "network_board", "map", ("network_board",), None, ""),
+    "network": ("هيكل الهيئة", "network", "org", ("network",), None, ""),
+    "escalations": ("التصعيد للمركز", "escalations", "up", ("escalations", "escalation"), None, ""),
+    "circulars": ("التعاميم", "circulars", "bell", ("circulars", "circular"), _unread, "تعاميم لم تؤكد وحدتك استلامها"),
+    "services": ("دليل الخدمات", "services", "list", ("services", "service"), None, ""),
     # عام
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
@@ -146,7 +178,11 @@ STAFF_GROUPS = [
     ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
     ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
     ("التقارير والإدارة", ["dashboard", "audit"]),
+    ("المركز والفروع", ["tasks", "board", "escalations", "circulars", "network", "services"]),
 ]
+# شاشات الهيكل تأتي آخر قائمة كل دور، ولوحة الفروع لقيادة المركز فقط.
+NETWORK_ITEMS = ["tasks", "escalations", "circulars", "network", "services"]
+LEADERS = {"dg", "head", "admin", "auditor"}
 
 # ما يظهر لكل دور، بترتيب الأهمية. أول أربع شاشات منها تذهب للشريط السفلي في الهاتف.
 ROLE_ITEMS = {
@@ -171,11 +207,12 @@ FACILITY_GROUPS = [
     ("", ["fac_home"]),
     ("الطلبات", ["fac_new", "fac_apps", "fac_recalls"]),
     ("الأدوية والتتبع", ["fac_move", "fac_stmt", "fac_stock"]),
-    ("عام", ["verify"]),
+    ("عام", ["verify", "services"]),
 ]
 FACILITY_TABS = ["fac_home", "fac_new", "fac_move", "fac_stmt"]
 
-INSPECTOR_GROUPS = [("", ["visits"]), ("في الميدان", ["check", "verify"])]
+INSPECTOR_GROUPS = [("", ["visits"]), ("في الميدان", ["check", "verify"]),
+                    ("المركز والفروع", ["tasks", "escalations", "circulars"])]
 INSPECTOR_TABS = ["visits", "check", "verify"]
 
 PUBLIC_TABS = [("تحقق", "portal:public", "", "search"), ("السحب", "portal:public", "#recalls", "recall"),
@@ -212,6 +249,8 @@ def build(request):
         groups, tabs = INSPECTOR_GROUPS, INSPECTOR_TABS
     else:
         allowed = ROLE_ITEMS.get(role, ROLE_ITEMS["admin"])
+        allowed = allowed + [k for k in (["tasks", "board"] if role in LEADERS else ["tasks"]) + NETWORK_ITEMS[1:]
+                             if k not in allowed]
         groups = [(g, [k for k in keys if k == "home" or k in allowed]) for g, keys in STAFF_GROUPS]
         groups = [(g, ks) for g, ks in groups if ks]
         # الشاشات مرتبة داخل كل مجموعة بترتيب أهميتها لهذا الدور
@@ -232,7 +271,14 @@ def build(request):
     tab_items = [dict(seen[k]) if k in seen else _item(k, u, role, current) for k in tabs]
     from apps.controls.policy import denied
     from django.urls import resolve
+    from apps.controls import network as structure
+    member, center = structure.is_member(u), structure.is_center(u)
+
     def visible(it):
+        if it["key"] in ("escalations", "circulars", "network") and not member:
+            return False
+        if it["key"] == "board" and not center:
+            return False
         return not denied(u,resolve(it["url"].split("#")[0]).url_name,"GET")
     for group in built:
         group["items"]=[it for it in group["items"] if visible(it)]

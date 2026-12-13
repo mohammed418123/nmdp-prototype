@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}التعاميم{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>التعاميم وقرارات المركز</h1><p class="sub">ما يصدره المركز يصل إلى كل الوحدات أو إلى وحدات محددة، وتؤكد كل وحدة استلامه. قرارات السحب تصل تلقائيًا.</p></div></div>
+{% if form %}<details class="card"{% if open_form %} open{% endif %}><summary><b>إصدار تعميم جديد</b></summary>
+<form method="post" data-draft="circular">{% csrf_token %}
+<div class="grid"><div><label for="id_kind">النوع</label>{{ form.kind }}</div><div><label for="id_title">العنوان</label>{{ form.title }}{{ form.title.errors }}</div></div>
+<label for="id_body">النص</label>{{ form.body }}{{ form.body.errors }}
+<label for="id_targets">{{ form.targets.label }}</label>{{ form.targets }}
+<p><button name="action" value="publish">إصدار التعميم</button></p></form></details>{% endif %}
+<form class="card row filters noprint" method="get">
+  <div><label>بحث</label><input type="search" name="q" value="{{ q }}" placeholder="الرقم أو العنوان أو المرجع"></div>
+  <div><label>النوع</label><select name="kind"><option value="">كل الأنواع</option>{% for v, l in kinds %}<option value="{{ v }}"{% if v == kind %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><button>تصفية</button> <a href="{% url 'circulars' %}">مسح</a></div>
+</form>
+<div class="tasklist">
+{% for c in page %}<div class="card task"><span class="tag {% if c.kind == 'recall' or c.kind == 'urgent' %}bad{% else %}info{% endif %}">{{ c.get_kind_display }}</span>
+<div><a href="{% url 'circular' c.pk %}"><b>{{ c.title }}</b></a><small><bdi>{{ c.number }}</bdi>{% if c.source %} · {{ c.source }}{% endif %} · <time datetime="{{ c.created|date:'Y-m-d' }}">{{ c.created|date:"Y/m/d" }}</time> · {% if c.everyone %}لكل الوحدات{% else %}وحدات محددة{% endif %}</small></div>
+{% if post %}{% if c.pk in got %}<span class="tag ok">استلمته وحدتك</span>{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="circular" value="{{ c.pk }}"><input type="hidden" name="unit" value="{{ post.unit_id }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button name="action" value="ack">تأكيد الاستلام</button></form>{% endif %}{% endif %}
+</div>{% empty %}<div class="card">لا توجد تعاميم.</div>{% endfor %}
+</div>
+{% include "_pager.html" %}
+{% endblock %}

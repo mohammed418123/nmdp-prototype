@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}لوحة الفروع{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>لوحة الفروع والمحافظات</h1><p class="sub">ما ينتظر في كل محافظة الآن · للمدير التنفيذي وقيادة المركز</p></div></div>
+<div class="grid">
+  <div class="kpi"><b>{{ kpi.units }}</b><span>وحدة في الهيكل{% if kpi.closed %} · {{ kpi.closed }} مغلقة{% endif %}</span></div>
+  <div class="kpi {% if kpi.pending %}warn{% endif %}"><b>{{ kpi.pending }}</b><span>طلبات تنتظر قرار المركز</span></div>
+  <div class="kpi {% if kpi.late %}bad{% endif %}"><b>{{ kpi.late }}</b><span>منها تجاوزت ٣ أيام</span></div>
+  <div class="kpi"><b>{{ kpi.permits }}</b><span>تصاريح نقل قيد المعالجة</span></div>
+  <div class="kpi {% if kpi.unread %}warn{% endif %}"><b>{{ kpi.unread }}</b><span>تعاميم لم تؤكد الوحدات استلامها</span></div>
+</div>
+<h2>خريطة المحافظات</h2>
+<p class="small mut">خريطة تخطيطية تقريبية لمواقع المحافظات (الشمال أعلى). اللون حسب ما ينتظر: <span class="tag ok">هادئ</span> <span class="tag warn">متوسط</span> <span class="tag bad">مزدحم</span> <span class="tag">لا فرع</span></p>
+<div class="ymap" role="list">
+{% for t in tiles %}<a role="listitem" class="ytile {{ t.level }}" style="grid-row:{{ t.row }};grid-column:{{ t.col }} / span {{ t.span }}" href="#gov-{{ forloop.counter }}" title="{{ t.name }}: {{ t.units }} وحدة، {{ t.sites }} منشأة، {{ t.visits }} زيارة مفتوحة، {{ t.fines }} غرامة غير مسددة، {{ t.escalations }} طلب بانتظار المركز"><b>{{ t.name }}</b><small>{% if t.units %}{{ t.load }} ينتظر{% else %}لا فرع{% endif %}</small></a>{% endfor %}
+</div>
+<h2>المحافظات</h2>
+<table><thead><tr><th>المحافظة</th><th>الوحدات</th><th>المنشآت</th><th>زيارات مفتوحة</th><th>غرامات غير مسددة</th><th>بانتظار المركز</th></tr></thead><tbody>
+{% for t in tiles %}<tr id="gov-{{ forloop.counter }}"><td><b>{{ t.name }}</b></td><td>{{ t.units }}{% if t.closed %} ({{ t.closed }} مغلق){% endif %}</td><td>{{ t.sites }}</td><td>{{ t.visits }}</td><td>{{ t.fines }}</td><td>{% if t.escalations %}<span class="tag warn">{{ t.escalations }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<h2>الوحدات</h2>
+<table><thead><tr><th>الوحدة</th><th>المستوى</th><th>الموظفون</th><th>تصاريح قيد المعالجة</th><th>تصاريح سارية</th><th>بانتظار المركز</th><th>تعاميم لم تُستلم</th></tr></thead><tbody>
+{% for r in rows %}<tr{% if r.u.is_closed %} class="late"{% endif %}><td><b>{{ r.u.name }}</b><br><small class="mut">{{ r.u.area }}{% if r.u.parent %} · يتبع {{ r.u.parent }}{% endif %}</small></td><td>{{ r.u.get_level_display }}</td><td>{{ r.staff }}</td><td>{{ r.permits }}</td><td>{{ r.issued }}</td><td>{{ r.escalations }}</td><td>{% if r.unread %}<span class="tag warn">{{ r.unread }}</span>{% else %}0{% endif %}</td></tr>{% empty %}<tr><td colspan="7">لا توجد وحدات بعد.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}دليل الخدمات{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>دليل خدمات الهيئة</h1><p class="sub">قبل أن تبدأ: اعرف الشروط والمستندات والمدة والرسوم لكل خدمة.</p></div></div>
+<div class="svc-grid">
+{% for s in items %}<a class="card svc" href="{% url 'service' s.code %}"><b>{{ s.label }}</b><span>{{ s.summary }}</span>
+<small class="mut">{% if s.days %}مدة المعالجة حتى {{ s.days }} يومًا{% else %}يُعالج في فرع المحافظة{% endif %}{% if s.fee %} · الرسوم {{ s.fee }} ريال{% endif %}</small></a>{% endfor %}
+</div>
+{% endblock %}

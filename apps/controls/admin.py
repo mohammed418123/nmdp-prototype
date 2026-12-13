@@ -54,7 +54,8 @@ class Mandates(Tracked):
 
 @admin.register(Branch)
 class Branches(Tracked):
-    list_display = ["name", "code", "area", "prefix", "phone", "is_closed"]
+    list_display = ["name", "level", "parent", "code", "area", "prefix", "phone", "is_closed"]
+    list_filter = ["level", "area"]
     readonly_fields = ["is_closed", "closure_reason", "closed_at", "closed_by"]
 
 
@@ -83,3 +84,33 @@ class Regulations(Tracked):
     list_display = ["reference", "title", "operation", "role", "status", "effective"]
     list_filter = ["status", "role"]
     search_fields = ["reference", "title", "note", "operation"]
+
+
+from .models import Circular, Escalation, Posting
+
+
+@admin.register(Posting)
+class Postings(Tracked):
+    list_display = ["user", "unit", "scope", "title", "reference"]
+    list_filter = ["scope", "unit__level", "unit"]
+    search_fields = ["user__username", "user__profile__full_name", "title"]
+
+
+@admin.register(Escalation)
+class Escalations(Tracked):
+    list_display = ["number", "subject", "branch", "kind", "state", "created"]
+    list_filter = ["state", "kind", "branch"]
+    readonly_fields = ["number", "author", "decided_by", "decided_at", "created"]
+
+    def has_add_permission(self, request):
+        return False  # يُرفع من شاشة التصعيد حتى يأخذ رقمه ويُسجّل في التدقيق
+
+
+@admin.register(Circular)
+class Circulars(Tracked):
+    list_display = ["number", "title", "kind", "everyone", "created"]
+    list_filter = ["kind"]
+    readonly_fields = ["number", "author", "created"]
+
+    def has_add_permission(self, request):
+        return False  # يصدر من شاشة التعاميم

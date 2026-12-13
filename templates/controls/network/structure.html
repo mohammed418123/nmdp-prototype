@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}هيكل الهيئة{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>هيكل الهيئة</h1><p class="sub">المركز الرئيسي ← فروع المحافظات ← المكاتب والمنافذ{% if post %} · جهة عملك: <b>{{ post.unit }}</b> ({{ post.get_scope_display }}){% endif %}</p></div></div>
+<div class="grid">
+  <div class="kpi"><b>{{ counts.center }}</b><span>المركز الرئيسي</span></div>
+  <div class="kpi"><b>{{ counts.branch }}</b><span>فروع المحافظات</span></div>
+  <div class="kpi"><b>{{ counts.office }}</b><span>مكاتب ومنافذ</span></div>
+</div>
+<p class="small mut">ما يبقى في المركز: تسجيل الأدوية واللجان والتسعير وقرارات السحب والصلاحيات والقوالب والتقارير الوطنية. ما يقوم به الفرع: تراخيص منشآت المحافظة والتفتيش والضبط وتصاريح النقل والاستقبال والشكاوى. القرار الحساس يُرفع من الفرع إلى المركز ليعتمده.</p>
+<section class="card org">
+{% for n in tree %}{% include "controls/network/_node.html" with n=n %}{% empty %}<p>لا توجد وحدات ضمن نطاقك.</p>{% endfor %}
+</section>
+<p class="noprint">{% if center %}<a class="btn" href="{% url 'network_board' %}">لوحة الفروع</a> {% endif %}<a class="btn o" href="{% url 'escalations' %}">التصعيد للمركز</a> <a class="btn o" href="{% url 'circulars' %}">التعاميم</a>{% if user.is_superuser %} <a class="btn o" href="/admin/controls/branch/">تعديل الوحدات</a> <a class="btn o" href="/admin/controls/posting/">تعيين الموظفين</a>{% endif %}</p>
+{% endblock %}

@@ -55,6 +55,17 @@ def _migrate_and_seed(data_dir):
             marker.write_text("1")
     from apps.controls.demo_setup import configure_permit_training
     configure_permit_training()
+    _network()
+
+
+def _network():
+    """هيكل المركز والفروع للعرض. لا يمنع فشله تشغيل التطبيق."""
+    try:
+        from apps.controls.network import configure_network
+        configure_network()
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("تعذر بناء هيكل المركز والفروع")
 
 
 def reset(data_dir):
@@ -64,6 +75,7 @@ def reset(data_dir):
     from apps.controls.demo_setup import configure_demo, configure_permit_training
     configure_demo()
     configure_permit_training()
+    _network()
 
 
 def free_port(preferred=8765):

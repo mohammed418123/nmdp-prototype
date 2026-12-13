@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ s.label }}{% endblock %}
+{% block content %}
+<div class="crumb crumb-always"><a href="{% url 'services' %}">دليل الخدمات</a> › {{ s.label }}</div>
+<div class="hello"><div><h1>{{ s.label }}</h1><p class="sub">{{ s.summary }}</p></div></div>
+<div class="grid">
+  <div class="kpi"><b>{% if s.days %}{{ s.days }} يومًا{% else %}حسب الفرع{% endif %}</b><span>مدة المعالجة القصوى</span></div>
+  <div class="kpi"><b>{% if s.fee %}{{ s.fee }} ريال{% else %}—{% endif %}</b><span>{% if s.fee %}الرسوم حسب الجدول المعتمد{% else %}الرسوم تحدد بقرار معتمد من الهيئة{% endif %}</span></div>
+  <div class="kpi"><b>{{ s.who|default:"—" }}</b><span>الفئة المستهدفة</span></div>
+</div>
+<section class="card"><h2>الشروط</h2><ul>{% for c in s.conditions %}<li>{{ c }}</li>{% empty %}<li>لا شروط إضافية.</li>{% endfor %}</ul>
+<h2>المستندات المطلوبة</h2><ol>{% for d in s.docs %}<li>{{ d }}</li>{% empty %}<li>لا مستندات إضافية.</li>{% endfor %}</ol>
+<h2>خطوات الخدمة</h2>
+<div class="steps"><span>تعبئة الطلب</span><span>إرفاق المستندات</span>{% if s.fee %}<span>السداد</span>{% endif %}<span>فحص الاكتمال</span>{% for st in s.stages %}<span>{{ st }}</span>{% empty %}<span>المراجعة</span>{% endfor %}{% if s.committee %}<span>لجنة التسجيل</span>{% endif %}<span>القرار والإصدار</span></div>
+<h2>قنوات التقديم</h2><p>المنصة الإلكترونية على الحاسوب أو تطبيق الجوال، أو عبر استقبال فرع الهيئة في محافظتك.</p>
+</section>
+<p class="noprint">{% if start %}<a class="btn" href="{{ start }}">ابدأ الطلب</a>{% elif me %}<span class="mut">موظفو الهيئة يعالجون هذه الخدمة من صندوق المهام.</span>{% endif %} <a class="btn o" href="{% url 'services' %}">كل الخدمات</a></p>
+{% endblock %}

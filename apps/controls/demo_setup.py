@@ -35,7 +35,7 @@ def configure_demo():
         area = Governorate.objects.filter(name__in=[name,*ALIASES.get(code,[])]).first()
         if not area:
             area = Governorate.objects.create(name=name)
-        branch = Branch.objects.filter(area=area).first()
+        branch = Branch.objects.filter(area=area).exclude(level__in=["center", "office"]).first()
         if branch:
             legacy = {("SAMPLE","فرع تجريبي","SA"),("ADENTEST","فرع عدن التجريبي","AD")}
             if (branch.code,branch.name,code) not in legacy:

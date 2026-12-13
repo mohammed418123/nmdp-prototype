@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}مهامي{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>مهامي</h1><p class="sub">كل ما ينتظر قرارك في مكان واحد{% if post %} · {{ post.unit }}{% endif %}</p></div></div>
+{% if not total and not nav_waiting %}<div class="allgood">لا شيء ينتظرك الآن.</div>{% endif %}
+{% if nav_waiting %}<h2>في شاشات عملك</h2>
+<div class="waiting">{% for it in nav_waiting %}{% if it.key != "tasks" and it.key != "circulars" %}<a href="{{ it.url }}"><b>{{ it.count }}</b><span>{{ it.hint }}<small>{{ it.label }}</small></span></a>{% endif %}{% endfor %}</div>{% endif %}
+{% if decide %}<h2>طلبات الفروع بانتظار قرار المركز · {{ decide|length }}</h2>
+<div class="tasklist">{% for e in decide %}<a class="card task" href="{% url 'escalation' e.pk %}"><span class="tag warn">{{ e.get_kind_display }}</span><div><b>{{ e.subject }}</b><small>{{ e.number }} · {{ e.branch }}{% if e.site %} · {{ e.site }}{% endif %}</small></div><span class="age mut small">منذ {{ e.created|timesince:now }}</span></a>{% endfor %}</div>{% endif %}
+{% if mine %}<h2>أُعيدت إليك للاستكمال</h2>
+<div class="tasklist">{% for e in mine %}<a class="card task" href="{% url 'escalation' e.pk %}"><span class="tag bad">معاد</span><div><b>{{ e.subject }}</b><small>{{ e.number }} · {{ e.decision|truncatechars:90 }}</small></div></a>{% endfor %}</div>{% endif %}
+{% if permits %}<h2>تصاريح نقل تنتظر إجراءك · {{ permits|length }}</h2>
+<div class="tasklist">{% for p, acts in permits %}<a class="card task" href="{% url 'permit' p.pk %}"><span class="tag info">{{ p.state }}</span><div><b>{{ p }}</b><small>{{ p.branch }} · {{ p.source }} ← {{ p.target }}</small></div><span class="mut small">{{ acts|join:"، " }}</span></a>{% endfor %}</div>{% endif %}
+{% if unread %}<h2>تعاميم لم تؤكد وحدتك استلامها</h2>
+<div class="tasklist">{% for c in unread %}<div class="card task"><span class="tag {% if c.kind == 'recall' or c.kind == 'urgent' %}bad{% else %}info{% endif %}">{{ c.get_kind_display }}</span><div><a href="{% url 'circular' c.pk %}"><b>{{ c.title }}</b></a><small>{{ c.number }} · {{ c.created|date:"Y/m/d" }}</small></div>
+<form method="post" action="{% url 'circulars' %}">{% csrf_token %}<input type="hidden" name="circular" value="{{ c.pk }}"><input type="hidden" name="unit" value="{{ post.unit_id }}"><input type="hidden" name="next" value="{% url 'my_tasks' %}"><button name="action" value="ack">تأكيد الاستلام</button></form></div>{% endfor %}</div>{% endif %}
+{% if post or user.is_superuser %}<p class="noprint"><a class="btn o" href="{% url 'escalations' %}">رفع طلب إلى المركز</a> <a class="btn o" href="{% url 'circulars' %}">كل التعاميم</a></p>{% endif %}
+{% endblock %}

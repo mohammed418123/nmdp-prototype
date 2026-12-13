@@ -29,7 +29,16 @@ class Office(m.Model):
 
 
 class Branch(m.Model):
+    class Level(m.TextChoices):
+        CENTER = "center", "المركز الرئيسي"
+        BRANCH = "branch", "فرع محافظة"
+        OFFICE = "office", "مكتب أو منفذ"
+
     name = m.CharField("الفرع", max_length=100, unique=True)
+    level = m.CharField("مستوى الوحدة", max_length=10, choices=Level.choices, default=Level.BRANCH)
+    parent = m.ForeignKey(
+        "self", on_delete=m.PROTECT, null=True, blank=True, related_name="children", verbose_name="يتبع"
+    )
     code = m.CharField(
         "رمز الفرع",
         max_length=10,
@@ -56,6 +65,28 @@ class Branch(m.Model):
 
     def __str__(self):
         return self.name
+
+    # المركز لا يتبع أحدًا، والفرع يتبع المركز، والمكتب أو المنفذ يتبع فرع محافظة.
+    PARENT_LEVEL = {"center": None, "branch": "center", "office": "branch"}
+
+    def clean(self):
+        wanted = self.PARENT_LEVEL.get(self.level)
+        if wanted is None and self.parent_id:
+            raise ValidationError("المركز الرئيسي لا يتبع وحدة أخرى")
+        if self.parent_id and self.parent.level != wanted:
+            raise ValidationError("الفرع يتبع المركز، والمكتب أو المنفذ يتبع فرع محافظة")
+        if self.level == "office" and not self.parent_id:
+            raise ValidationError("حدد فرع المحافظة الذي يتبعه المكتب أو المنفذ")
+        if self.level == "center" and Branch.objects.filter(level="center").exclude(pk=self.pk).exists():
+            raise ValidationError("يوجد مركز رئيسي واحد فقط")
+
+    def descendants(self):
+        """الوحدة نفسها وكل ما يتبعها (فرع ← مكاتبه، المركز ← الجميع)."""
+        ids, frontier = {self.pk}, [self.pk]
+        while frontier:
+            frontier = list(Branch.objects.filter(parent_id__in=frontier).exclude(pk__in=ids).values_list("pk", flat=True))
+            ids.update(frontier)
+        return Branch.objects.filter(pk__in=ids)
 
 
 class BranchMessage(m.Model):
@@ -259,3 +290,102 @@ class Regulation(m.Model):
 
     class Meta:
         verbose_name_plural = "مصفوفة المطابقة التشريعية"
+
+
+class Posting(m.Model):
+    """جهة عمل الموظف ونطاق البيانات الذي يراه: وحدته، أو محافظته، أو كل الجمهورية."""
+
+    class Scope(m.TextChoices):
+        UNIT = "unit", "وحدته وما يتبعها"
+        AREA = "area", "كل وحدات محافظته"
+        NATIONAL = "national", "كل الجمهورية"
+
+    user = m.OneToOneField(User, on_delete=m.CASCADE, related_name="posting", verbose_name="الموظف")
+    unit = m.ForeignKey(Branch, on_delete=m.PROTECT, related_name="staff", verbose_name="جهة العمل")
+    scope = m.CharField("نطاق البيانات", max_length=10, choices=Scope.choices, default=Scope.UNIT)
+    title = m.CharField("المسمى الوظيفي", max_length=120, blank=True)
+    reference = m.CharField("مرجع قرار التعيين", max_length=150)
+
+    class Meta:
+        verbose_name_plural = "تعيين الموظفين في الوحدات"
+
+    def __str__(self):
+        return f"{self.user} - {self.unit}"
+
+
+class Escalation(m.Model):
+    """قرار حساس يرفعه الفرع أو المكتب إلى المركز الرئيسي ليعتمده."""
+
+    class Kind(m.TextChoices):
+        CLOSURE = "closure", "إغلاق منشأة"
+        DESTRUCTION = "destruction", "إتلاف أدوية"
+        SEIZURE = "seizure", "ضبط ومصادرة"
+        LICENSE = "license", "ترخيص أو استثناء"
+        OTHER = "other", "موضوع آخر"
+
+    class State(m.TextChoices):
+        PENDING = "pending", "بانتظار قرار المركز"
+        APPROVED = "approved", "معتمد"
+        REJECTED = "rejected", "مرفوض"
+        RETURNED = "returned", "معاد للاستكمال"
+
+    number = m.CharField("الرقم", max_length=30, unique=True, editable=False)
+    branch = m.ForeignKey(Branch, on_delete=m.PROTECT, related_name="escalations", verbose_name="الوحدة الرافعة")
+    author = m.ForeignKey(User, on_delete=m.PROTECT, related_name="+", verbose_name="مقدم الطلب")
+    kind = m.CharField("القرار المطلوب", max_length=15, choices=Kind.choices)
+    site = m.ForeignKey(
+        Establishment, on_delete=m.PROTECT, null=True, blank=True, related_name="+", verbose_name="المنشأة المعنية"
+    )
+    subject = m.CharField("الموضوع", max_length=150)
+    body = m.TextField("المبررات والتفاصيل", max_length=5000)
+    state = m.CharField("الحالة", max_length=10, choices=State.choices, default=State.PENDING)
+    decided_by = m.ForeignKey(User, on_delete=m.PROTECT, null=True, blank=True, related_name="+", verbose_name="صاحب القرار")
+    decided_at = m.DateTimeField("تاريخ القرار", null=True, blank=True)
+    decision = m.TextField("قرار المركز", blank=True)
+    created = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        verbose_name_plural = "طلبات التصعيد للمركز"
+
+    def __str__(self):
+        return self.number or self.subject
+
+
+class Circular(m.Model):
+    """تعميم أو قرار يصدره المركز فيصل إلى كل الوحدات أو إلى وحدات محددة، وتؤكد كل وحدة استلامه."""
+
+    class Kind(m.TextChoices):
+        NOTICE = "notice", "تعميم"
+        RECALL = "recall", "قرار سحب"
+        URGENT = "urgent", "تنبيه عاجل"
+
+    number = m.CharField("الرقم", max_length=30, unique=True, editable=False)
+    kind = m.CharField("النوع", max_length=10, choices=Kind.choices, default=Kind.NOTICE)
+    title = m.CharField("العنوان", max_length=150)
+    body = m.TextField("النص", max_length=5000)
+    everyone = m.BooleanField("لكل الفروع والمكاتب", default=True)
+    targets = m.ManyToManyField(Branch, blank=True, related_name="circulars", verbose_name="الوحدات المستهدفة")
+    source = m.CharField("المرجع", max_length=60, blank=True)
+    author = m.ForeignKey(User, on_delete=m.PROTECT, null=True, blank=True, related_name="+", verbose_name="المصدر")
+    created = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        verbose_name_plural = "التعاميم والقرارات للفروع"
+
+    def __str__(self):
+        return self.number or self.title
+
+    def units(self):
+        return Branch.objects.all() if self.everyone else self.targets.all()
+
+
+class Receipt(m.Model):
+    circular = m.ForeignKey(Circular, on_delete=m.CASCADE, related_name="receipts")
+    unit = m.ForeignKey(Branch, on_delete=m.PROTECT, related_name="+")
+    user = m.ForeignKey(User, on_delete=m.PROTECT, related_name="+")
+    at = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["circular", "unit"], name="one_receipt_per_unit")]

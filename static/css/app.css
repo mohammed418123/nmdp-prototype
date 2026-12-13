@@ -250,3 +250,35 @@ header.top .brand img{background:#fffdf6;border-radius:8px;padding:2px}.sheet .d
 .entry-section[id]{scroll-margin-top:calc(142px + var(--in-top))}.entry-tools{top:calc(56px + var(--in-top))!important}.choice-search{background:#fffdf6;margin-bottom:5px}
 .branch-row summary .ui-icon{margin-inline-end:6px}.branch-row[hidden]{display:none!important}
 @media(max-width:520px){.permit-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.permit-row{padding:10px}.permit-row .service-icon{width:30px;height:30px}.permit-row .permit-tag{white-space:normal;font-size:12px}.entry-jump a{flex:1;text-align:center}.entry-tools{gap:5px!important}.entry-tools button,.entry-tools a{font-size:13px;padding:7px 9px!important}}
+
+/* ===== زر الرجوع، هيكل الهيئة، لوحة الفروع، مهامي، دليل الخدمات، الطلب على خطوات ===== */
+header.top .back{display:inline-flex;align-items:center;gap:4px;color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:3px 9px 3px 7px;font-size:14px;white-space:nowrap;flex:none}
+header.top .back:hover{text-decoration:none;background:rgba(255,255,255,.12)}
+@media(max-width:700px){header.top .back span{display:none}header.top .back{padding:4px}}
+.crumb.crumb-always{display:block}
+.org .unit{border-right:3px solid var(--line);margin:6px 0;padding:2px 10px}
+.org .unit.lvl-center{border-color:var(--g)}.org .unit.lvl-office{border-color:#d9c9a3}
+.org summary{cursor:pointer;line-height:1.9}
+.org .kids{margin-right:14px}
+.ymap{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-auto-rows:64px;gap:6px;direction:ltr;margin:8px 0 18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.ytile{direction:rtl;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border-radius:8px;padding:4px;background:#f0ece1;color:var(--mut);font-size:12px;line-height:1.3;overflow:hidden}
+.ytile b{font-size:13px}.ytile:hover{text-decoration:none;outline:2px solid var(--g)}
+.ytile.calm{background:var(--g2);color:var(--g)}.ytile.warm{background:var(--amb2);color:var(--amb)}.ytile.hot{background:var(--red2);color:var(--red)}
+@media(max-width:700px){.ymap{grid-auto-rows:52px;gap:4px;padding:6px}.ytile{font-size:10px}.ytile b{font-size:11px}}
+.tasklist{display:grid;gap:8px;margin-bottom:12px}
+.task{display:flex;gap:12px;align-items:center;margin:0;padding:12px 14px;color:var(--ink)}
+.task>div{flex:1;min-width:0}.task small{display:block;color:var(--mut)}
+a.task:hover{text-decoration:none;border-color:var(--g)}
+.task form{margin:0}
+@media(max-width:700px){.task{flex-wrap:wrap}.task>div{flex-basis:70%}}
+.svc-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.svc{display:flex;flex-direction:column;gap:6px;margin:0;color:var(--ink)}
+.svc b{font-size:16px;color:var(--g)}.svc:hover{text-decoration:none;border-color:var(--g)}
+.filters{align-items:flex-end}.filters>div{min-width:150px}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.wizard fieldset{border:0;padding:0;margin:0}
+.wizard-steps span{cursor:default}
+.wizard-nav{justify-content:space-between}
+.hj{color:var(--mut);font-size:.85em}
+.draft-note{background:var(--amb2);color:var(--amb)}
+tr.pending td{background:#fffaf0}

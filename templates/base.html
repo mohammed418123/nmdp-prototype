@@ -12,6 +12,7 @@
 {% if nav_groups %}<input type="checkbox" id="navt" class="navt" aria-label="فتح القائمة">{% endif %}
 <header class="top">
   {% if nav_groups %}<label for="navt" class="burger" aria-label="القائمة" title="القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></label>{% endif %}
+  {% if back_url %}<a class="back" href="{{ back_url }}" data-back aria-label="رجوع" title="رجوع"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span>رجوع</span></a>{% endif %}
   <a class="brand" href="{{ nav_home }}">{% if office.logo %}<img width="38" height="38" style="object-fit:contain" src="{{ office.logo }}" alt="شعار">{% else %}<span class="logo">+</span>{% endif %}<span class="t">{{ office.app }}</span></a>
   {% if crumb %}<span class="ptitle">{{ crumb.label }}</span>{% elif nav_groups %}<span class="ptitle">{{ office.app }}</span>{% endif %}
   {% if not me %}
@@ -19,6 +20,7 @@
     <a href="{% url 'portal:public' %}">تحقق من دوائك</a>
     <a href="{% url 'portal:public' %}#recalls">قرارات السحب</a>
     <a href="{% url 'portal:public' %}#report">أبلغ عن مشكلة</a>
+    <a href="{% url 'services' %}">دليل الخدمات</a>
   </nav>
   {% endif %}
   {% if app_build and can_manage_updates %}<form class="sync" method="post" action="{% url 'portal:app_action' 'check' %}">{% csrf_token %}<button title="فحص التحديثات" aria-label="فحص التحديثات">↻</button><small>{{ app_build }}</small></form>{% endif %}
@@ -55,5 +57,6 @@
 </div></main>
 <script src="{% static 'js/focus.js' %}" defer></script>
 <script src="{% static 'js/app.js' %}?v={{ app_build|default:'1' }}" defer></script>
+<script src="{% static 'js/nav.js' %}?v={{ app_build|default:'1' }}" defer></script>
 </body>
 </html>

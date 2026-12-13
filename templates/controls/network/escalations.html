@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}التصعيد للمركز{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>التصعيد للمركز الرئيسي</h1><p class="sub">القرارات الحساسة مثل إغلاق منشأة أو الإتلاف أو المصادرة يرفعها الفرع، ويعتمدها المركز أو يرفضها أو يعيدها للاستكمال.</p></div></div>
+<details class="card"{% if open_form %} open{% endif %}><summary><b>رفع طلب جديد إلى المركز</b></summary>
+<form method="post" class="steps-form" data-draft="escalation">{% csrf_token %}
+<div class="grid">
+  <div><label for="id_branch">الوحدة الرافعة</label>{{ form.branch }}{{ form.branch.errors }}</div>
+  <div><label for="id_kind">القرار المطلوب</label>{{ form.kind }}{{ form.kind.errors }}</div>
+  <div><label for="id_site">المنشأة المعنية</label>{{ form.site }}{{ form.site.errors }}</div>
+</div>
+<label for="id_subject">الموضوع</label>{{ form.subject }}{{ form.subject.errors }}
+<label for="id_body">المبررات والتفاصيل ورقم المحضر إن وجد</label>{{ form.body }}{{ form.body.errors }}
+<p><button>رفع إلى المركز</button></p></form></details>
+<form class="card row filters noprint" method="get">
+  <div><label>بحث</label><input type="search" name="q" value="{{ q }}" placeholder="الرقم أو الموضوع أو المنشأة"></div>
+  <div><label>الحالة</label><select name="state"><option value="">كل الحالات</option>{% for v, l in states %}<option value="{{ v }}"{% if v == state %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><label>النوع</label><select name="kind"><option value="">كل الأنواع</option>{% for v, l in kinds %}<option value="{{ v }}"{% if v == kind %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div><button>تصفية</button> <a href="{% url 'escalations' %}">مسح</a></div>
+</form>
+<table><thead><tr><th>الرقم</th><th>الموضوع</th><th>الوحدة</th><th>النوع</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>
+{% for e in page %}<tr{% if e.state == 'pending' %} class="pending"{% endif %}><td><a href="{% url 'escalation' e.pk %}"><bdi>{{ e.number }}</bdi></a></td><td><a href="{% url 'escalation' e.pk %}">{{ e.subject }}</a>{% if e.site %}<br><small class="mut">{{ e.site }}</small>{% endif %}</td><td>{{ e.branch }}</td><td>{{ e.get_kind_display }}</td><td><span class="tag {% if e.state == 'approved' %}ok{% elif e.state == 'rejected' %}bad{% elif e.state == 'returned' %}warn{% else %}info{% endif %}">{{ e.get_state_display }}</span></td><td><time datetime="{{ e.created|date:'Y-m-d' }}">{{ e.created|date:"Y/m/d" }}</time></td></tr>
+{% empty %}<tr><td colspan="6">لا توجد طلبات مطابقة.</td></tr>{% endfor %}
+</tbody></table>
+{% include "_pager.html" %}
+{% endblock %}

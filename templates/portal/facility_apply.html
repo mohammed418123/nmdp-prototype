@@ -2,7 +2,12 @@
 {% block content %}
 <h1>{{ service.label }}</h1>
 <p class="sub">رسوم الخدمة {{ fee|intcomma }} ريال تُسدد بعد التقديم. يُحفظ الطلب مسودة، ثم ترفق المستندات وتقدّمه.</p>
-<form class="card" method="post">{% csrf_token %}
+<form class="card wizard" method="post" data-draft="apply">{% csrf_token %}
+<fieldset data-step="عن الخدمة">
+  <p>{{ service.label }}: يُحفظ الطلب مسودة باسم {{ est.name }}، ثم ترفق المستندات المطلوبة وتقدّمه.</p>
+  <p><a href="{% url 'service' service.value %}">الشروط والمستندات والمدة في دليل الخدمات</a></p>
+</fieldset>
+<fieldset data-step="بيانات الطلب">
 {% if service == 'REG' %}
   <div class="grid">
     <div><label>الاسم التجاري</label><input name="trade_name" required></div>
@@ -33,6 +38,10 @@
   <p>تجديد ترخيص {{ est.name }} لسنة. ينتهي الترخيص الحالي في {{ est.license_expiry|date:"Y/m/d" }}.</p>
   {% endif %}
 {% endif %}
-<p><button>احفظ مسودة</button> <a href="{% url 'portal:facility' %}">رجوع</a></p>
+</fieldset>
+<fieldset data-step="المراجعة والحفظ">
+  <table class="keep"><tbody data-review></tbody></table>
+  <p data-finish><button>احفظ مسودة</button> <a href="{% url 'portal:facility' %}">رجوع</a></p>
+</fieldset>
 </form>
 {% endblock %}

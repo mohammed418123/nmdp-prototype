@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}{{ e.number }}{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>{{ e.subject }}</h1><p class="sub"><bdi>{{ e.number }}</bdi> · {{ e.get_kind_display }} · <span class="tag {% if e.state == 'approved' %}ok{% elif e.state == 'rejected' %}bad{% elif e.state == 'returned' %}warn{% else %}info{% endif %}">{{ e.get_state_display }}</span></p></div></div>
+<div class="steps"><span class="done">رفعه الفرع</span><span class="{% if e.state == 'pending' %}on{% else %}done{% endif %}">لدى المركز</span><span class="{% if e.state == 'approved' %}done{% elif e.state == 'rejected' %}bad{% elif e.state == 'returned' %}wait{% endif %}">{% if e.state == 'returned' %}معاد للاستكمال{% elif e.state == 'rejected' %}مرفوض{% else %}القرار{% endif %}</span></div>
+<section class="card">
+<table class="keep"><tbody>
+<tr><th>الوحدة الرافعة</th><td>{{ e.branch }}{% if e.branch.parent %} <small class="mut">(تتبع {{ e.branch.parent }})</small>{% endif %}</td></tr>
+<tr><th>مقدم الطلب</th><td>{{ e.author.profile.full_name|default:e.author.username }}</td></tr>
+<tr><th>المنشأة المعنية</th><td>{{ e.site|default:"—" }}</td></tr>
+<tr><th>تاريخ الرفع</th><td><time datetime="{{ e.created|date:'Y-m-d' }}">{{ e.created|date:"Y/m/d H:i" }}</time> · منذ {{ age }} يوم</td></tr>
+</tbody></table>
+<h3>المبررات والتفاصيل</h3><p style="white-space:pre-wrap">{{ e.body }}</p>
+{% if e.decided_at %}<h3>قرار المركز</h3><p style="white-space:pre-wrap">{{ e.decision }}</p><p class="small mut">{{ e.decided_by.profile.full_name|default:e.decided_by.username }} · {{ e.decided_at|date:"Y/m/d H:i" }}</p>{% endif %}
+</section>
+{% if can_decide %}<form method="post" class="card">{% csrf_token %}<h2>قرار المركز</h2>
+<label for="note">نص القرار أو سبب الرفض أو ما يلزم استكماله</label><textarea id="note" name="note" rows="4" maxlength="5000" required></textarea>
+<p class="row"><button name="action" value="approve">اعتماد</button><button class="o" name="action" value="return">إعادة للاستكمال</button><button class="r" name="action" value="reject">رفض</button></p></form>{% endif %}
+{% if can_resubmit %}<form method="post" class="card">{% csrf_token %}<h2>استكمال الطلب وإعادة رفعه</h2>
+<label for="body">المبررات بعد الاستكمال</label><textarea id="body" name="body" rows="5" maxlength="5000" required>{{ e.body }}</textarea>
+<p><button name="action" value="resubmit">إعادة الرفع إلى المركز</button></p></form>{% endif %}
+{% endblock %}

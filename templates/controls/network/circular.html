@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}{{ c.number }}{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>{{ c.title }}</h1><p class="sub"><bdi>{{ c.number }}</bdi> · {{ c.get_kind_display }}{% if c.source %} · المرجع {{ c.source }}{% endif %} · <time datetime="{{ c.created|date:'Y-m-d' }}">{{ c.created|date:"Y/m/d H:i" }}</time></p></div></div>
+<section class="card"><p style="white-space:pre-wrap">{{ c.body }}</p>{% if c.author %}<p class="small mut">المصدر: {{ c.author.profile.full_name|default:c.author.username }}</p>{% endif %}</section>
+<h2>الاستلام · {{ done }} من {{ rows|length }}</h2>
+<div class="bar"><i style="width:{% widthratio done rows|length 100 %}%"></i></div>
+<table><thead><tr><th>الوحدة</th><th>المستوى</th><th>الاستلام</th></tr></thead><tbody>
+{% for u, r in rows %}<tr><td>{{ u.name }}<br><small class="mut">{{ u.area }}</small></td><td>{{ u.get_level_display }}</td><td>{% if r %}<span class="tag ok">استلم</span> <small class="mut">{{ r.user.profile.full_name|default:r.user.username }} · {{ r.at|date:"Y/m/d H:i" }}</small>{% elif u.pk in ackable %}<form method="post" action="{% url 'circulars' %}">{% csrf_token %}<input type="hidden" name="circular" value="{{ c.pk }}"><input type="hidden" name="unit" value="{{ u.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="o" name="action" value="ack">تأكيد استلام الوحدة</button></form>{% else %}<span class="tag warn">لم يُستلم</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

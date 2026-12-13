@@ -16,6 +16,8 @@ def portal_context(request):
     ctx["office"] = Office.objects.filter(pk=1).first() or Office()
     from apps.controls.policy import denied
     ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)))
+    ctx["back_url"] = _back(request, ctx)
+    ctx["in_network"] = _in_network(request.user)
     ctx["can_branch_operations"] = not denied(request.user, "branch_operations", "GET") and (request.user.is_superuser or grants(request.user).exists())
     return ctx
 
@@ -39,3 +41,22 @@ def _app_update():
         return json.loads(os.environ.get("NMDP_UPDATE") or "null")
     except ValueError:
         return None
+
+
+def _back(request, ctx):
+    """وجهة زر الرجوع: الشاشة الأم في القائمة، أو الصفحة الرئيسية. لا زر في الصفحة الرئيسية نفسها."""
+    path = request.path
+    home = ctx.get("nav_home") or "/"
+    crumb = ctx.get("crumb")
+    if path in (home, "/", "/home/", "/login/"):
+        return ""
+    if crumb and crumb.get("url") and crumb["url"].split("#")[0] != path:
+        return crumb["url"]
+    if path.startswith("/controls/services/") and path != "/controls/services/":
+        return "/controls/services/"
+    return home
+
+
+def _in_network(user):
+    from apps.controls import network
+    return network.is_member(user)
