@@ -21,6 +21,6 @@
     <p class="small mut">{{ p.u.area }}{% if p.u.parent %} · يتبع {{ p.u.parent }}{% endif %} · {{ p.s.staff }} موظف</p>
     <div class="popbadges">{% for b in p.badges %}<span class="bd">{{ b.icon }}<b>{{ b.n }}</b> {{ b.label }}</span>{% empty %}<span class="mut small">لا شيء ينتظر</span>{% endfor %}</div>
     {% if p.s.alerts %}<ul class="popalerts">{% for lvl, text in p.s.alerts %}<li class="{{ lvl }}">{{ text }}</li>{% endfor %}</ul>{% endif %}
-    <p><a class="btn" href="{{ p.url }}">فتح صفحة الفرع</a></p>
+    <p class="row"><a class="btn" href="{{ p.url }}">فتح صفحة الفرع</a>{% if can_stop %} <a class="btn r" href="{{ p.url }}?stop=1#stop">إيقاف الفرع</a>{% endif %}</p>
   </template>{% endfor %}
 </div>

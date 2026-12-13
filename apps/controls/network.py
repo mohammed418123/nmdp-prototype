@@ -73,6 +73,12 @@ def decider(user):
     return is_center(user) and (user.is_superuser or role in DECIDERS)
 
 
+def can_stop(user):
+    """إيقاف وحدة وإعادة تشغيلها: رئيس الهيئة ومسؤول النظام في المركز."""
+    role = getattr(getattr(user, "profile", None), "role", "")
+    return is_center(user) and (user.is_superuser or role in ("dg", "admin"))
+
+
 def restricted(user):
     """موظف معيّن في فرع أو مكتب (ليس في المركز ولا بنطاق وطني): يرى بيانات وحداته فقط."""
     return bool(getattr(user, "is_authenticated", False) and not user.is_superuser

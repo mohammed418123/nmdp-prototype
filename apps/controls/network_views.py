@@ -549,6 +549,25 @@ def unit(request, pk):
     _member(request)
     user = request.user
     u = get_object_or_404(net.units_for(user).select_related("area", "parent"), pk=pk)
+    if request.method == "POST":
+        action, reason = request.POST.get("action"), request.POST.get("reason", "").strip()
+        if action not in ("stop", "start") or not net.can_stop(user):
+            raise PermissionDenied
+        if not reason or len(reason) > 5000:
+            messages.error(request, "اكتب سبب القرار")
+            return redirect(reverse("unit", args=[u.pk]) + "#stop")
+        with transaction.atomic():
+            u = Branch.objects.select_for_update().get(pk=u.pk)
+            stop = action == "stop"
+            if u.is_closed == stop:
+                messages.error(request, "لم تتغير حالة الوحدة")
+            else:
+                u.is_closed, u.closure_reason = stop, reason if stop else ""
+                u.closed_at, u.closed_by = (timezone.now(), user) if stop else (None, None)
+                u.save(update_fields=["is_closed", "closure_reason", "closed_at", "closed_by"])
+                audit(user, "إيقاف وحدة" if stop else "إعادة تشغيل وحدة", u, reason)
+                messages.success(request, f"أُوقف {u.name}، واختفى من الخريطة" if stop else f"أُعيد تشغيل {u.name}")
+        return redirect("unit", u.pk)
     stats = geo.unit_stats([u])[u.pk]
     area = u.area
     staff = Posting.objects.filter(unit=u).select_related("user__profile").order_by("user__profile__full_name")
@@ -570,7 +589,7 @@ def unit(request, pk):
         "complaints": Complaint.objects.filter(establishment__governorate=area, status__in=("received", "referred"))[:10],
         "seizures": Seizure.objects.filter(establishment__governorate=area).select_related("establishment")[:5],
         "letters": BranchMessage.objects.filter(Q(sender=u) | Q(recipient=u)).select_related("sender", "recipient")[:5],
-        "center": net.is_center(user), "decider": net.decider(user),
+        "center": net.is_center(user), "decider": net.decider(user), "can_stop": net.can_stop(user),
         "pin": geo.pins([u], {u.pk: stats})[0],
     })
 
@@ -585,4 +604,4 @@ def follow_map(user):
     rank = {"bad": 0, "warn": 1, "info": 2}
     alerts = sorted(((lvl, p["u"], text, p["url"]) for p in pins for lvl, text in p["s"]["alerts"]),
                     key=lambda a: (rank[a[0]], a[1].name))
-    return {"pins": pins, "outline": geo.outline_points(), "branch_alerts": alerts}
+    return {"pins": pins, "outline": geo.outline_points(), "branch_alerts": alerts, "can_stop": net.can_stop(user)}

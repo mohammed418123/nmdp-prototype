@@ -3,6 +3,14 @@
 <div class="hello unit-head"><div><h1>{{ u.name }} <span class="tag {% if u.is_closed %}bad{% elif u.level == 'center' %}ok{% else %}info{% endif %}">{{ u.get_level_display }}{% if u.is_closed %} · مغلق{% endif %}</span></h1>
 <p class="sub">{{ u.area }}{% if u.parent %} · يتبع <a href="{% url 'unit' u.parent.pk %}">{{ u.parent }}</a>{% endif %} · {{ u.address }}{% if u.phone %} · <bdi>{{ u.phone }}</bdi>{% endif %} · <bdi>{{ u.code }}</bdi></p></div></div>
 
+{% if can_stop %}<div class="stopbar" id="stop">
+{% if u.is_closed %}<p class="msg error">الوحدة موقوفة منذ {{ u.closed_at|date:"Y/m/d" }}{% if u.closure_reason %}: {{ u.closure_reason }}{% endif %}</p>{% endif %}
+<details{% if request.GET.stop %} open{% endif %}><summary class="btn {% if u.is_closed %}{% else %}r{% endif %} big">{% if u.is_closed %}إعادة تشغيل الوحدة{% else %}إيقاف الوحدة{% endif %}</summary>
+<form method="post" class="card">{% csrf_token %}
+<p>{% if u.is_closed %}تعود الوحدة للعمل وتظهر في الخريطة.{% else %}يتوقف تقديم التصاريح الجديدة وإصدارها في الوحدة، وتختفي من الخريطة. يبقى سجلها كاملًا.{% endif %}</p>
+<label for="reason">سبب القرار</label><textarea id="reason" name="reason" rows="2" maxlength="5000" required></textarea>
+<p><button class="{% if not u.is_closed %}r{% endif %}" name="action" value="{% if u.is_closed %}start{% else %}stop{% endif %}">تأكيد {% if u.is_closed %}إعادة التشغيل{% else %}الإيقاف{% endif %}</button></p>
+</form></details></div>{% endif %}
 <div class="unit-kpi">
   <div class="kpi {% if s.escalations %}warn{% endif %}"><b>{{ s.escalations }}</b><span>طلبات للمركز</span></div>
   <div class="kpi"><b>{{ s.permits }}</b><span>تصاريح قيد المعالجة</span></div>

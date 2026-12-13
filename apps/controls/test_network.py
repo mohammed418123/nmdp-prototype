@@ -249,6 +249,24 @@ class UnitPage(NetworkBase):
         self.assertEqual(reception.get(f"/controls/network/unit/{self.sample.pk}/").status_code, 404)
 
 
+class StopUnit(NetworkBase):
+    def test_director_stops_and_restarts_a_branch_from_its_page(self):
+        url = f"/controls/network/unit/{self.aden.pk}/"
+        dg = self.login("dg")
+        self.assertContains(dg.get(url), "إيقاف الوحدة")
+        self.assertContains(dg.get("/home/"), "إيقاف الفرع")
+        self.assertEqual(self.login("reception").post(url, dict(action="stop", reason="x")).status_code, 403)
+        dg.post(url, dict(action="stop", reason="نقص الكادر"))
+        self.aden.refresh_from_db()
+        self.assertTrue(self.aden.is_closed)
+        self.assertEqual(self.aden.closed_by, U("dg"))
+        self.assertTrue(AuditLog.objects.filter(action="إيقاف وحدة", object_id=str(self.aden.pk)).exists())
+        self.assertContains(dg.get(url), "إعادة تشغيل الوحدة")
+        dg.post(url, dict(action="start", reason="اكتمل الكادر"))
+        self.aden.refresh_from_db()
+        self.assertFalse(self.aden.is_closed)
+
+
 class Services(DemoData):
     def test_public_service_guide(self):
         c = Client()

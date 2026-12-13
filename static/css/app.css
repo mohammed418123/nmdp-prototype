@@ -344,3 +344,8 @@ label.chk{display:inline-flex;align-items:center;gap:4px;margin:4px 8px 4px 0;co
 .ba{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:9px;background:#fff;border:1px solid var(--line);color:var(--ink);font-size:14px;margin-bottom:6px}
 .ba.bad{background:var(--red2);border-color:#e8c4bc}.ba.warn{background:var(--amb2);border-color:#eedcb0}
 .ba b{white-space:nowrap}.ba:hover{text-decoration:none}
+.stopbar{margin:0 0 14px}.stopbar summary{list-style:none;cursor:pointer;font-weight:700}
+.stopbar summary::-webkit-details-marker{display:none}
+.stopbar summary.big{padding:10px 22px;font-size:16px}
+.stopbar form{margin-top:10px}
+.btn.small{padding:3px 10px;font-size:13px}
