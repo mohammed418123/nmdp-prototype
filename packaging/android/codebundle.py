@@ -27,6 +27,8 @@ def base():
     for f in sorted((HERE / "src" / "nmdp_app").glob("*.py")):
         if f.name not in GENERATED:
             h.update(f.name.encode() + b"\0" + f.read_bytes())
+    for f in sorted((HERE / "native").rglob("*.java")):
+        h.update(f.relative_to(HERE).as_posix().encode() + b"\0" + f.read_bytes())
     return h.hexdigest()[:16]
 
 
