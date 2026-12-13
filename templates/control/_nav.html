@@ -1,0 +1,15 @@
+<nav class="subnav" aria-label="أقسام إدارة النظام">
+  <a href="{% url 'control:admin_home' %}" class="{% if request.resolver_match.url_name == 'admin_home' %}on{% endif %}">اللوحة</a>
+  <a href="{% url 'control:authority' %}" class="{% if request.resolver_match.url_name == 'authority' %}on{% endif %}">بيانات الهيئة</a>
+  <a href="{% url 'control:branches' %}" class="{% if request.resolver_match.url_name in 'branches branch' %}on{% endif %}">الفروع</a>
+  <a href="{% url 'control:departments' %}" class="{% if request.resolver_match.url_name == 'departments' %}on{% endif %}">الإدارات</a>
+  <a href="{% url 'control:users' %}" class="{% if request.resolver_match.url_name in 'users user user_new' %}on{% endif %}">المستخدمون</a>
+  <a href="{% url 'control:roles' %}" class="{% if request.resolver_match.url_name in 'roles role' %}on{% endif %}">الأدوار والصلاحيات</a>
+  <a href="{% url 'control:delegations' %}" class="{% if request.resolver_match.url_name == 'delegations' %}on{% endif %}">التفويضات</a>
+  <a href="{% url 'control:sessions' %}" class="{% if request.resolver_match.url_name == 'sessions' %}on{% endif %}">الجلسات</a>
+  <a href="{% url 'control:refdata' %}" class="{% if request.resolver_match.url_name in 'refdata refcat governorates' %}on{% endif %}">البيانات المرجعية</a>
+  <a href="{% url 'control:sequences' %}" class="{% if request.resolver_match.url_name == 'sequences' %}on{% endif %}">تسلسل الأرقام</a>
+  <a href="{% url 'control:general' %}" class="{% if request.resolver_match.url_name == 'general' %}on{% endif %}">الإعدادات العامة</a>
+  <a href="{% url 'control:backups' %}" class="{% if request.resolver_match.url_name == 'backups' %}on{% endif %}">النسخ الاحتياطي</a>
+  <a href="{% url 'control:setup' %}" class="{% if request.resolver_match.url_name == 'setup' %}on{% endif %}">الإعداد الأولي</a>
+</nav>

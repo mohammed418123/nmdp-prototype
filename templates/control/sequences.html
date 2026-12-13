@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>تسلسل أرقام المستندات</h1><p class="sub">الرقم يُصرف داخل معاملة مقفلة فلا يتكرر حتى مع طلبات متزامنة، والرقم الملغى لا يُعاد استخدامه.</p>
+{% include "control/_nav.html" %}
+<table><tr><th>المستند</th><th>النمط</th><th>التصفير</th><th>الرقم التالي</th><th>صدر</th><th>ملغى</th><th></th></tr>
+{% for s, preview, n, c in rows %}<tr><td>{{ s.name }} <span class="small mut" dir="ltr">{{ s.code }}</span></td><td dir="ltr" class="small">{{ s.pattern }}</td><td>{{ s.get_reset_display }}{% if s.per_branch %} · لكل فرع{% endif %}</td>
+<td dir="ltr"><b>{{ preview }}</b></td><td>{{ n }}</td><td>{{ c }}</td><td><a href="?edit={{ s.pk }}">تعديل</a></td></tr>{% endfor %}</table>
+{% if form %}<form method="post" class="card">{% csrf_token %}<h3>تعديل «{{ edit.name }}»</h3>{% include "control/_form.html" %}
+<p class="small mut">مفاتيح النمط: {prefix} البادئة، {branch} رمز الفرع، {dept} رمز الإدارة، {type} رمز المستند، {year} السنة، {month} الشهر، {seq} الرقم.</p>
+<p><button>حفظ</button> <a class="btn o" href="{% url 'control:sequences' %}">إلغاء</a></p></form>{% endif %}
+{% endblock %}

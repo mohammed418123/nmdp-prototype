@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الإدارات والأقسام</h1>
+{% include "control/_nav.html" %}
+<table><tr><th>الرمز</th><th>الاسم</th><th>المستوى</th><th>الفرع</th><th>تتبع</th><th>الموظفون</th><th></th></tr>
+{% for d in rows %}<tr><td>{{ d.code }}</td><td>{{ d.name }}</td><td>{{ d.get_level_display }}</td><td>{{ d.branch|default:"" }}</td><td>{{ d.parent|default:"" }}</td><td>{{ d.n }}</td>
+<td>{% if not d.active %}<span class="tag bad">معطل</span> {% endif %}<a href="?edit={{ d.pk }}">تعديل</a></td></tr>
+{% empty %}<tr><td colspan="7" class="mut">لا توجد إدارات بعد.</td></tr>{% endfor %}</table>
+<form method="post" class="card">{% csrf_token %}<h3>{% if edit %}تعديل «{{ edit.name }}»{% else %}إضافة إدارة أو قسم{% endif %}</h3>
+{% include "control/_form.html" %}<p><button>حفظ</button>{% if edit %} <a class="btn o" href="{% url 'control:departments' %}">إلغاء</a>{% endif %}</p></form>
+{% endblock %}

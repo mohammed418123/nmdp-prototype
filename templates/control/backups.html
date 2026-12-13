@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>النسخ الاحتياطي</h1>{% if folder %}<p class="sub">تُحفظ النسخ في: <span dir="ltr">{{ folder }}</span></p>{% endif %}
+{% include "control/_nav.html" %}
+<form method="post">{% csrf_token %}<button>خذ نسخة احتياطية الآن</button></form><br>
+<table><tr><th>التاريخ</th><th>الملف</th><th>الحجم</th><th>بواسطة</th><th>النتيجة</th></tr>
+{% for b in rows %}<tr><td>{{ b.at|date:"Y/m/d H:i" }}</td><td dir="ltr">{{ b.name }}</td><td>{{ b.size|filesizeformat }}</td><td>{{ b.by.profile.full_name|default:"تلقائي" }}</td>
+<td>{% if b.ok %}<span class="tag ok">ناجحة</span>{% else %}<span class="tag bad">فشلت</span> {{ b.note }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا نسخ بعد.</td></tr>{% endfor %}</table>
+{% endblock %}

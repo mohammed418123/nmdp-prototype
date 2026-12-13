@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>النماذج والمستندات الرسمية</h1><p class="sub">لكل نوع مستند تصميمه وقالبه وإصداراته وترقيمه وصلاحيات إصداره. القالب المعتمد يُستخدم في المستندات الجديدة، والصادر سابقًا يبقى كما صدر.</p>
+{% include "docs/_nav.html" %}
+<table><tr><th>نوع المستند</th><th>التسلسل</th><th>القوالب</th><th>المعتمد الآن</th><th>صدر</th></tr>
+{% for d in rows %}<tr><td><a href="{% url 'docs:doc_type' d.pk %}">{{ d.name }}</a> <span class="small mut" dir="ltr">{{ d.code }}</span>{% if not d.active %} <span class="tag bad">معطل</span>{% endif %}</td>
+<td dir="ltr" class="small">{{ d.sequence }}</td><td>{{ d.n_tpl }}{% if d.n_draft %} <span class="tag warn">{{ d.n_draft }} مسودة</span>{% endif %}</td>
+<td class="small">{% with t=d.current_template %}{% if t %}{{ t.get_kind_display }} · إصدار {{ t.version }}{% else %}تصميم النظام{% endif %}{% endwith %}</td><td>{{ d.n_issued }}</td></tr>{% endfor %}</table>
+{% endblock %}

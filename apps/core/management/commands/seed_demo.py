@@ -31,7 +31,16 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         call_command("flush", interactive=False, verbosity=0)
         with transaction.atomic():
+            # الإفراغ يحذف بيانات الإعدادات الأولية أيضًا، فتُعاد قبل البيانات التجريبية
+            from django.apps import apps as django_apps
+
+            from apps.control.seed import ensure_employees, seed
+            from apps.docs.seed import seed as seed_docs
+            get = lambda n: django_apps.get_model("control", n)  # noqa: E731
+            seed(get)
+            seed_docs(django_apps.get_model("docs", "DocType"))
             self.build()
+            ensure_employees(get, User, Profile)
         self.stdout.write(self.style.SUCCESS("تم تحميل البيانات الوهمية. كلمة مرور كل الحسابات: " + PASSWORD))
 
     # ------------------------------------------------------------------

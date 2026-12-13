@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hello"><div><h1>المستخدمون</h1><p class="sub">الموظفون وأدوارهم وفروعهم وحالة حساباتهم.</p></div>
+{% if can_create %}<a class="btn" href="{% url 'control:user_new' %}">إضافة موظف</a>{% endif %}</div>
+{% include "control/_nav.html" %}
+<form class="row card" method="get">
+<label>بحث <input name="q" value="{{ q }}" placeholder="الاسم أو اسم الدخول أو الرقم الوظيفي"></label>
+<label>الفرع <select name="branch"><option value="">الكل</option>{% for b in branches %}<option value="{{ b.pk }}"{% if request.GET.branch == b.pk|stringformat:"s" %} selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></label>
+<label>الدور <select name="role"><option value="">الكل</option>{% for c, n in roles %}<option value="{{ c }}"{% if request.GET.role == c %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>الحالة <select name="st"><option value="">الكل</option><option value="active"{% if st == 'active' %} selected{% endif %}>نشط</option><option value="suspended"{% if st == 'suspended' %} selected{% endif %}>موقوف</option><option value="expired"{% if st == 'expired' %} selected{% endif %}>منتهٍ</option></select></label>
+<button>عرض</button> <button class="o" name="export" value="csv">تصدير CSV</button></form>
+<table><tr><th>الموظف</th><th>الدور الأساسي</th><th>الفرع والإدارة</th><th>القرار</th><th>الحالة</th></tr>
+{% for u, e, state in rows %}<tr><td><a href="{% url 'control:user' u.pk %}">{{ u.profile.full_name }}</a> <span class="small mut">{{ u.username }}</span></td>
+<td>{{ u.profile.get_role_display }}</td><td>{{ e.branch|default:"" }}{% if e.department %} · {{ e.department }}{% endif %}</td>
+<td class="small">{% if e.judicial_no %}ضبطية {{ e.judicial_no }}{% elif e.assignment_no %}تكليف {{ e.assignment_no }}{% elif e.appointment_no %}تعيين {{ e.appointment_no }}{% else %}<span class="mut">—</span>{% endif %}</td>
+<td>{% if state == 'suspended' %}<span class="tag bad">موقوف</span>{% elif state == 'expired' %}<span class="tag bad">منتهٍ</span>{% else %}<span class="tag ok">نشط</span>{% endif %}{% if e.must_change_password %} <span class="tag warn">يغيّر كلمة المرور</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="mut">لا نتائج.</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>بيانات الهيئة والشعارات</h1>
+<p class="sub">النسخة الحالية {{ cur.version }}{% if cur.saved_by %} · حفظها {{ cur.saved_by.profile.full_name|default:cur.saved_by }} في {{ cur.saved_at|date:"Y/m/d H:i" }}{% endif %}. كل تعديل يُحفظ نسخة جديدة؛ تظهر في الشاشات والمستندات الجديدة فقط، والمستندات الصادرة سابقًا تبقى كما صدرت.</p>
+{% include "control/_nav.html" %}
+<div class="card"><h3>الشعارات والصور</h3>
+<div class="grid">{% for kind, label, l in logos %}<div class="kpi"><small>{{ label }}</small>
+{% if l %}<img src="{% url 'control:logo' kind %}?v={{ l.pk }}" alt="{{ label }}" style="max-height:80px;max-width:100%;display:block;margin:6px 0">{% else %}<p class="mut small">لم يُرفع بعد</p>{% endif %}
+<form method="post" enctype="multipart/form-data" action="{% url 'control:logo_upload' kind %}">{% csrf_token %}<input type="file" name="file" accept="image/png,image/jpeg" required aria-label="{{ label }}"> <button class="o">رفع</button></form></div>{% endfor %}</div>
+<p class="small mut">لا تُرفع صور توقيعات أو أختام حقيقية إلا بتفويض رسمي.</p></div>
+<form method="post" class="card">{% csrf_token %}<h3>بيانات الهوية والاتصال والمستندات</h3>
+{% include "control/_form.html" %}
+<p><button>حفظ نسخة جديدة</button></p></form>
+<div class="card"><h3>النسخ السابقة</h3><table><tr><th>النسخة</th><th>الاسم</th><th>حفظها</th><th>التاريخ</th><th>السبب</th></tr>
+{% for h in history %}<tr><td>{{ h.version }}</td><td>{{ h.name }}</td><td>{{ h.saved_by.profile.full_name|default:"النظام" }}</td><td>{{ h.saved_at|date:"Y/m/d H:i" }}</td><td>{{ h.note }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

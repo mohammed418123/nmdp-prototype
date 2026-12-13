@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الجلسات النشطة</h1><p class="sub">من هو داخل النظام الآن، ومن أي جهاز. إنهاء الجلسة يُخرج الموظف فورًا.</p>
+{% include "control/_nav.html" %}
+<table><tr><th>الموظف</th><th>الجهاز</th><th>العنوان</th><th>بدأت</th><th>آخر نشاط</th><th></th></tr>
+{% for s in rows %}<tr><td><a href="{% url 'control:user' s.user_id %}">{{ s.user.profile.full_name|default:s.user }}</a></td><td>{{ s.device_label }}</td><td dir="ltr">{{ s.ip }}</td>
+<td>{{ s.started_at|date:"Y/m/d H:i" }}</td><td>{{ s.last_seen|date:"Y/m/d H:i" }}</td>
+<td><form method="post">{% csrf_token %}<button class="o" name="session" value="{{ s.pk }}">إنهاء</button></form></td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا جلسات نشطة.</td></tr>{% endfor %}</table>
+{% endblock %}

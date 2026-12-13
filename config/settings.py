@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "apps.compliance",
     "apps.portal",
     "apps.api",
+    "apps.control",
+    "apps.docs",
 ]
 
 MIDDLEWARE = [
@@ -44,6 +46,7 @@ MIDDLEWARE = [
     "apps.controls.policy.PortalPolicy",
     "apps.controls.policy.FreshPages",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "apps.control.middleware.AccessMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 

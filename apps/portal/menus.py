@@ -41,6 +41,7 @@ ICONS = {
     "bell": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
     "list": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
     "mail": "M3 6h18v12H3zM3 7l9 6 9-6",
+    "gear": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 1.8L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3 1.5 1.5L7 19l3 1 1-2h2l1 2 3-1-.5-1.8 1.5-1.5 2 .3 1-3z",
     "key": "M14 10a4 4 0 1 0-3.5 4L9 16H7v2H5v2H3v-3l7.5-7.5M15.5 7.5h.01",
 }
 
@@ -173,9 +174,21 @@ ITEMS = {
     "permissions": ("صلاحيات الوحدات", "permissions", "key", ("permissions",), None, ""),
     "transport": ("تصاريح النقل", "transport", "truck", ("transport", "new_permit", "edit_permit", "permit"), None, ""),
     "branch_ops": ("المراسلات بين الفروع", "branch_operations", "mail", ("branch_operations",), None, ""),
+    # إدارة الموظفين والنماذج الرسمية (تظهر لمن يملك صلاحية عرض وحدتها)
+    "documents": ("النماذج والمستندات", "docs:templates", "doc", ("templates", "doc_type", "preview", "issued", "issued_doc"), None, ""),
+    "sys_home": ("لوحة الإدارة", "control:admin_home", "gear",
+                 ("admin_home", "authority", "branches", "branch", "departments", "general", "setup", "backups"), None, ""),
+    "sys_users": ("الموظفون وكلمات المرور", "control:users", "user", ("users", "user", "user_new", "sessions"), None, ""),
+    "sys_roles": ("الأدوار والصلاحيات", "control:roles", "key", ("roles", "role", "delegations"), None, ""),
+    "sys_ref": ("البيانات المرجعية", "control:refdata", "book", ("refdata", "refcat", "governorates", "sequences"), None, ""),
     # عام
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
+
+# شاشات تظهر لمن يملك صلاحية عرض وحدتها، أيًا كان دوره (تُمنح من «الأدوار والصلاحيات»)
+PERM_ITEMS = {"sys_users": "users", "sys_roles": "roles", "sys_home": "settings", "sys_ref": "refdata",
+              "documents": "documents"}
+PERM_GROUP = "الموظفون والصلاحيات"
 
 # ---------- القوائم حسب موقع الموظف ودوره ----------
 # كل قائمة مرتبة يدويًا لما يحتاجه صاحبها أولًا. «@net» اسم مجموعة يتغير حسب الموقع:
@@ -317,6 +330,15 @@ def build(request):
             keys = [k for k in keys if not (branch and k in CENTER_KEYS)]  # الفرع يتبع المركز
             if keys:
                 groups.append((("إدارة الفروع" if center else "التواصل مع المركز") if g == NET else g, keys))
+        from apps.control.perms import modules_visible
+        shown = modules_visible(u)
+        extra = [k for k, m in PERM_ITEMS.items() if m in shown]
+        if extra:
+            sysg = next((i for i, (g, _) in enumerate(groups) if g == "إدارة النظام"), None)
+            if sysg is None:
+                groups.append((PERM_GROUP, extra))
+            else:  # شاشات الموظفين والأدوار أول مجموعة إدارة النظام
+                groups[sysg] = (groups[sysg][0], extra + list(groups[sysg][1]))
         tabs = ["home"] + [k for _, ks in groups for k in ks if k != "home"][:3]
     built, crumb, seen = [], None, {}
     for g, keys in groups:

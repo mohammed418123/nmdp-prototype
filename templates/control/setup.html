@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>معالج التشغيل الأول</h1><p class="sub">خمس عشرة خطوة لتجهيز النظام. كل خطوة يمكن العودة إليها لاحقًا من «الإعدادات وإدارة النظام».</p>
+{% include "control/_nav.html" %}
+<ol class="steplist">{% for n, name, ok in steps %}<li class="{% if ok %}ok{% endif %}"><b class="n">{{ n }}</b><span>{{ name }}</span>{% if ok %}<span class="tag ok">مكتمل</span>{% else %}<span class="tag warn">ينتظر</span>{% endif %}</li>{% endfor %}</ol>
+<form method="post" class="card" id="identity">{% csrf_token %}<input type="hidden" name="step" value="identity"><input type="hidden" name="next" value="general"><h3>الخطوات 1 إلى 3: الهيئة والوزارة والعنوان</h3><div class="fgrid">
+<div class="f"><label for="s1">اسم الهيئة</label><input id="s1" name="name" value="{{ a.name }}" required></div>
+<div class="f"><label for="s2">الاسم المختصر</label><input id="s2" name="short_name" value="{{ a.short_name }}"></div>
+<div class="f"><label for="s3">الاسم بالإنجليزية</label><input id="s3" name="name_en" value="{{ a.name_en }}" dir="ltr"></div>
+<div class="f"><label for="s4">اسم الوزارة</label><input id="s4" name="ministry" value="{{ a.ministry }}"></div>
+<div class="f"><label for="s5">اسم الجمهورية</label><input id="s5" name="republic" value="{{ a.republic }}"></div>
+<div class="f"><label for="s6">العنوان</label><input id="s6" name="address" value="{{ a.address }}"></div>
+<div class="f"><label for="s7">المحافظة</label><input id="s7" name="governorate" value="{{ a.governorate }}"></div>
+<div class="f"><label for="s8">الهواتف</label><input id="s8" name="phones" value="{{ a.phones }}" dir="ltr"></div>
+<div class="f"><label for="s9">البريد الإلكتروني</label><input id="s9" name="email" value="{{ a.email }}" dir="ltr"></div>
+<div class="f"><label for="s10">الموقع الإلكتروني</label><input id="s10" name="website" value="{{ a.website }}" dir="ltr"></div></div><p><button>حفظ</button></p></form>
+<div class="card"><h3>الخطوة 4: الشعارات</h3><p>ارفع شعار الجمهورية والوزارة والهيئة من <a href="{% url 'control:authority' %}">بيانات الهيئة</a>.</p></div>
+<form method="post" class="card" id="general">{% csrf_token %}<input type="hidden" name="step" value="general"><input type="hidden" name="next" value="rest"><h3>الخطوات 5 إلى 7 و15: اللغة والعملة والتوقيت ووضع التشغيل</h3><div class="fgrid">
+<div class="f"><label for="l">اللغة</label><select id="l" name="language"><option value="ar"{% if g.language == 'ar' %} selected{% endif %}>العربية</option><option value="en"{% if g.language == 'en' %} selected{% endif %}>الإنجليزية</option></select></div>
+<div class="f"><label for="c">العملة الأساسية</label><input id="c" name="currency" value="{{ g.currency }}"></div>
+<div class="f"><label for="t">المنطقة الزمنية</label><select id="t" name="timezone"><option value="Asia/Aden">اليمن UTC+3</option></select></div>
+<div class="f"><label for="m">وضع التشغيل</label><select id="m" name="mode"><option value="trial"{% if g.mode == 'trial' %} selected{% endif %}>تجريبي (بيانات تجريبية)</option><option value="live"{% if g.mode == 'live' %} selected{% endif %}>تشغيلي</option></select></div></div><p><button>حفظ</button></p></form>
+<div class="card" id="rest"><h3>الخطوات 8 إلى 14</h3><ul>
+<li><a href="{% url 'control:branches' %}">الفروع والمكاتب والمنافذ</a> · <a href="{% url 'control:departments' %}">الإدارات والأقسام</a></li>
+<li><a href="{% url 'control:users' %}">حسابات الموظفين</a> · <a href="{% url 'control:roles' %}">الأدوار والصلاحيات</a></li>
+<li><a href="{% url 'docs:templates' %}">القوالب الرسمية</a> · <a href="{% url 'control:sequences' %}">تسلسل المستندات</a> · <a href="{% url 'control:backups' %}">النسخ الاحتياطي</a></li></ul>
+<form method="post">{% csrf_token %}<input type="hidden" name="step" value="done"><button>إنهاء الإعداد الأولي</button></form></div>
+{% endblock %}

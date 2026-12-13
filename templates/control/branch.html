@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ b.name }}</h1><p class="sub">{{ b.get_kind_display }} · {{ b.code }}</p>
+{% include "control/_nav.html" %}
+<form method="post" class="card">{% csrf_token %}{% include "control/_form.html" %}<p><button>حفظ</button> <a class="btn o" href="{% url 'control:branches' %}">رجوع</a></p></form>
+<div class="grid"><div class="card"><h3>الإدارات والأقسام</h3><ul>{% for d in depts %}<li>{{ d.name }} <span class="small mut">{{ d.get_level_display }}</span></li>{% empty %}<li class="mut">لا توجد.</li>{% endfor %}</ul>
+<a href="{% url 'control:departments' %}">إدارة الإدارات</a></div>
+<div class="card"><h3>الموظفون</h3><ul>{% for e in staff %}<li><a href="{% url 'control:user' e.user_id %}">{{ e.user.profile.full_name }}</a></li>{% empty %}<li class="mut">لا يوجد موظفون مسجلون في هذا الفرع.</li>{% endfor %}</ul></div></div>
+{% endblock %}
