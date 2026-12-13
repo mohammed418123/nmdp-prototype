@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>السجل الوطني</h1>
+<p><a href="{% url 'portal:reference_directory' %}">دليل الشركات والأصناف المرجعي (بيانات تجريبية مستوردة)</a></p>
 <form class="row card" method="get"><input name="q" value="{{ q }}" placeholder="ابحث باسم الدواء أو المادة أو الرقم" style="flex:1"><button>ابحث</button></form>
 <h2>الأدوية</h2>
 <table><tr><th>رقم التسجيل</th><th>الدواء</th><th>المادة</th><th>الوكيل</th><th>الحالة</th><th>التجديد</th><th>التشغيلات</th></tr>

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>دليل الشركات والأصناف المرجعي</h1>
+<p>بيانات تجارية مستوردة للاطلاع والمحاكاة فقط. لا تثبت التسجيل الدوائي أو اعتماد الوكالة أو صلاحية الترخيص. أكواد المصدر ليست أرقام تسجيل رسمية.</p>
+<p><a href="{% url 'portal:registry' %}">العودة إلى السجل الوطني الرسمي</a></p>
+{% if can_import %}
+<form class="card" method="post" enctype="multipart/form-data">
+{% csrf_token %}
+<input type="hidden" name="action" value="import">
+<label>استيراد ملف دليل مدرن سفت Excel (الأوراق السبع المحددة)</label>
+<input type="file" name="file" accept=".xlsx" required>
+<p>يستبدل الاستيراد هذا الدليل المرجعي فقط بعد التحقق، ولا يمس السجل الرسمي.</p>
+<button type="submit">استيراد الدليل</button>
+</form>
+<section class="card">
+<h2>المزامنة بين الأجهزة</h2>
+<p>النسخة المحلية تعمل دون الإنترنت. عند تهيئة مفتاح القراءة، يتحقق التطبيق من وجود نسخة أحدث كل 15 دقيقة أثناء فتحه.</p>
+<p>الحالة: {% if sync_state.dirty %}تعديلات محلية غير منشورة{% elif sync_state.remote_digest %}نسخة مركزية محفوظة محليًا{% else %}لم تجر المزامنة بعد{% endif %}.</p>
+<p>آخر مزامنة: {{ sync_state.last_synced|date:"Y/m/d H:i"|default:"—" }}{% if sync_state.last_error %} — {{ sync_state.last_error }}{% endif %}</p>
+<form method="post" autocomplete="off">
+{% csrf_token %}<input type="hidden" name="action" value="save_read_key">
+<label>مفتاح قراءة الجهاز{% if sync_configured %} (مهيأ){% endif %}</label>
+<input name="read_key" type="password" autocomplete="new-password" required>
+<button>حفظ إعداد المزامنة</button>
+</form>
+{% if sync_configured %}
+<form method="post">{% csrf_token %}<button name="action" value="pull">مزامنة الآن</button><button name="action" value="clear_read_key">إيقاف المزامنة</button></form>
+{% if sync_state.dirty %}
+<form method="post">{% csrf_token %}<label><input type="checkbox" name="confirm_replace" value="1" required> أوافق على استبدال الدليل المحلي غير المنشور بالنسخة المركزية</label><button name="action" value="force_pull">استبدال النسخة المحلية</button></form>
+{% endif %}
+{% endif %}
+<form method="post" autocomplete="off">
+{% csrf_token %}<label>مفتاح النشر (لمسؤول البيانات فقط)</label>
+<input name="write_key" type="password" autocomplete="new-password" required>
+<button name="action" value="publish">نشر النسخة المحلية للأجهزة الأخرى</button>
+</form>
+</section>
+{% endif %}
+<div class="row card" style="flex-wrap:wrap">
+{% for key,label,n in tabs %}
+<a href="?category={{ key }}" {% if key == category %}aria-current="page"{% endif %}>{{ label }} ({{ n }})</a>
+{% endfor %}
+</div>
+<form method="get" class="row card">
+<input type="hidden" name="category" value="{{ category }}">
+<input name="q" value="{{ q }}" placeholder="البحث بالاسم أو الكود أو المصنع أو الشركة" style="flex:1">
+<button>بحث</button>
+</form>
+<p>عدد نتائج البحث: {{ page.paginator.count }}</p>
+<div style="overflow:auto">
+<table><thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for item in page %}<tr>{% for v in item.values %}<td>{{ v|default:"—" }}</td>{% endfor %}</tr>
+{% empty %}<tr><td colspan="{{ headers|length }}">لا توجد بيانات مطابقة. استورد ملف الدليل أولًا.</td></tr>{% endfor %}</tbody></table>
+</div>
+<div class="row card">
+{% if page.has_previous %}<a href="?category={{ category }}&amp;q={{ q|urlencode }}&amp;page={{ page.previous_page_number }}">السابق</a>{% endif %}
+<span>صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a href="?category={{ category }}&amp;q={{ q|urlencode }}&amp;page={{ page.next_page_number }}">التالي</a>{% endif %}
+</div>
+{% endblock %}
