@@ -176,3 +176,13 @@ class ReferenceEntry(models.Model):
         ordering = ["label", "source_code"]
         constraints = [models.UniqueConstraint(fields=["category", "source_code"], name="registry_ref_category_code")]
         indexes = [models.Index(fields=["category", "label"], name="registry_ref_cat_label")]
+
+
+class ReferenceSyncState(models.Model):
+    """One local state row, separate from regulatory records."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    remote_digest = models.CharField(max_length=64, blank=True, default="")
+    dirty = models.BooleanField(default=False)
+    last_synced = models.DateTimeField(null=True, blank=True)
+    last_checked = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=200, blank=True, default="")

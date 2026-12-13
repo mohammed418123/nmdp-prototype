@@ -1,7 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Count
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
@@ -10,6 +9,7 @@ from apps.control.perms import has_perm
 from apps.core.rules import arabic_normalize
 from .models import ReferenceEntry
 from .reference_import import SPECS, read_reference
+from . import reference_sync as sync
 
 
 @login_required
@@ -21,25 +21,35 @@ def reference_directory(request):
     if request.method == "POST":
         if not can_import:
             return HttpResponseForbidden("استيراد الدليل لمسؤول النظام فقط.")
-        upload = request.FILES.get("file")
-        if not upload or upload.size > 20 * 1024 * 1024 or not upload.name.lower().endswith(".xlsx"):
-            messages.error(request, "اختر ملف Excel صالحًا لا يتجاوز 20 ميجابايت.")
-            return redirect("portal:reference_directory")
+        action = request.POST.get("action", "import")
         try:
-            dataset = read_reference(upload)
-            entries = [
-                ReferenceEntry(category=category, source_code=code, label=label, values=values,
-                               search_text=arabic_normalize(" ".join(values)))
-                for category, rows in dataset.items() for code, label, values in rows
-            ]
-            with transaction.atomic():
-                ReferenceEntry.objects.all().delete()
-                ReferenceEntry.objects.bulk_create(entries, batch_size=500)
-            messages.success(request, "تم استيراد الدليل المرجعي دون تعديل السجل الرسمي.")
-        except (ValueError, KeyError, IndexError, OSError, TypeError):
-            messages.error(request, "تعذر قراءة الملف أو التحقق من الروابط. لم يُستبدل الدليل السابق.")
+            if action == "save_read_key":
+                sync.set_read_key(request.POST.get("read_key", ""))
+                messages.success(request, "تم حفظ إعداد المزامنة لهذا الجهاز.")
+            elif action == "clear_read_key":
+                sync.clear_read_key()
+                messages.success(request, "أوقفت المزامنة لهذا الجهاز دون حذف الدليل.")
+            elif action in ("pull", "force_pull"):
+                force = action == "force_pull" and request.POST.get("confirm_replace") == "1"
+                if action == "force_pull" and not force:
+                    raise sync.SyncError("يلزم تأكيد استبدال النسخة المحلية.")
+                changed = sync.pull(force=force)
+                messages.success(request, "تم تنزيل الدليل المركزي." if changed else "الدليل المحلي محدث.")
+            elif action == "publish":
+                sync.publish(request.POST.get("write_key", "").strip())
+                messages.success(request, "تم نشر الدليل المرجعي المركزي.")
+            elif action == "import":
+                upload = request.FILES.get("file")
+                if not upload or upload.size > 20 * 1024 * 1024 or not upload.name.lower().endswith(".xlsx"):
+                    raise sync.SyncError("اختر ملف Excel صالحًا لا يتجاوز 20 ميجابايت.")
+                sync.replace_local(read_reference(upload))
+                messages.success(request, "تم استيراد الدليل المحلي. لا يتم نشره تلقائيًا.")
+            else:
+                raise sync.SyncError("إجراء غير معروف.")
+        except sync.SyncError as exc:
+            messages.error(request, str(exc))
         except Exception:
-            messages.error(request, "تعذر استيراد الملف. لم يُستبدل الدليل السابق.")
+            messages.error(request, "تعذر إتمام العملية. لم تُستبدل البيانات المحلية بملف ناقص.")
         return redirect("portal:reference_directory")
     category = request.GET.get("category", "products")
     if category not in SPECS:
@@ -54,4 +64,5 @@ def reference_directory(request):
     return render(request, "portal/reference_directory.html", {
         "tabs": tabs, "category": category, "q": q, "headers": SPECS[category][1],
         "page": page, "can_import": can_import,
+        "sync_state": sync.state(), "sync_configured": bool(sync.read_key()),
     })

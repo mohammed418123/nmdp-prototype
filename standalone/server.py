@@ -27,6 +27,8 @@ def prepare(data_dir):
     django.setup()
     with _LOCK:
         _migrate_and_seed(data_dir)
+    from apps.registry.reference_sync import start_auto_sync
+    start_auto_sync()
 
 
 _LOCK = threading.Lock()
@@ -50,7 +52,8 @@ def _migrate_and_seed(data_dir):
                 done.write_text("1")
             return
         except Exception:
-            if attempt:
+            if attempt or done.exists():
+                # Existing databases must never be deleted on an update/migration failure.
                 raise
             connections.close_all()
             done.unlink(missing_ok=True)
