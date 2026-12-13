@@ -21,3 +21,4 @@ build_gradle_dependencies = [
 android_manifest_application_attrs_extra_content = 'android:usesCleartextTraffic="true"'
 permission."android.permission.INTERNET" = true
 permission."android.permission.USE_BIOMETRIC" = true
+permission."android.permission.REQUEST_INSTALL_PACKAGES" = true
