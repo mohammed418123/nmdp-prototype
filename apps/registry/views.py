@@ -13,11 +13,13 @@ from . import reference_sync as sync
 
 
 @login_required
-def reference_directory(request):
+def reference_directory(request, sync_only=False):
     profile = getattr(request.user, "profile", None)
     if not profile or not profile.is_staff_role or not has_perm(request.user, "registry", "view"):
         return HttpResponseForbidden("هذه الصفحة ليست ضمن صلاحياتك.")
     can_import = bool(request.user.is_superuser or (profile.role == "admin" and has_perm(request.user, "registry", "edit")))
+    if sync_only and not can_import:
+        return HttpResponseForbidden("المزامنة وتحديث البيانات لمسؤول النظام فقط.")
     if request.method == "POST":
         if not can_import:
             return HttpResponseForbidden("استيراد الدليل لمسؤول النظام فقط.")
@@ -50,7 +52,12 @@ def reference_directory(request):
             messages.error(request, str(exc))
         except Exception:
             messages.error(request, "تعذر إتمام العملية. لم تُستبدل البيانات المحلية بملف ناقص.")
-        return redirect("portal:reference_directory")
+        return redirect("portal:reference_sync" if sync_only else "portal:reference_directory")
+    if sync_only:
+        return render(request, "portal/reference_directory.html", {
+            "sync_only": True, "can_import": can_import,
+            "sync_state": sync.state(), "sync_configured": bool(sync.read_key()),
+        })
     category = request.GET.get("category", "products")
     if category not in SPECS:
         category = "products"
