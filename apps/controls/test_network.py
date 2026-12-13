@@ -231,6 +231,11 @@ class UnitPage(NetworkBase):
             self.assertContains(page, text)
         board = dg.get("/controls/network/board/").content.decode()
         self.assertIn('class="pinmap"', board)
+        import re
+        spots = re.findall(r'style="left:([^%]*)%;top:([^%]*)%"', board)
+        self.assertTrue(spots)
+        for x, y in spots:  # أرقام بنقطة عشرية يفهمها المتصفح، وليست بالفاصلة العربية
+            self.assertTrue(0 < float(x) < 100 and 0 < float(y) < 100, (x, y))
         self.assertIn("ينتظر أكثر من ثلاثة أيام", board)
         home = dg.get("/home/").content.decode()
         self.assertIn("تنبيهات الفروع", home)

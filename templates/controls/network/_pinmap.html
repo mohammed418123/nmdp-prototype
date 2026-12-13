@@ -1,4 +1,4 @@
-<div class="pinmap-box" data-z="1">
+{% load l10n %}<div class="pinmap-box" data-z="1">
   <div class="pinmap-tools noprint"><button type="button" class="o" data-zoom="1" aria-label="تكبير">＋</button><button type="button" class="o" data-zoom="-1" aria-label="تصغير">－</button>
     <span class="small mut">خريطة تقريبية · اضغط على الدبوس لتفاصيل الفرع</span>
     <span class="legend"><i class="calm"></i>هادئ <i class="warm"></i>متوسط <i class="hot"></i>مزدحم <i class="closed"></i>مغلق</span></div>
@@ -7,7 +7,7 @@
       <svg viewBox="0 0 {{ outline.width }} {{ outline.height }}" preserveAspectRatio="none" aria-hidden="true">
         <polygon class="land" points="{{ outline.yemen }}"/><polygon class="land" points="{{ outline.socotra }}"/>
       </svg>
-      {% for p in pins %}<a class="pin {{ p.s.level }} lvl-{{ p.u.level }}" href="{{ p.url }}" data-pop="pinpop-{{ p.u.pk }}" style="left:{{ p.x }}%;top:{{ p.y }}%" aria-label="{{ p.u.name }}{% if p.total %}: {{ p.total }} ينتظر{% endif %}">
+      {% for p in pins %}<a class="pin {{ p.s.level }} lvl-{{ p.u.level }}" href="{{ p.url }}" data-pop="pinpop-{{ p.u.pk }}" style="left:{{ p.x|unlocalize }}%;top:{{ p.y|unlocalize }}%" aria-label="{{ p.u.name }}{% if p.total %}: {{ p.total }} ينتظر{% endif %}">
         {% if p.badges %}<span class="badges">{% for b in p.badges %}<span class="bd" title="{{ b.label }}">{{ b.icon }}<b>{{ b.n }}</b></span>{% endfor %}</span>{% endif %}
         <span class="dot">{% if p.s.alerts %}<i class="al {{ p.s.alerts.0.0 }}">!</i>{% endif %}</span>
         <span class="nm">{% if p.u.level == "branch" %}{{ p.u.area.name }}{% else %}{{ p.u.name }}{% endif %}</span>
