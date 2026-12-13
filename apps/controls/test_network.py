@@ -239,6 +239,11 @@ class UnitPage(NetworkBase):
         self.assertIn("ينتظر أكثر من ثلاثة أيام", board)
         home = dg.get("/home/").content.decode()
         self.assertIn("تنبيهات الفروع", home)
+        Branch.objects.filter(pk=self.sample.pk).update(is_closed=True)
+        board = dg.get("/controls/network/board/").content.decode()
+        pins = board.split('class="pinmap"')[1].split('class="pinpop')[0]
+        self.assertNotIn(f"/controls/network/unit/{self.sample.pk}/", pins)
+        self.assertIn(f"/controls/network/unit/{self.aden.pk}/", pins)
         reception = self.login("reception")
         self.assertEqual(reception.get(f"/controls/network/unit/{self.aden.pk}/").status_code, 200)
         self.assertEqual(reception.get(f"/controls/network/unit/{self.sample.pk}/").status_code, 404)

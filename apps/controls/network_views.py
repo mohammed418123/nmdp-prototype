@@ -578,7 +578,8 @@ def unit(request, pk):
 def follow_map(user):
     """دبابيس الوحدات التي في نطاق الموظف مع ما ينتظر في كل منها، وتنبيهاتها مرتبة بالأخطر."""
     from . import geo
-    units = list(net.units_for(user).select_related("area", "parent"))
+    # الوحدة الموقوفة (المغلقة إداريًا) لا تظهر في الخريطة ولا في تنبيهاتها؛ تبقى في جدول لوحة الفروع.
+    units = list(net.units_for(user).filter(is_closed=False).select_related("area", "parent"))
     stats = geo.unit_stats(units)
     pins = geo.pins(units, stats)
     rank = {"bad": 0, "warn": 1, "info": 2}
