@@ -9,7 +9,7 @@
 <h2>ما ينتظرك الآن</h2>
 {% if nav_waiting %}
 <div class="waiting">
-  {% for it in nav_waiting %}<a href="{{ it.url }}"><b>{{ it.count }}</b><span>{{ it.hint }}<small>{{ it.label }}</small></span></a>{% endfor %}
+  {% for it in nav_waiting %}<a href="{{ it.url }}" title="{{ it.hint }}" aria-label="{{ it.count }} {{ it.hint }}"><span class="wi">{{ it.icon }}<b>{{ it.count }}</b></span><span class="wl">{{ it.label }}</span></a>{% endfor %}
 </div>
 {% else %}<div class="allgood">لا شيء ينتظرك في شاشاتك الآن.</div>{% endif %}
 

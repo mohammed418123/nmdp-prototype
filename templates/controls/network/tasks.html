@@ -3,7 +3,7 @@
 <div class="hello"><div><h1>مهامي</h1><p class="sub">كل ما ينتظر قرارك في مكان واحد{% if post %} · {{ post.unit }}{% endif %}</p></div></div>
 {% if not total and not nav_waiting %}<div class="allgood">لا شيء ينتظرك الآن.</div>{% endif %}
 {% if nav_waiting %}<h2>في شاشات عملك</h2>
-<div class="waiting">{% for it in nav_waiting %}{% if it.key != "tasks" and it.key != "circulars" %}<a href="{{ it.url }}"><b>{{ it.count }}</b><span>{{ it.hint }}<small>{{ it.label }}</small></span></a>{% endif %}{% endfor %}</div>{% endif %}
+<div class="waiting">{% for it in nav_waiting %}{% if it.key != "tasks" and it.key != "circulars" %}<a href="{{ it.url }}" title="{{ it.hint }}" aria-label="{{ it.count }} {{ it.hint }}"><span class="wi">{{ it.icon }}<b>{{ it.count }}</b></span><span class="wl">{{ it.label }}</span></a>{% endif %}{% endfor %}</div>{% endif %}
 {% if decide %}<h2>طلبات الفروع بانتظار قرار المركز · {{ decide|length }}</h2>
 <div class="tasklist">{% for e in decide %}<a class="card task" href="{% url 'escalation' e.pk %}"><span class="tag warn">{{ e.get_kind_display }}</span><div><b>{{ e.subject }}</b><small>{{ e.number }} · {{ e.branch }}{% if e.site %} · {{ e.site }}{% endif %}</small></div><span class="age mut small">منذ {{ e.created|timesince:now }}</span></a>{% endfor %}</div>{% endif %}
 {% if mine %}<h2>أُعيدت إليك للاستكمال</h2>
