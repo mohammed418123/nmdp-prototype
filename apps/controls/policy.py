@@ -15,7 +15,7 @@ AREAS = {
     "prices": ("الأسعار", "pricing"),
     "port": ("المنافذ والشحن", "port shipment shipment_new"),
     "lab": ("المختبر", "lab sample"),
-    "registry": ("السجل والمنشآت", "registry product establishment renewals appoint companies company factory factory_edit"),
+    "registry": ("السجل والمنشآت", "registry product establishment renewals appoint companies company factory factory_edit reference_directory reference_sync"),
     "inspect": (
         "التفتيش والضبط",
         "inspector visit seize seizure seizures destruction penalties",
