@@ -35,6 +35,7 @@ urlpatterns = [
     path("staff/sample/<int:pk>/", v.sample, name="sample"),
     path("staff/registry/", v.registry, name="registry"),
     path("staff/registry/reference/", reference_directory, name="reference_directory"),
+    path("staff/registry/sync/", reference_directory, {"sync_only": True}, name="reference_sync"),
     path("staff/companies/", co.companies, name="companies"),
     path("staff/company/<int:pk>/", co.company, name="company"),
     path("staff/factory/<int:pk>/", co.factory, name="factory"),
