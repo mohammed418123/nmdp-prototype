@@ -205,6 +205,20 @@ class CenterAndBranches(NetworkBase):
         self.assertEqual(e.state, "approved")
 
 
+class ExecutiveHome(NetworkBase):
+    def test_director_home_shows_decisions_map_and_follow_up_only(self):
+        html = self.login("dg").get("/home/").content.decode()
+        for text in ("يحتاج قرارك", 'class="ymap"', "مؤشرات الهيئة", "الفروع والمحافظات", "أرخبيل سقطرى"):
+            self.assertIn(text, html)
+        for text in ("شحنات لم يُبت فيها", "عينات ونتائج تنتظر", "معاينة النماذج", "مركز التحكم"):
+            self.assertNotIn(text, html)
+        side = html.split('<aside class="side"')[1].split("</aside>")[0]
+        self.assertNotIn("شحنات لم يُبت فيها", side)
+        head = self.login("head").get("/home/").content.decode()
+        self.assertIn("ما ينتظرك الآن", head)
+        self.assertNotIn("يحتاج قرارك", head)
+
+
 class Services(DemoData):
     def test_public_service_guide(self):
         c = Client()

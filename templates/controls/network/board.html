@@ -10,9 +10,7 @@
 </div>
 <h2>خريطة المحافظات</h2>
 <p class="small mut">خريطة تخطيطية تقريبية لمواقع المحافظات (الشمال أعلى). اللون حسب ما ينتظر: <span class="tag ok">هادئ</span> <span class="tag warn">متوسط</span> <span class="tag bad">مزدحم</span> <span class="tag">لا فرع</span></p>
-<div class="ymap" role="list">
-{% for t in tiles %}<a role="listitem" class="ytile {{ t.level }}" style="grid-row:{{ t.row }};grid-column:{{ t.col }} / span {{ t.span }}" href="#gov-{{ forloop.counter }}" title="{{ t.name }}: {{ t.units }} وحدة، {{ t.sites }} منشأة، {{ t.visits }} زيارة مفتوحة، {{ t.fines }} غرامة غير مسددة، {{ t.escalations }} طلب بانتظار المركز"><b>{{ t.name }}</b><small>{% if t.units %}{{ t.load }} ينتظر{% else %}لا فرع{% endif %}</small></a>{% endfor %}
-</div>
+{% include "controls/network/_map.html" with link="" %}
 <h2>المحافظات</h2>
 <table><thead><tr><th>المحافظة</th><th>الوحدات</th><th>المنشآت</th><th>زيارات مفتوحة</th><th>غرامات غير مسددة</th><th>بانتظار المركز</th></tr></thead><tbody>
 {% for t in tiles %}<tr id="gov-{{ forloop.counter }}"><td><b>{{ t.name }}</b></td><td>{{ t.units }}{% if t.closed %} ({{ t.closed }} مغلق){% endif %}</td><td>{{ t.sites }}</td><td>{{ t.visits }}</td><td>{{ t.fines }}</td><td>{% if t.escalations %}<span class="tag warn">{{ t.escalations }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}

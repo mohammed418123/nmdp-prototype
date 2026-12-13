@@ -96,6 +96,31 @@ def board(request):
         a["closed"] += int(u.is_closed)
         for k in ("permits", "escalations", "unread"):
             a[k] += row[k]
+    tiles = governorate_tiles(areas)
+    return render(request, "controls/network/board.html", {
+        "tiles": tiles, "rows": rows,
+        "kpi": {"units": units.count(), "closed": units.filter(is_closed=True).count(),
+                "pending": pending.count(), "permits": sum(r["permits"] for r in rows),
+                "unread": sum(r["unread"] for r in rows),
+                "late": pending.filter(created__lt=timezone.now() - timedelta(days=3)).count()},
+    })
+
+
+def governorate_areas():
+    """ما ينتظر في كل محافظة: الوحدات، تصاريح النقل قيد المعالجة، وطلبات الفروع للمركز."""
+    areas = {}
+    pending = Escalation.objects.filter(state=Escalation.State.PENDING)
+    for u in Branch.objects.select_related("area"):
+        a = areas.setdefault(u.area.name, {"units": 0, "permits": 0, "escalations": 0, "unread": 0, "closed": 0})
+        a["units"] += 1
+        a["closed"] += int(u.is_closed)
+        a["permits"] += Permit.objects.filter(branch=u, state__in=OPEN_PERMIT_STATES).count()
+        a["escalations"] += pending.filter(branch=u).count()
+    return areas
+
+
+def governorate_tiles(areas):
+    from apps.supply.models import InspectionVisit
     gov = {g["governorate__name"]: g for g in Establishment.objects.values("governorate__name").annotate(
         sites=Count("id"), expired=Count("id", filter=Q(license_expiry__lt=timezone.localdate())))}
     visits = dict(InspectionVisit.objects.filter(done_at=None).values_list("establishment__governorate__name")
@@ -111,13 +136,7 @@ def board(request):
                       "level": "none" if not a.get("units") else ("hot" if load >= 6 else "warm" if load >= 2 else "calm"),
                       "sites": gov.get(name, {}).get("sites", 0), "visits": visits.get(name, 0),
                       "fines": fines.get(name, 0), "escalations": a.get("escalations", 0)})
-    return render(request, "controls/network/board.html", {
-        "tiles": tiles, "rows": rows,
-        "kpi": {"units": units.count(), "closed": units.filter(is_closed=True).count(),
-                "pending": pending.count(), "permits": sum(r["permits"] for r in rows),
-                "unread": sum(r["unread"] for r in rows),
-                "late": pending.filter(created__lt=timezone.now() - timedelta(days=3)).count()},
-    })
+    return tiles
 
 
 # ---------- مهامي ----------

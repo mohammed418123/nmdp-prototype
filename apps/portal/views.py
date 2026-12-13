@@ -149,6 +149,9 @@ def home(request):
         return redirect("portal:facility")
     if p.role == "inspector":
         return redirect("portal:inspector")
+    from . import executive
+    if executive.is_executive(request.user):
+        return executive.home(request)
     return render(request, "portal/home.html")
 
 

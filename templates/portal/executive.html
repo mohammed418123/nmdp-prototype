@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}الرئيسية{% endblock %}
+{% block content %}
+<div class="hello exec-hello"><div><h1>{{ greet }}، {{ me.full_name }}</h1><p class="sub">{{ office.name }} · <time datetime="{{ today|date:'Y-m-d' }}">{{ today|date:"l j F Y" }}</time></p></div></div>
+
+<h2>يحتاج قرارك</h2>
+{% if decide_total %}
+<div class="waiting">{% for d in decide %}{% if d.count %}<a href="{{ d.url }}" title="{{ d.hint }}" aria-label="{{ d.count }} {{ d.hint }}"><span class="wi">{{ d.icon }}<b>{{ d.count }}</b></span><span class="wl">{{ d.label }}</span></a>{% endif %}{% endfor %}</div>
+{% else %}<div class="allgood">لا قرار ينتظرك الآن.</div>{% endif %}
+
+<h2>الفروع والمحافظات</h2>
+{% if tiles %}<p class="small mut">اللون حسب ما ينتظر في كل محافظة: <span class="tag ok">هادئ</span> <span class="tag warn">متوسط</span> <span class="tag bad">مزدحم</span>{% if board %} · اضغط على المحافظة لتفاصيلها{% endif %}</p>
+{% include "controls/network/_map.html" with link=board %}{% endif %}
+<section class="card exec-branches">
+  <p><b>{{ branches.open }}</b> وحدة عاملة من {{ branches.units }} · <b>{{ branches.permits }}</b> تصريح نقل قيد المعالجة في الفروع</p>
+  {% if branches.busy %}<p>أكثر المحافظات انتظارًا لقرار المركز: {% for name, n in branches.busy %}<span class="tag warn">{{ name }} {{ n }}</span> {% endfor %}</p>{% endif %}
+  {% if branches.circular and member %}<p class="small">آخر تعميم: <a href="{% url 'circular' branches.circular.pk %}">{{ branches.circular.title }}</a> · استلمته {{ branches.circular_done }} من {{ branches.circular_total }} وحدة</p>{% endif %}
+</section>
+
+{% if alerts %}<h2>تنبيهات تستحق انتباهك</h2>
+<div class="exec-alerts">{% for level, text, url in alerts %}<a class="ea {{ level }}" href="{{ url }}">{{ text }}</a>{% endfor %}</div>{% endif %}
+
+<h2>مؤشرات الهيئة</h2>
+<div class="exec-kpi">{% for label, value, note, url in kpi %}<a class="kpi" href="{{ url }}"><b>{{ value }}</b><span>{{ label }}</span>{% if note %}<small>{{ note }}</small>{% endif %}</a>{% endfor %}</div>
+
+<h2>الوصول السريع</h2>
+<div class="waiting quick">{% for l in links %}<a href="{{ l.url }}"><span class="wi">{{ l.icon }}</span><span class="wl">{{ l.label }}</span></a>{% endfor %}</div>
+{% endblock %}

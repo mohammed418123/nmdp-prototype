@@ -355,6 +355,11 @@ def build(request):
     built=[g for g in built if g["items"]]
     tab_items=[it for it in tab_items if visible(it)] or [_item("home",u,role,current)]
     seen={k:v for k,v in seen.items() if visible(v)}
+    # رئيس الهيئة لا تُشغله أعداد الأعمال التشغيلية (الشحنات، العينات، الغرامات)؛ تبقى أعداد ما يحتاج قراره فقط.
+    if role in ("dg", "admin") and not branch:
+        for it in seen.values():
+            if it["key"] not in ("inbox", "tasks", "escalations", "complaints"):
+                it["count"] = 0
     # الأسماء تتبع موقع الموظف: المركز يستقبل طلبات الفروع، والفرع يرفع إلى المركز.
     for group in built:
         for it in group["items"]:

@@ -44,7 +44,7 @@
   {% for g in nav_groups %}<div class="grp">{% if g.label %}<div class="glabel">{{ g.label }}</div>{% endif %}
     {% for it in g.items %}<a class="nl{% if it.on %} on{% endif %}" href="{{ it.url }}"{% if it.on %} aria-current="page"{% endif %}>{{ it.icon }}<span>{{ it.label }}</span>{% if it.count %}<b class="cnt" title="{{ it.hint }}">{{ it.count }}</b>{% endif %}</a>{% endfor %}
   </div>{% endfor %}
-  {% include "portal/modules.html" %}
+  {% if user.is_superuser %}<details class="grp tech"><summary class="glabel">الإعدادات الفنية</summary>{% include "portal/modules.html" %}</details>{% else %}{% include "portal/modules.html" %}{% endif %}
   <form class="out" method="post" action="{% url 'portal:logout' %}">{% csrf_token %}<button><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button></form>
   {% if app_build %}<p class="ver">نسخة التطبيق {{ app_build }}</p>{% endif %}
 </aside>

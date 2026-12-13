@@ -1,0 +1,3 @@
+<div class="ymap" role="list">
+{% for t in tiles %}<a role="listitem" class="ytile {{ t.level }}" style="grid-row:{{ t.row }};grid-column:{{ t.col }} / span {{ t.span }}" href="{{ link }}#gov-{{ forloop.counter }}" title="{{ t.name }}: {{ t.units }} وحدة، {{ t.sites }} منشأة، {{ t.visits }} زيارة تفتيش مفتوحة، {{ t.escalations }} طلب بانتظار المركز"><b>{{ t.name }}</b><small>{% if t.units %}{% if t.load %}{{ t.load }} ينتظر{% else %}هادئ{% endif %}{% else %}لا فرع{% endif %}</small></a>{% endfor %}
+</div>
