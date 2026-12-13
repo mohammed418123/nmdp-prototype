@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nmdp-transport-full-apk
+  group: nmdp-transport-stable-publication
   cancel-in-progress: false
 jobs:
   android:
@@ -36,12 +36,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"build={n}", file=out)
           PY
-      - name: Restore original Android signing material if cached
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.nmdp-signing
-          key: nmdp-signing-v1
-      - name: Verify or restore approved original APK signer
+      - name: Verify original APK signing material
         env:
           ORIGINAL_KEYSTORE: ${{ secrets.NMDP_TRANSPORT_APK_KEYSTORE_B64 }}
           ORIGINAL_PASSWORD: ${{ secrets.NMDP_TRANSPORT_APK_PASSWORD }}
@@ -50,6 +45,10 @@ jobs:
           umask 077
           dir="$HOME/.nmdp-signing"
           mkdir -p "$dir"
+          if [ -z "$ORIGINAL_KEYSTORE" ] || [ -z "$ORIGINAL_PASSWORD" ]; then
+            echo "::error::Original APK signing secrets are required."
+            exit 1
+          fi
           if [ -n "$ORIGINAL_KEYSTORE" ] && [ -n "$ORIGINAL_PASSWORD" ]; then
             printf '%s' "$ORIGINAL_KEYSTORE" | base64 -d > "$dir/sign.keystore"
             printf '%s' "$ORIGINAL_PASSWORD" > "$dir/pass"
@@ -61,12 +60,13 @@ jobs:
           fi
           pw=$(cat "$dir/pass")
           fp=$(keytool -exportcert -alias nmdp -keystore "$dir/sign.keystore" -storepass "$pw" | sha256sum | cut -d' ' -f1)
-          test "$fp" = "48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" || { echo "::error::Cached signer is not the original Transport signer."; exit 1; }
+          test "$fp" = "48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" || { echo "::error::Signer is not the original Transport signer."; exit 1; }
       - name: Test application and database migrations
         run: |
           sudo apt-get update
           sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
           pip install -r requirements.txt
+          python packaging/android/test_apk_delta.py
           python manage.py check
           python manage.py makemigrations --check --dry-run
           python manage.py test
@@ -74,14 +74,50 @@ jobs:
         env:
           NMDP_BUILD: ${{ steps.version.outputs.build }}
         run: bash packaging/android/build_apk.sh
+      - name: Prepare signed full release and optional delta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL_KEY: ${{ secrets.NMDP_TRANSPORT_SIGNING_KEY }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          set -euo pipefail
+          git restore packaging/android/pyproject.toml
+          previous="$RUNNER_TEMP/previous-apk"
+          mkdir -p "$previous"
+          if [ -s transport-full/latest.txt ]; then
+            prior=$(cat transport-full/latest.txt)
+            gh release download "transport-full-$prior" -p NMDP.apk -D "$previous"
+          fi
+          test -n "$CHANNEL_KEY"
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/transport-channel.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$CHANNEL_KEY" > "$key"
+          unset CHANNEL_KEY
+          python packaging/android/prepare_full_release.py "$BUILD" "$key" "$previous/NMDP.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: transport-full-${{ steps.version.outputs.build }}
-          path: packaging/android/dist/NMDP.apk
+          path: |
+            packaging/android/dist/NMDP.apk
+            packaging/android/dist/full.json
+            packaging/android/dist/full.sig
+            packaging/android/dist/delta.bin
           if-no-files-found: error
-      - name: Publish full APK as a trial release
+      - name: Publish verified release then advance channel
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ steps.version.outputs.build }}
         run: |
-          gh release create "transport-full-$BUILD" packaging/android/dist/NMDP.apk --target "$GITHUB_SHA" --title "Transport full trial $BUILD" --notes "Full signed Android trial. Install over the existing Transport app. Includes biometric device lock, launcher artwork and reference-data synchronization." --prerelease
+          set -euo pipefail
+          git fetch origin refs/heads/feature/yemen-controls-20261212
+          test "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse HEAD)"
+          dist=packaging/android/dist
+          files=("$dist/NMDP.apk" "$dist/full.json" "$dist/full.sig")
+          if [ -f "$dist/delta.bin" ]; then files+=("$dist/delta.bin"); fi
+          gh release create "transport-full-$BUILD" "${files[@]}" --target "$GITHUB_SHA" --title "Transport full trial $BUILD" --notes "Signed Android trial with native lock, launcher artwork and full update engine." --prerelease
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- transport-full/latest.txt transport-channel/current.json "transport-channel/$BUILD/nmdp-code.zip" "transport-channel/$BUILD/nmdp-code.sig"
+          git commit -m "Publish full signed Transport update $BUILD"
+          git push origin HEAD:refs/heads/feature/yemen-controls-20261212
