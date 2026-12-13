@@ -109,7 +109,7 @@ class Network(NetworkBase):
 
     def test_board_for_center_leadership(self):
         r = self.login("dg").get("/controls/network/board/")
-        self.assertContains(r, "خريطة المحافظات")
+        self.assertContains(r, "خريطة الفروع")
         self.assertContains(r, "أرخبيل سقطرى")
         self.assertContains(r, self.port.name)
         self.assertEqual(self.login("reception").get("/controls/network/board/").status_code, 403)
