@@ -8,20 +8,15 @@
 <p><a class="btn" href="{% url 'portal:reference_sync' %}">المزامنة وتحديث البيانات</a></p>
 {% endif %}
 {% if sync_only %}
-<form class="card" method="post" enctype="multipart/form-data">
-{% csrf_token %}
-<input type="hidden" name="action" value="import">
-<label>استيراد ملف البيانات المرجعية (Excel — الأوراق السبع المحددة)</label>
-<input type="file" name="file" accept=".xlsx" required>
-<p>يستبدل الاستيراد هذا الدليل المرجعي فقط بعد التحقق، ولا يمس السجل الرسمي.</p>
-<button type="submit">استيراد الدليل</button>
-</form>
+
 <section class="card">
 <h2>المزامنة بين الأجهزة</h2>
 <p><a href="{% url 'portal:reference_directory' %}">عرض البيانات المرجعية</a></p>
 <p>النسخة المحلية تعمل دون الإنترنت. عند تهيئة مفتاح القراءة، يتحقق التطبيق من وجود نسخة أحدث كل 15 دقيقة أثناء فتحه.</p>
 <p>الحالة: {% if sync_state.dirty %}تعديلات محلية غير منشورة{% elif sync_state.remote_digest %}نسخة مركزية محفوظة محليًا{% else %}لم تجر المزامنة بعد{% endif %}.</p>
 <p>آخر مزامنة: {{ sync_state.last_synced|date:"Y/m/d H:i"|default:"—" }}{% if sync_state.last_error %} — {{ sync_state.last_error }}{% endif %}</p>
+<form method="post">{% csrf_token %}<button name="action" value="pull"{% if not sync_configured %} disabled{% endif %}>مزامنة الآن</button></form>
+{% if not sync_configured %}<p>فعّل المزامنة بإعداد مفتاح القراءة لتشغيل الزر.</p>{% endif %}
 <form method="post" autocomplete="off">
 {% csrf_token %}<input type="hidden" name="action" value="save_read_key">
 <label>مفتاح قراءة الجهاز{% if sync_configured %} (مهيأ){% endif %}</label>
@@ -29,7 +24,7 @@
 <button>حفظ إعداد المزامنة</button>
 </form>
 {% if sync_configured %}
-<form method="post">{% csrf_token %}<button name="action" value="pull">مزامنة الآن</button><button name="action" value="clear_read_key">إيقاف المزامنة</button></form>
+<form method="post">{% csrf_token %}<button name="action" value="clear_read_key">إيقاف المزامنة</button></form>
 {% if sync_state.dirty %}
 <form method="post">{% csrf_token %}<label><input type="checkbox" name="confirm_replace" value="1" required> أوافق على استبدال الدليل المحلي غير المنشور بالنسخة المركزية</label><button name="action" value="force_pull">استبدال النسخة المحلية</button></form>
 {% endif %}
@@ -40,6 +35,14 @@
 <button name="action" value="publish">نشر النسخة المحلية للأجهزة الأخرى</button>
 </form>
 </section>
+<form class="card" method="post" enctype="multipart/form-data">
+{% csrf_token %}
+<input type="hidden" name="action" value="import">
+<label>استيراد ملف البيانات المرجعية (Excel — الأوراق السبع المحددة)</label>
+<input type="file" name="file" accept=".xlsx" required>
+<p>يستبدل الاستيراد هذا الدليل المرجعي فقط بعد التحقق، ولا يمس السجل الرسمي.</p>
+<button type="submit">استيراد الدليل</button>
+</form>
 {% endif %}
 {% endif %}
 {% if not sync_only %}
