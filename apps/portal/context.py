@@ -10,6 +10,8 @@ def can_manage_updates(user):
 def portal_context(request):
     p = getattr(request.user, "profile", None) if request.user.is_authenticated else None
     ctx = {"me": p, "app_build": settings.APP_BUILD, "insets": _insets(), "can_manage_updates": can_manage_updates(request.user), "app_update": _app_update() if can_manage_updates(request.user) else None}
+    import os
+    ctx["can_device_lock"] = request.user.is_authenticated and os.environ.get("NMDP_DEVICE_LOCK") == "1"
     ctx.update(menus.build(request))
     from apps.controls.models import Office
     from apps.controls.service import grants, applicant_company
