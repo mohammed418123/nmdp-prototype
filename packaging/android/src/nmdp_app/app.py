@@ -118,7 +118,17 @@ class NMDP(toga.App):
             native = None
         fit_screen(native)
         self.view.set_content("http://127.0.0.1/", LOADING)
+        try:
+            from java import jclass
+            act = jclass("org.beeware.android.MainActivity").singletonThis
+            self.device_lock = jclass("org.nmdp.security.AppLock").install(act)
+            os.environ["NMDP_DEVICE_LOCK"] = "1"
+        except Exception:
+            # Never expose a remembered session if the native lock failed to initialize.
+            self.view.set_content("http://127.0.0.1/", "<html dir='rtl'><body><h2>تعذر تهيئة قفل التطبيق</h2><p>أغلق التطبيق وأعد فتحه.</p></body></html>")
+            return
         loop = asyncio.get_event_loop()
+        self.ui_loop = loop
         # قد يعيد أندرويد إنشاء الواجهة والخادم يعمل؛ نشغّله مرة واحدة فقط في العملية
         with _STATE_LOCK:
             if _STATE["url"]:
@@ -159,7 +169,7 @@ class NMDP(toga.App):
             from standalone import server
             self.ui_loop = loop
             self.update_lock=threading.Lock()
-            server.ACTIONS={"restart":self.close_app,"check":self.request_update,"download":lambda:self.request_update(True)}
+            server.ACTIONS={"restart":self.close_app,"check":self.request_update,"download":lambda:self.request_update(True),"lock":self.lock_app}
             server.prepare(self.paths.data)
             port = server.free_port()
             server.start(port)
@@ -223,6 +233,9 @@ class NMDP(toga.App):
     def announce(self, **info):
         import json
         os.environ["NMDP_UPDATE"] = json.dumps(info)
+
+    def lock_app(self):
+        self.ui_loop.call_soon_threadsafe(self.device_lock.lockNow)
 
     def close_app(self):
         """زر «أغلق التطبيق الآن» في تنبيه التحديث: يُغلق التطبيق كله، فيعمل بالنسخة الجديدة عند فتحه."""
