@@ -20,15 +20,14 @@ KSDIR="${NMDP_SIGNING_DIR:-$HOME/.nmdp-signing}"
 KS="$KSDIR/sign.keystore"
 mkdir -p "$KSDIR" && chmod 700 "$KSDIR"
 if [ ! -s "$KS" ] || [ ! -s "$KSDIR/pass" ]; then
-  head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$KSDIR/pass"
-  PW=$(cat "$KSDIR/pass")
-  keytool -genkeypair -keystore "$KS" -alias nmdp -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$PW" -keypass "$PW" -dname "CN=NMDP Prototype, C=YE" >/dev/null 2>&1
-  echo "signing key: created"
-else
-  echo "signing key: reused"
+  echo "Original Transport signing keystore is required; refusing to generate a replacement." >&2
+  exit 1
 fi
 PW=$(cat "$KSDIR/pass")
+EXPECTED_CERT="48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318"
+ACTUAL_CERT=$(keytool -exportcert -keystore "$KS" -alias nmdp -storepass "$PW" | sha256sum | cut -d' ' -f1)
+test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "Original Transport APK certificate mismatch; update stopped." >&2; exit 1; }
+echo "Original Transport signing certificate verified"
 BUILD="${NMDP_BUILD:-0}"
 # المفتاح العام يُضمَّن في التطبيق ليتحقق من توقيع التحديثات الصغيرة؛ والبصمة تحدد ما يناسبه منها
 MOD=$(keytool -exportcert -rfc -keystore "$KS" -alias nmdp -storepass "$PW" | openssl x509 -pubkey -noout | openssl rsa -pubin -noout -modulus | cut -d= -f2)
@@ -38,7 +37,27 @@ printf 'BUILD = %s\nBASE = "%s"\nPUBKEY = ("%s", %s)\n' "$BUILD" "$BASE" "$MOD" 
 echo "base: $BASE  exponent: $EXP  modulus bytes: $(( ${#MOD} / 2 ))"
 sed -i -E "s/^version = \".*\"/version = \"1.${BUILD}.0\"/" pyproject.toml
 grep '^version' pyproject.toml
-pip install "briefcase>=0.3.20"
+pip install "briefcase>=0.3.20" "Pillow>=10,<13"
+# Launcher artwork is cosmetic; generate after computing the OTA compatibility fingerprint.
+python3 prepare_authority_icon.py
+python3 - <<'PYICON'
+from pathlib import Path
+path = Path("pyproject.toml")
+config = path.read_text()
+section = "[tool.briefcase.app.nmdp_app.android]"
+settings = """
+icon.round = "resources/authority-icon/round"
+icon.square = "resources/authority-icon/square"
+icon.adaptive = "resources/authority-icon/adaptive"
+splash_background_color = "#f7f4eb"
+primary_color = "#455c25"
+primary_color_dark = "#35471c"
+accent_color = "#b98b43"
+"""
+if section not in config:
+    raise SystemExit("Missing Android configuration")
+path.write_text(config.replace(section, section + "\n" + settings, 1))
+PYICON
 briefcase create android --no-input
 # Native device authentication is compiled into the Android wrapper, not the OTA bundle.
 LOCK_SRC=build/nmdp_app/android/gradle/app/src/main/java/org/nmdp/security
@@ -49,7 +68,7 @@ briefcase package android -p apk --no-input
 ls -la dist/
 # تحقق من أن التطبيق يسمح بالاتصال بالخادم المحلي داخل الهاتف
 M=build/nmdp_app/android/gradle/app/src/main/AndroidManifest.xml
-grep -q 'usesCleartextTraffic="true"' "$M" && grep -q 'android.permission.INTERNET' "$M" || { cat "$M"; echo "manifest check failed"; exit 1; }
+grep -q 'usesCleartextTraffic="true"' "$M" && grep -q 'android.permission.INTERNET' "$M" && grep -q 'android.permission.USE_BIOMETRIC' "$M" || { cat "$M"; echo "manifest check failed"; exit 1; }
 # إعادة التوقيع بالمخططات v1 وv2 وv3 حتى تقبل الملف كل أجهزة أندرويد.
 # المفتاح يُنشأ عند كل بناء ولا يُحفظ في المستودع.
 SIGNER=$( { find "$HOME/.cache" -path '*build-tools*' -name apksigner -type f 2>/dev/null; ls "${ANDROID_HOME:-/nonexistent}"/build-tools/*/apksigner 2>/dev/null; } | sort -V | tail -1 || true)
@@ -63,7 +82,8 @@ rm -f dist/*.apk
 "$SIGNER" sign --ks "$KS" --ks-key-alias nmdp --ks-pass "pass:$PW" --key-pass "pass:$PW" \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --min-sdk-version 24 \
   --out dist/NMDP.apk "$IN"
-"$SIGNER" verify --verbose --print-certs dist/NMDP.apk | grep -E "Verified|SHA-256"
+"$SIGNER" verify --verbose --print-certs dist/NMDP.apk | tee "$RUNNER_TEMP/nmdp-apk-verification.txt"
+grep -qi "certificate SHA-256 digest: $EXPECTED_CERT" "$RUNNER_TEMP/nmdp-apk-verification.txt"
 # تأكيد رقم النسخة داخل الملف
 AAPT2=$(ls "$(dirname "$SIGNER")"/aapt2 2>/dev/null || true)
 [ -n "$AAPT2" ] && "$AAPT2" dump badging dist/NMDP.apk | head -1 || true
