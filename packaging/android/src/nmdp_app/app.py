@@ -12,7 +12,7 @@ from pathlib import Path
 import toga
 from toga.style import Pack
 
-from . import ota, updater
+from . import ota, updater, full_update
 from .channel_key import CHANNEL_KEY
 
 HERE = Path(__file__).resolve().parent
@@ -169,7 +169,7 @@ class NMDP(toga.App):
             from standalone import server
             self.ui_loop = loop
             self.update_lock=threading.Lock()
-            server.ACTIONS={"restart":self.close_app,"check":self.request_update,"download":lambda:self.request_update(True),"lock":self.lock_app}
+            server.ACTIONS={"restart":self.close_app,"check":self.request_update,"download":lambda:self.request_update(True),"lock":self.lock_app,"install_full":self.install_full}
             server.prepare(self.paths.data)
             port = server.free_port()
             server.start(port)
@@ -199,6 +199,20 @@ class NMDP(toga.App):
         try:
             if manual:self.announce(kind="busy")
             newest=updater.releases()[0]
+            full=full_update.latest(CHANNEL_KEY)
+            if full and full["build"] > self.running_build and full["build"] >= newest["build"]:
+                self.full_meta = full
+                if not pull:
+                    self.announce(kind="full_available", build=full["build"])
+                    return
+                from java import jclass
+                act = jclass("org.beeware.android.MainActivity").singletonThis
+                installed = str(act.getApplicationInfo().sourceDir)
+                cache = str(act.getCacheDir().getAbsolutePath())
+                self.full_apk = full_update.prepare(full, installed, cache,
+                    lambda percent: self.announce(kind="pulling", build=full["build"], percent=percent))
+                self.announce(kind="full_ready", build=full["build"])
+                return
             build=newest["build"]
             if build<=self.running_build:
                 if manual:self.announce(kind="current",build=self.running_build)
@@ -233,6 +247,31 @@ class NMDP(toga.App):
     def announce(self, **info):
         import json
         os.environ["NMDP_UPDATE"] = json.dumps(info)
+
+    def install_full(self):
+        apk = getattr(self, "full_apk", None)
+        if apk is None or not apk.is_file():
+            self.announce(kind="error")
+            return
+        def install():
+            try:
+                from java import jclass
+                act = jclass("org.beeware.android.MainActivity").singletonThis
+                Intent = jclass("android.content.Intent")
+                Uri = jclass("android.net.Uri")
+                if jclass("android.os.Build$VERSION").SDK_INT >= 26 and not act.getPackageManager().canRequestPackageInstalls():
+                    intent = Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + str(act.getPackageName())))
+                    act.startActivity(intent)
+                    self.announce(kind="full_permission", build=self.full_meta["build"])
+                    return
+                uri = jclass("androidx.core.content.FileProvider").getUriForFile(act, str(act.getPackageName()) + ".updates", jclass("java.io.File")(str(apk)))
+                intent = Intent(Intent.ACTION_VIEW)
+                intent.setDataAndType(uri, "application/vnd.android.package-archive")
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                act.startActivity(intent)
+            except Exception:
+                self.announce(kind="error")
+        self.ui_loop.call_soon_threadsafe(install)
 
     def lock_app(self):
         self.ui_loop.call_soon_threadsafe(self.device_lock.lockNow)
