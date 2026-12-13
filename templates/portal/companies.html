@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+<p><a href="{% url 'portal:reference_directory' %}">دليل مدرن سفت المرجعي: الشركات والمصانع والأصناف (غير معتمد رسميًا)</a></p>
 <h1>الشركات ومصانعها وأصنافها</h1>
 <p class="sub">الشركات المحلية (وكيل أو مستورد أو مصنع محلي). افتح الشركة لترى مصانعها في الخارج أو الداخل، وتحت كل مصنع أصنافه.</p>
 <form class="row card" method="get"><input name="q" value="{{ q }}" placeholder="ابحث باسم الشركة أو المصنع أو البلد أو اسم صنف" style="flex:1"><button>ابحث</button></form>

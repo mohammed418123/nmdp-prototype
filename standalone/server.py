@@ -27,6 +27,8 @@ def prepare(data_dir):
     django.setup()
     with _LOCK:
         _migrate_and_seed(data_dir)
+    from apps.registry.reference_sync import start_auto_sync
+    start_auto_sync()
 
 
 _LOCK = threading.Lock()

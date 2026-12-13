@@ -2,6 +2,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from apps.compliance import views as c
+from apps.registry.views import reference_directory
 
 from . import companies as co
 from . import views as v
@@ -33,6 +34,7 @@ urlpatterns = [
     path("staff/lab/", v.lab, name="lab"),
     path("staff/sample/<int:pk>/", v.sample, name="sample"),
     path("staff/registry/", v.registry, name="registry"),
+    path("staff/registry/reference/", reference_directory, name="reference_directory"),
     path("staff/companies/", co.companies, name="companies"),
     path("staff/company/<int:pk>/", co.company, name="company"),
     path("staff/factory/<int:pk>/", co.factory, name="factory"),
