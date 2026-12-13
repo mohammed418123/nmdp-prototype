@@ -662,7 +662,11 @@ def app_action(request, action):
     يعمل فقط داخل التطبيق نفسه (الخادم على الهاتف، والطلب من الهاتف نفسه).
     """
     from .context import can_manage_updates
-    if not can_manage_updates(request.user):
+    if action == "lock":
+        import os
+        if not request.user.is_authenticated or os.environ.get("NMDP_DEVICE_LOCK") != "1":
+            return HttpResponseForbidden()
+    elif not can_manage_updates(request.user):
         return HttpResponseForbidden()
     try:
         from standalone import server
