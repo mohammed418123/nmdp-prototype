@@ -1,19 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>دليل الشركات والأصناف المرجعي</h1>
+<h1>{% if sync_only %}المزامنة وتحديث البيانات{% else %}دليل الشركات والأصناف المرجعي{% endif %}</h1>
 <p>بيانات تجارية مستوردة للاطلاع والمحاكاة فقط. لا تثبت التسجيل الدوائي أو اعتماد الوكالة أو صلاحية الترخيص. أكواد المصدر ليست أرقام تسجيل رسمية.</p>
 <p><a href="{% url 'portal:registry' %}">العودة إلى السجل الوطني الرسمي</a></p>
 {% if can_import %}
+{% if not sync_only %}
+<p><a class="btn" href="{% url 'portal:reference_sync' %}">المزامنة وتحديث البيانات</a></p>
+{% endif %}
+{% if sync_only %}
 <form class="card" method="post" enctype="multipart/form-data">
 {% csrf_token %}
 <input type="hidden" name="action" value="import">
-<label>استيراد ملف دليل مدرن سفت Excel (الأوراق السبع المحددة)</label>
+<label>استيراد ملف البيانات المرجعية (Excel — الأوراق السبع المحددة)</label>
 <input type="file" name="file" accept=".xlsx" required>
 <p>يستبدل الاستيراد هذا الدليل المرجعي فقط بعد التحقق، ولا يمس السجل الرسمي.</p>
 <button type="submit">استيراد الدليل</button>
 </form>
 <section class="card">
 <h2>المزامنة بين الأجهزة</h2>
+<p><a href="{% url 'portal:reference_directory' %}">عرض البيانات المرجعية</a></p>
 <p>النسخة المحلية تعمل دون الإنترنت. عند تهيئة مفتاح القراءة، يتحقق التطبيق من وجود نسخة أحدث كل 15 دقيقة أثناء فتحه.</p>
 <p>الحالة: {% if sync_state.dirty %}تعديلات محلية غير منشورة{% elif sync_state.remote_digest %}نسخة مركزية محفوظة محليًا{% else %}لم تجر المزامنة بعد{% endif %}.</p>
 <p>آخر مزامنة: {{ sync_state.last_synced|date:"Y/m/d H:i"|default:"—" }}{% if sync_state.last_error %} — {{ sync_state.last_error }}{% endif %}</p>
@@ -36,6 +41,8 @@
 </form>
 </section>
 {% endif %}
+{% endif %}
+{% if not sync_only %}
 <div class="row card" style="flex-wrap:wrap">
 {% for key,label,n in tabs %}
 <a href="?category={{ key }}" {% if key == category %}aria-current="page"{% endif %}>{{ label }} ({{ n }})</a>
@@ -57,4 +64,5 @@
 <span>صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
 {% if page.has_next %}<a href="?category={{ category }}&amp;q={{ q|urlencode }}&amp;page={{ page.next_page_number }}">التالي</a>{% endif %}
 </div>
+{% endif %}
 {% endblock %}
