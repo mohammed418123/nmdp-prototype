@@ -149,6 +149,31 @@ class CenterAndBranches(NetworkBase):
         for label in ("إدارة الفروع", "طلبات الفروع للمركز", "صلاحيات الوحدات", "لوحة الفروع", "اللوحات والمؤشرات"):
             self.assertIn(label, center)
 
+    def test_each_position_has_its_own_ordered_menu(self):
+        import re
+
+        def menu(name):
+            html = self.login(name).get("/controls/tasks/").content.decode()
+            side = re.search(r'<aside class="side".*?</aside>', html, re.S).group(0)
+            groups = re.findall(r'<div class="glabel">([^<]+)</div>', side)
+            items = re.findall(r'<a class="nl[^"]*" href="[^"]+"[^>]*>.*?<span>([^<]+)</span>', side, re.S)
+            return groups, items
+
+        groups, items = menu("dg")
+        self.assertEqual(groups[:3], ["قيادة الهيئة", "التسجيل والتسعير", "الاستيراد والجودة"])
+        self.assertEqual(items[:6], ["الرئيسية", "مهامي", "لوحة الفروع", "اللوحات والمؤشرات", "طلبات الفروع للمركز", "التعاميم"])
+        self.assertEqual(groups[-1], "إدارة النظام")
+        branch_groups, branch_items = menu("reception")
+        self.assertEqual(branch_groups[0], "الاستقبال")
+        self.assertIn("التواصل مع المركز", branch_groups)
+        self.assertNotEqual(items, branch_items)
+        from .models import Posting
+        Posting.objects.filter(user=U("head")).update(unit=self.aden, scope="unit")
+        manager_groups, manager_items = menu("head")
+        self.assertEqual(manager_groups[0], "أعمال الفرع")
+        self.assertNotIn("لجنة التسجيل", manager_items)
+        self.assertIn("الرفع إلى المركز", manager_items)
+
     def test_branch_sees_only_its_governorate(self):
         from apps.core.models import Establishment
         outside = Establishment.objects.exclude(governorate=self.aden.area).first()

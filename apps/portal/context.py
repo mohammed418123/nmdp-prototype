@@ -18,6 +18,7 @@ def portal_context(request):
     ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)) or _posted_center(request.user))
     ctx["back_url"] = _back(request, ctx)
     ctx["in_network"] = _in_network(request.user)
+    ctx["my_unit"] = _unit(request.user)
     ctx["can_branch_operations"] = not denied(request.user, "branch_operations", "GET") and (request.user.is_superuser or grants(request.user).exists())
     return ctx
 
@@ -65,3 +66,9 @@ def _in_network(user):
 def _posted_center(user):
     from apps.controls.network import posted_center
     return posted_center(user)
+
+
+def _unit(user):
+    from apps.controls.network import posting
+    p = posting(user)
+    return p.unit if p else None

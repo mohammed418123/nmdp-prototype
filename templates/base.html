@@ -34,7 +34,7 @@
 <label for="navt" class="scrim" aria-hidden="true"></label>
 <aside class="side" aria-label="القائمة الرئيسية">
   <div class="me-card"><span class="av"><svg class="ic" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
-    <div><b>{{ me.full_name }}</b><small>{{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}</small></div></div>
+    <div><b>{{ me.full_name }}</b><small>{{ me.get_role_display }}{% if me.establishment %} · {{ me.establishment.name }}{% endif %}{% if my_unit %} · {{ my_unit.name }}{% endif %}</small></div></div>
   {% if me.is_facility_role %}<form class="find" action="{% url 'portal:public' %}">
   {% elif me.role == 'inspector' %}<form class="find" action="{% url 'portal:inspector' %}">
   {% else %}<form class="find" action="{% url 'portal:registry' %}">{% endif %}

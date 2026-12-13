@@ -177,39 +177,90 @@ ITEMS = {
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
 
-STAFF_GROUPS = [
-    ("", ["home"]),
-    ("الطلبات والتسجيل", ["inbox", "committee", "registry", "pricing", "renewals"]),
+# ---------- القوائم حسب موقع الموظف ودوره ----------
+# كل قائمة مرتبة يدويًا لما يحتاجه صاحبها أولًا. «@net» اسم مجموعة يتغير حسب الموقع:
+# «إدارة الفروع» لموظف المركز، و«التواصل مع المركز» لموظف الفرع.
+NET = "@net"
+LEAD = [  # مدير الهيئة والمركز الرئيسي
+    ("", ["home", "tasks"]),
+    ("قيادة الهيئة", ["board", "dashboard", "escalations", "circulars"]),
+    ("التسجيل والتسعير", ["inbox", "committee", "registry", "pricing", "renewals"]),
     ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
     ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
-    ("النقل والفروع", ["transport", "branch_ops"]),
-    ("المركز والفروع", ["tasks", "board", "escalations", "circulars", "network", "permissions", "services"]),
-    ("التقارير والإدارة", ["dashboard", "audit"]),
+    ("النقل بين المحافظات", ["transport", "branch_ops"]),
+    ("إدارة النظام", ["network", "permissions", "audit", "services"]),
 ]
-# شاشات الهيكل تأتي آخر قائمة كل دور. لوحة الفروع وصلاحيات الوحدات لقيادة المركز فقط.
-NETWORK_ITEMS = ["tasks", "transport", "branch_ops", "escalations", "circulars", "network", "services"]
-LEADERS = {"dg", "head", "admin", "auditor"}
+LAYOUTS = {
+    "dg": LEAD,
+    "admin": LEAD,
+    "head": [
+        ("", ["home", "tasks"]),
+        ("التسجيل والتسعير", ["inbox", "committee", "registry", "renewals", "pricing"]),
+        ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
+        ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
+        (NET, ["board", "escalations", "circulars", "transport", "branch_ops"]),
+        ("التقارير والمراجع", ["dashboard", "audit", "network", "services"]),
+    ],
+    "auditor": [
+        ("", ["home"]),
+        ("التدقيق والمؤشرات", ["audit", "dashboard", "board"]),
+        ("الاطلاع على المعاملات", ["inbox", "committee", "registry", "renewals", "pricing", "port", "lab", "recalls",
+                                   "reports", "penalties", "seizures", "complaints", "transport"]),
+        (NET, ["tasks", "escalations", "circulars", "network", "services"]),
+    ],
+    "reception": [
+        ("", ["home"]),
+        ("الاستقبال", ["inbox", "complaints", "transport"]),
+        (NET, ["tasks", "escalations", "circulars", "branch_ops"]),
+        ("مراجع", ["registry", "renewals", "pricing", "services"]),
+    ],
+    "reviewer": [
+        ("", ["home"]),
+        ("التقييم الفني", ["inbox", "committee", "pricing"]),
+        ("مراجع", ["registry", "reports", "services"]),
+        (NET, ["tasks", "escalations", "circulars"]),
+    ],
+    "committee": [
+        ("", ["home"]),
+        ("لجنة التسجيل", ["committee", "registry", "pricing"]),
+        (NET, ["tasks", "circulars", "services"]),
+    ],
+    "port": [
+        ("", ["home"]),
+        ("المنفذ", ["port", "lab", "recalls"]),
+        (NET, ["tasks", "escalations", "circulars"]),
+        ("مراجع", ["registry", "services"]),
+    ],
+    "lab": [
+        ("", ["home"]),
+        ("المختبر", ["lab", "seizures", "recalls"]),
+        (NET, ["tasks", "escalations", "circulars"]),
+        ("مراجع", ["registry", "services"]),
+    ],
+    "pv": [
+        ("", ["home"]),
+        ("اليقظة الدوائية", ["reports", "recalls", "lab"]),
+        ("التقارير", ["dashboard"]),
+        (NET, ["tasks", "escalations", "circulars"]),
+        ("مراجع", ["registry", "services"]),
+    ],
+    "finance": [
+        ("", ["home"]),
+        ("المالية", ["inbox", "penalties", "pricing"]),
+        ("التقارير", ["dashboard"]),
+        (NET, ["tasks", "escalations", "circulars"]),
+        ("مراجع", ["registry", "services"]),
+    ],
+}
+# مدير فرع أو قيادي معيّن في فرع: أعمال الفرع أولًا، ثم ما يرفعه للمركز.
+BRANCH_MANAGER = [
+    ("", ["home", "tasks"]),
+    ("أعمال الفرع", ["inbox", "complaints", "penalties", "seizures", "transport"]),
+    (NET, ["escalations", "circulars", "branch_ops"]),
+    ("مراجع", ["registry", "recalls", "reports", "network", "services"]),
+]
 # ما لا يظهر لموظف معيّن في فرع أو مكتب: شاشات المركز الرئيسي.
 CENTER_KEYS = {"committee", "pricing", "renewals", "dashboard", "audit", "board", "permissions"}
-
-# ما يظهر لكل دور، بترتيب الأهمية. أول أربع شاشات منها تذهب للشريط السفلي في الهاتف.
-ROLE_ITEMS = {
-    "reception": ["inbox", "registry", "complaints", "renewals", "pricing"],
-    "reviewer": ["inbox", "registry", "pricing", "committee", "reports"],
-    "head": ["inbox", "committee", "registry", "renewals", "pricing", "port", "lab", "recalls", "reports",
-             "penalties", "seizures", "complaints", "dashboard", "audit"],
-    "committee": ["committee", "registry", "pricing"],
-    "dg": ["dashboard", "inbox", "complaints", "recalls", "committee", "registry", "renewals", "pricing", "port", "lab",
-           "reports", "penalties", "seizures", "audit"],
-    "port": ["port", "lab", "recalls", "registry"],
-    "lab": ["lab", "seizures", "registry", "recalls"],
-    "pv": ["reports", "recalls", "registry", "lab", "dashboard"],
-    "finance": ["inbox", "penalties", "pricing", "dashboard", "registry"],
-    "auditor": ["audit", "dashboard", "inbox", "registry", "committee", "renewals", "pricing", "port", "lab", "recalls",
-                "reports", "penalties", "seizures", "complaints"],
-    "admin": ["inbox", "dashboard", "committee", "registry", "renewals", "pricing", "port", "lab", "recalls", "reports",
-              "penalties", "seizures", "complaints", "audit"],
-}
 
 FACILITY_GROUPS = [
     ("", ["fac_home"]),
@@ -251,24 +302,22 @@ def build(request):
         tabs[0]["on"] = current == "public"
         return {"nav_groups": [], "nav_tabs": tabs, "crumb": None, "nav_home": reverse("portal:public")}
     u, role = request.user, p.role
+    from apps.controls import network as structure
+    member, center, branch = structure.is_member(u), structure.is_center(u), structure.restricted(u)
     if p.is_facility_role:
         groups, tabs = FACILITY_GROUPS, FACILITY_TABS
     elif role == "inspector":
         groups, tabs = INSPECTOR_GROUPS, INSPECTOR_TABS
     else:
-        allowed = ROLE_ITEMS.get(role, ROLE_ITEMS["admin"])
-        extra = NETWORK_ITEMS + (["board", "permissions"] if role in LEADERS else [])
-        allowed = allowed + [k for k in extra if k not in allowed]
-        from apps.controls.network import restricted
-        if restricted(u):  # الفرع يتبع المركز: شاشات المركز ليست في قائمته
-            allowed = [k for k in allowed if k not in CENTER_KEYS]
-        groups = [(g, [k for k in keys if k == "home" or k in allowed]) for g, keys in STAFF_GROUPS]
-        groups = [(g, ks) for g, ks in groups if ks]
-        # الشاشات مرتبة داخل كل مجموعة بترتيب أهميتها لهذا الدور
-        groups = [(g, sorted(ks, key=lambda k: -1 if k == "home" else allowed.index(k))) for g, ks in groups]
-        # والمجموعة التي فيها شاشة الدور الأساسية تأتي أولًا
-        groups.sort(key=lambda gk: -1 if gk[1][0] == "home" else allowed.index(gk[1][0]))
-        tabs = ["home"] + allowed[:3]
+        layout = LAYOUTS.get(role, LEAD)
+        if branch and role in ("head", "dg", "admin"):
+            layout = BRANCH_MANAGER
+        groups = []
+        for g, keys in layout:
+            keys = [k for k in keys if not (branch and k in CENTER_KEYS)]  # الفرع يتبع المركز
+            if keys:
+                groups.append((("إدارة الفروع" if center else "التواصل مع المركز") if g == NET else g, keys))
+        tabs = ["home"] + [k for _, ks in groups for k in ks if k != "home"][:3]
     built, crumb, seen = [], None, {}
     for g, keys in groups:
         items = []
@@ -282,8 +331,6 @@ def build(request):
     tab_items = [dict(seen[k]) if k in seen else _item(k, u, role, current) for k in tabs]
     from apps.controls.policy import denied
     from django.urls import resolve
-    from apps.controls import network as structure
-    member, center, branch = structure.is_member(u), structure.is_center(u), structure.restricted(u)
     gate = {}
 
     def opens(key):
@@ -310,13 +357,9 @@ def build(request):
     seen={k:v for k,v in seen.items() if visible(v)}
     # الأسماء تتبع موقع الموظف: المركز يستقبل طلبات الفروع، والفرع يرفع إلى المركز.
     for group in built:
-        if group["label"] == "المركز والفروع":
-            group["label"] = "إدارة الفروع" if center else "التواصل مع المركز"
         for it in group["items"]:
             if it["key"] == "escalations":
                 it["label"] = "طلبات الفروع للمركز" if center else "الرفع إلى المركز"
-    if crumb and crumb["group"] == "المركز والفروع":
-        crumb["group"] = "إدارة الفروع" if center else "التواصل مع المركز"
     for t in tab_items:
         t["label"] = TAB_SHORT.get(t["key"], t["label"])
     return {"nav_groups": built, "nav_tabs": tab_items, "crumb": crumb, "nav_home": tab_items[0]["url"],
