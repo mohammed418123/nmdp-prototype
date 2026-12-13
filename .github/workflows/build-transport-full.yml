@@ -1,0 +1,87 @@
+name: Build full signed Transport APK
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['.github/workflows/build-transport-full.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nmdp-transport-full-apk
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: nmdp-transport-stable
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Calculate next full build number
+        id: version
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          n = max(67, json.loads(Path("transport-channel/current.json").read_text())["build"] + 1)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"build={n}", file=out)
+          PY
+      - name: Restore original Android signing material if cached
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.nmdp-signing
+          key: nmdp-signing-v1
+      - name: Verify or restore approved original APK signer
+        env:
+          ORIGINAL_KEYSTORE: ${{ secrets.NMDP_TRANSPORT_APK_KEYSTORE_B64 }}
+          ORIGINAL_PASSWORD: ${{ secrets.NMDP_TRANSPORT_APK_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$HOME/.nmdp-signing"
+          mkdir -p "$dir"
+          if [ -n "$ORIGINAL_KEYSTORE" ] && [ -n "$ORIGINAL_PASSWORD" ]; then
+            printf '%s' "$ORIGINAL_KEYSTORE" | base64 -d > "$dir/sign.keystore"
+            printf '%s' "$ORIGINAL_PASSWORD" > "$dir/pass"
+          fi
+          unset ORIGINAL_KEYSTORE ORIGINAL_PASSWORD
+          if [ ! -s "$dir/sign.keystore" ] || [ ! -s "$dir/pass" ]; then
+            echo "::error::Original Transport APK keystore is unavailable. Refusing to generate another signing identity."
+            exit 1
+          fi
+          pw=$(cat "$dir/pass")
+          fp=$(keytool -exportcert -alias nmdp -keystore "$dir/sign.keystore" -storepass "$pw" | sha256sum | cut -d' ' -f1)
+          test "$fp" = "48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" || { echo "::error::Cached signer is not the original Transport signer."; exit 1; }
+      - name: Test application and database migrations
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+          pip install -r requirements.txt
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+      - name: Build and verify signed full APK
+        env:
+          NMDP_BUILD: ${{ steps.version.outputs.build }}
+        run: bash packaging/android/build_apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transport-full-${{ steps.version.outputs.build }}
+          path: packaging/android/dist/NMDP.apk
+          if-no-files-found: error
+      - name: Publish full APK as a trial release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          gh release create "transport-full-$BUILD" packaging/android/dist/NMDP.apk --target "$GITHUB_SHA" --title "Transport full trial $BUILD" --notes "Full signed Android trial. Install over the existing Transport app. Includes biometric device lock, launcher artwork and reference-data synchronization." --prerelease
