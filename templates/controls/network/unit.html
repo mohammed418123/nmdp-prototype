@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% block title %}{{ u.name }}{% endblock %}
+{% block content %}
+<div class="hello unit-head"><div><h1>{{ u.name }} <span class="tag {% if u.is_closed %}bad{% elif u.level == 'center' %}ok{% else %}info{% endif %}">{{ u.get_level_display }}{% if u.is_closed %} · مغلق{% endif %}</span></h1>
+<p class="sub">{{ u.area }}{% if u.parent %} · يتبع <a href="{% url 'unit' u.parent.pk %}">{{ u.parent }}</a>{% endif %} · {{ u.address }}{% if u.phone %} · <bdi>{{ u.phone }}</bdi>{% endif %} · <bdi>{{ u.code }}</bdi></p></div></div>
+
+<div class="unit-kpi">
+  <div class="kpi {% if s.escalations %}warn{% endif %}"><b>{{ s.escalations }}</b><span>طلبات للمركز</span></div>
+  <div class="kpi"><b>{{ s.permits }}</b><span>تصاريح قيد المعالجة</span></div>
+  <div class="kpi"><b>{{ s.issued }}</b><span>تصاريح سارية</span></div>
+  <div class="kpi {% if s.unread %}warn{% endif %}"><b>{{ s.unread }}</b><span>تعاميم لم تُستلم</span></div>
+  <div class="kpi"><b>{{ s.staff }}</b><span>موظف</span></div>
+  {% if u.level == "branch" %}<div class="kpi"><b>{{ site_count }}</b><span>منشأة في المحافظة</span></div>
+  <div class="kpi {% if s.visits %}warn{% endif %}"><b>{{ s.visits }}</b><span>زيارات تفتيش مفتوحة</span></div>
+  <div class="kpi {% if s.complaints %}warn{% endif %}"><b>{{ s.complaints }}</b><span>شكاوى مفتوحة</span></div>{% endif %}
+</div>
+
+{% if s.alerts %}<h2>تنبيهات الفرع</h2>{% for lvl, text in s.alerts %}<div class="ba {{ lvl }}">{{ text }}</div>{% endfor %}{% endif %}
+
+<details class="card" open><summary><h2 style="display:inline">الموظفون · {{ staff|length }}</h2></summary>
+<table><thead><tr><th>الموظف</th><th>الدور</th><th>المسمى</th><th>نطاق البيانات</th></tr></thead><tbody>
+{% for p in staff %}<tr><td>{{ p.user.profile.full_name|default:p.user.username }}</td><td>{{ p.user.profile.get_role_display }}</td><td>{{ p.title|default:"—" }}</td><td>{{ p.get_scope_display }}</td></tr>{% empty %}<tr><td colspan="4">لا موظفين معيّنين.{% if center %} <a href="{% url 'permissions' %}">عيّن موظفين</a>{% endif %}</td></tr>{% endfor %}
+</tbody></table></details>
+
+{% if children %}<details class="card" open><summary><h2 style="display:inline">المكاتب والمنافذ التابعة · {{ children|length }}</h2></summary>
+<div class="tasklist">{% for c in children %}<a class="card task" href="{% url 'unit' c.pk %}"><span class="tag info">{{ c.get_level_display }}</span><div><b>{{ c.name }}</b><small>{{ c.area }}{% if c.is_closed %} · مغلق{% endif %}</small></div></a>{% endfor %}</div></details>{% endif %}
+
+<details class="card" open><summary><h2 style="display:inline">طلبات الوحدة للمركز</h2></summary>
+<div class="tasklist">{% for e in escalations %}<a class="card task" href="{% url 'escalation' e.pk %}"><span class="tag {% if e.state == 'approved' %}ok{% elif e.state == 'rejected' %}bad{% elif e.state == 'returned' %}warn{% else %}info{% endif %}">{{ e.get_state_display }}</span><div><b>{{ e.subject }}</b><small>{{ e.number }} · {{ e.get_kind_display }}{% if e.site %} · {{ e.site }}{% endif %}</small></div></a>{% empty %}<p class="mut">لا طلبات.</p>{% endfor %}</div></details>
+
+<details class="card"><summary><h2 style="display:inline">تصاريح النقل الأخيرة</h2></summary>
+<div class="tasklist">{% for p in permits %}<a class="card task" href="{% url 'permit' p.pk %}"><span class="tag info">{{ p.state }}</span><div><b>{{ p }}</b><small>{{ p.source }} ← {{ p.target }}</small></div></a>{% empty %}<p class="mut">لا تصاريح ظاهرة لك في هذه الوحدة.</p>{% endfor %}</div></details>
+
+{% if unread %}<details class="card" open><summary><h2 style="display:inline">تعاميم لم تؤكد الوحدة استلامها</h2></summary>
+<div class="tasklist">{% for c in unread %}<a class="card task" href="{% url 'circular' c.pk %}"><span class="tag {% if c.kind == 'recall' %}bad{% else %}info{% endif %}">{{ c.get_kind_display }}</span><div><b>{{ c.title }}</b><small>{{ c.number }} · {{ c.created|date:"Y/m/d" }}</small></div></a>{% endfor %}</div></details>{% endif %}
+
+{% if u.level == "branch" %}
+<details class="card"><summary><h2 style="display:inline">منشآت المحافظة · {{ site_count }}{% if expired %} ({{ expired }} منتهية){% endif %}</h2></summary>
+<table><thead><tr><th>المنشأة</th><th>النوع</th><th>الترخيص حتى</th></tr></thead><tbody>
+{% for e in sites %}<tr><td><a href="{% url 'portal:establishment' e.pk %}">{{ e.name }}</a></td><td>{{ e.get_kind_display }}</td><td>{{ e.license_expiry|date:"Y/m/d" }}</td></tr>{% empty %}<tr><td colspan="3">لا منشآت مسجلة في المحافظة.</td></tr>{% endfor %}
+</tbody></table></details>
+<details class="card"><summary><h2 style="display:inline">التفتيش والضبط والشكاوى</h2></summary>
+<h3>زيارات مفتوحة</h3><ul>{% for v in visits %}<li>{{ v.establishment }} · {{ v.get_kind_display }} · {{ v.inspector.profile.full_name|default:v.inspector }}</li>{% empty %}<li class="mut">لا زيارات مفتوحة.</li>{% endfor %}</ul>
+<h3>محاضر الضبط الأخيرة</h3><ul>{% for z in seizures %}<li><a href="{% url 'portal:seizure' z.pk %}">{{ z.number }}</a> · {{ z.establishment }} · {{ z.get_status_display }}</li>{% empty %}<li class="mut">لا محاضر.</li>{% endfor %}</ul>
+<h3>شكاوى مفتوحة</h3><ul>{% for c in complaints %}<li>{{ c.number }} · {{ c.get_status_display }}</li>{% empty %}<li class="mut">لا شكاوى مفتوحة.</li>{% endfor %}</ul>
+</details>{% endif %}
+
+{% if letters %}<details class="card"><summary><h2 style="display:inline">آخر المراسلات</h2></summary><ul>{% for m in letters %}<li>{{ m.subject }} · {{ m.sender }} ← {{ m.recipient|default:"ملاحظة داخلية" }} · {{ m.created|date:"Y/m/d" }}</li>{% endfor %}</ul></details>{% endif %}
+
+<p class="noprint">{% if decider %}<a class="btn" href="{% url 'circulars' %}">إصدار تعميم</a> {% endif %}<a class="btn o" href="{% url 'escalations' %}?q={{ u.name|urlencode }}">طلبات الفروع</a>{% if center %} <a class="btn o" href="{% url 'network_board' %}">لوحة الفروع</a>{% endif %}</p>
+{% endblock %}

@@ -39,6 +39,8 @@ class Branch(m.Model):
     parent = m.ForeignKey(
         "self", on_delete=m.PROTECT, null=True, blank=True, related_name="children", verbose_name="يتبع"
     )
+    lat = m.FloatField("خط العرض", null=True, blank=True)
+    lng = m.FloatField("خط الطول", null=True, blank=True)
     code = m.CharField(
         "رمز الفرع",
         max_length=10,

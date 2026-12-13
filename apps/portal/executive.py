@@ -25,7 +25,7 @@ def home(request):
     from apps.supply.models import RecallNotice, Report
     from apps.workflow.models import FINAL_STATUSES, Application, Status
     from .menus import icon
-    from apps.controls.network_views import governorate_areas, governorate_tiles
+    from apps.controls.network_views import follow_map
 
     today = timezone.localdate()
     apps = Application.objects.exclude(status=Status.DRAFT)
@@ -103,6 +103,6 @@ def home(request):
         "greet": "صباح الخير" if hour < 12 else "مساء الخير", "today": today,
         "decide": decide, "decide_total": sum(d["count"] for d in decide), "kpi": kpi, "alerts": alerts,
         "member": member, "branches": branches, "board": reverse("network_board") if center else "",
-        "tiles": governorate_tiles(governorate_areas()) if units.exists() else [],
+        **(follow_map(request.user) if member and units.exists() else {"pins": []}),
         "links": [{"label": l, "icon": icon(i), "url": reverse(n)} for l, i, n in links],
     })

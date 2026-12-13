@@ -8,15 +8,16 @@
   <div class="kpi"><b>{{ kpi.permits }}</b><span>تصاريح نقل قيد المعالجة</span></div>
   <div class="kpi {% if kpi.unread %}warn{% endif %}"><b>{{ kpi.unread }}</b><span>تعاميم لم تؤكد الوحدات استلامها</span></div>
 </div>
-<h2>خريطة المحافظات</h2>
-<p class="small mut">خريطة تخطيطية تقريبية لمواقع المحافظات (الشمال أعلى). اللون حسب ما ينتظر: <span class="tag ok">هادئ</span> <span class="tag warn">متوسط</span> <span class="tag bad">مزدحم</span> <span class="tag">لا فرع</span></p>
-{% include "controls/network/_map.html" with link="" %}
+<h2>خريطة الفروع</h2>
+
+{% include "controls/network/_pinmap.html" %}
+{% if branch_alerts %}<h2>تنبيهات الفروع</h2>{% for lvl, u, text, url in branch_alerts %}<a class="ba {{ lvl }}" href="{{ url }}"><b>{{ u.name }}</b> {{ text }}</a>{% endfor %}{% endif %}
 <h2>المحافظات</h2>
 <table><thead><tr><th>المحافظة</th><th>الوحدات</th><th>المنشآت</th><th>زيارات مفتوحة</th><th>غرامات غير مسددة</th><th>بانتظار المركز</th></tr></thead><tbody>
 {% for t in tiles %}<tr id="gov-{{ forloop.counter }}"><td><b>{{ t.name }}</b></td><td>{{ t.units }}{% if t.closed %} ({{ t.closed }} مغلق){% endif %}</td><td>{{ t.sites }}</td><td>{{ t.visits }}</td><td>{{ t.fines }}</td><td>{% if t.escalations %}<span class="tag warn">{{ t.escalations }}</span>{% else %}0{% endif %}</td></tr>{% endfor %}
 </tbody></table>
 <h2>الوحدات</h2>
 <table><thead><tr><th>الوحدة</th><th>المستوى</th><th>الموظفون</th><th>تصاريح قيد المعالجة</th><th>تصاريح سارية</th><th>بانتظار المركز</th><th>تعاميم لم تُستلم</th></tr></thead><tbody>
-{% for r in rows %}<tr{% if r.u.is_closed %} class="late"{% endif %}><td><b>{{ r.u.name }}</b><br><small class="mut">{{ r.u.area }}{% if r.u.parent %} · يتبع {{ r.u.parent }}{% endif %}</small></td><td>{{ r.u.get_level_display }}</td><td>{{ r.staff }}</td><td>{{ r.permits }}</td><td>{{ r.issued }}</td><td>{{ r.escalations }}</td><td>{% if r.unread %}<span class="tag warn">{{ r.unread }}</span>{% else %}0{% endif %}</td></tr>{% empty %}<tr><td colspan="7">لا توجد وحدات بعد.</td></tr>{% endfor %}
+{% for r in rows %}<tr{% if r.u.is_closed %} class="late"{% endif %}><td><a href="{% url 'unit' r.u.pk %}"><b>{{ r.u.name }}</b></a><br><small class="mut">{{ r.u.area }}{% if r.u.parent %} · يتبع {{ r.u.parent }}{% endif %}</small></td><td>{{ r.u.get_level_display }}</td><td>{{ r.staff }}</td><td>{{ r.permits }}</td><td>{{ r.issued }}</td><td>{{ r.escalations }}</td><td>{% if r.unread %}<span class="tag warn">{{ r.unread }}</span>{% else %}0{% endif %}</td></tr>{% empty %}<tr><td colspan="7">لا توجد وحدات بعد.</td></tr>{% endfor %}
 </tbody></table>
 {% endblock %}

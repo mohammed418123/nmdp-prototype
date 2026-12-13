@@ -8,16 +8,18 @@
 <div class="waiting">{% for d in decide %}{% if d.count %}<a href="{{ d.url }}" title="{{ d.hint }}" aria-label="{{ d.count }} {{ d.hint }}"><span class="wi">{{ d.icon }}<b>{{ d.count }}</b></span><span class="wl">{{ d.label }}</span></a>{% endif %}{% endfor %}</div>
 {% else %}<div class="allgood">لا قرار ينتظرك الآن.</div>{% endif %}
 
-<h2>الفروع والمحافظات</h2>
-{% if tiles %}<p class="small mut">اللون حسب ما ينتظر في كل محافظة: <span class="tag ok">هادئ</span> <span class="tag warn">متوسط</span> <span class="tag bad">مزدحم</span>{% if board %} · اضغط على المحافظة لتفاصيلها{% endif %}</p>
-{% include "controls/network/_map.html" with link=board %}{% endif %}
+<h2>متابعة الفروع</h2>
+{% if pins %}{% include "controls/network/_pinmap.html" %}
+{% if branch_alerts %}<h3>تنبيهات الفروع</h3>
+<div class="branch-alerts">{% for lvl, u, text, url in branch_alerts|slice:":8" %}<a class="ba {{ lvl }}" href="{{ url }}"><b>{{ u.name }}</b> {{ text }}</a>{% endfor %}
+{% if branch_alerts|length > 8 %}<a class="small" href="{% url 'network_board' %}">كل تنبيهات الفروع ({{ branch_alerts|length }})</a>{% endif %}</div>{% endif %}{% endif %}
 <section class="card exec-branches">
   <p><b>{{ branches.open }}</b> وحدة عاملة من {{ branches.units }} · <b>{{ branches.permits }}</b> تصريح نقل قيد المعالجة في الفروع</p>
   {% if branches.busy %}<p>أكثر المحافظات انتظارًا لقرار المركز: {% for name, n in branches.busy %}<span class="tag warn">{{ name }} {{ n }}</span> {% endfor %}</p>{% endif %}
   {% if branches.circular and member %}<p class="small">آخر تعميم: <a href="{% url 'circular' branches.circular.pk %}">{{ branches.circular.title }}</a> · استلمته {{ branches.circular_done }} من {{ branches.circular_total }} وحدة</p>{% endif %}
 </section>
 
-{% if alerts %}<h2>تنبيهات تستحق انتباهك</h2>
+{% if alerts %}<h2>تنبيهات على مستوى الهيئة</h2>
 <div class="exec-alerts">{% for level, text, url in alerts %}<a class="ea {{ level }}" href="{{ url }}">{{ text }}</a>{% endfor %}</div>{% endif %}
 
 <h2>مؤشرات الهيئة</h2>

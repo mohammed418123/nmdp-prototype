@@ -1,0 +1,26 @@
+<div class="pinmap-box" data-z="1">
+  <div class="pinmap-tools noprint"><button type="button" class="o" data-zoom="1" aria-label="تكبير">＋</button><button type="button" class="o" data-zoom="-1" aria-label="تصغير">－</button>
+    <span class="small mut">خريطة تقريبية · اضغط على الدبوس لتفاصيل الفرع</span>
+    <span class="legend"><i class="calm"></i>هادئ <i class="warm"></i>متوسط <i class="hot"></i>مزدحم <i class="closed"></i>مغلق</span></div>
+  <div class="pinmap-scroll">
+    <div class="pinmap" style="aspect-ratio:{{ outline.width }} / {{ outline.height }}">
+      <svg viewBox="0 0 {{ outline.width }} {{ outline.height }}" preserveAspectRatio="none" aria-hidden="true">
+        <polygon class="land" points="{{ outline.yemen }}"/><polygon class="land" points="{{ outline.socotra }}"/>
+      </svg>
+      {% for p in pins %}<a class="pin {{ p.s.level }} lvl-{{ p.u.level }}" href="{{ p.url }}" data-pop="pinpop-{{ p.u.pk }}" style="left:{{ p.x }}%;top:{{ p.y }}%" aria-label="{{ p.u.name }}{% if p.total %}: {{ p.total }} ينتظر{% endif %}">
+        {% if p.badges %}<span class="badges">{% for b in p.badges %}<span class="bd" title="{{ b.label }}">{{ b.icon }}<b>{{ b.n }}</b></span>{% endfor %}</span>{% endif %}
+        <span class="dot">{% if p.s.alerts %}<i class="al {{ p.s.alerts.0.0 }}">!</i>{% endif %}</span>
+        <span class="nm">{% if p.u.level == "branch" %}{{ p.u.area.name }}{% else %}{{ p.u.name }}{% endif %}</span>
+      </a>{% endfor %}
+    </div>
+  </div>
+  <div class="pinpop card" hidden></div>
+  {% for p in pins %}<template id="pinpop-{{ p.u.pk }}">
+    <button type="button" class="o pinclose" aria-label="إغلاق">✕</button>
+    <h3>{{ p.u.name }} <span class="tag {% if p.u.is_closed %}bad{% elif p.u.level == 'center' %}ok{% else %}info{% endif %}">{{ p.u.get_level_display }}{% if p.u.is_closed %} · مغلق{% endif %}</span></h3>
+    <p class="small mut">{{ p.u.area }}{% if p.u.parent %} · يتبع {{ p.u.parent }}{% endif %} · {{ p.s.staff }} موظف</p>
+    <div class="popbadges">{% for b in p.badges %}<span class="bd">{{ b.icon }}<b>{{ b.n }}</b> {{ b.label }}</span>{% empty %}<span class="mut small">لا شيء ينتظر</span>{% endfor %}</div>
+    {% if p.s.alerts %}<ul class="popalerts">{% for lvl, text in p.s.alerts %}<li class="{{ lvl }}">{{ text }}</li>{% endfor %}</ul>{% endif %}
+    <p><a class="btn" href="{{ p.url }}">فتح صفحة الفرع</a></p>
+  </template>{% endfor %}
+</div>

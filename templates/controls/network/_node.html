@@ -1,4 +1,4 @@
 <details class="unit lvl-{{ n.u.level }}"{% if n.u.level != "office" %} open{% endif %}>
-<summary><span class="tag {% if n.u.is_closed %}bad{% elif n.u.level == 'center' %}ok{% else %}info{% endif %}">{{ n.u.get_level_display }}</span> <b>{{ n.u.name }}</b> <small class="mut">{{ n.u.area }} · <bdi>{{ n.u.code }}</bdi> · {{ n.u.people }} موظف{% if n.u.waiting %} · <span class="red">{{ n.u.waiting }} بانتظار المركز</span>{% endif %}{% if n.u.is_closed %} · مغلق{% endif %}</small></summary>
+<summary><span class="tag {% if n.u.is_closed %}bad{% elif n.u.level == 'center' %}ok{% else %}info{% endif %}">{{ n.u.get_level_display }}</span> <a href="{% url 'unit' n.u.pk %}"><b>{{ n.u.name }}</b></a> <small class="mut">{{ n.u.area }} · <bdi>{{ n.u.code }}</bdi> · {{ n.u.people }} موظف{% if n.u.waiting %} · <span class="red">{{ n.u.waiting }} بانتظار المركز</span>{% endif %}{% if n.u.is_closed %} · مغلق{% endif %}</small></summary>
 {% if n.kids %}<div class="kids">{% for k in n.kids %}{% include "controls/network/_node.html" with n=k %}{% endfor %}</div>{% endif %}
 </details>

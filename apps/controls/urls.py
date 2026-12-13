@@ -12,6 +12,7 @@ urlpatterns = [
     path("network/", n.structure, name="network"),
     path("network/board/", n.board, name="network_board"),
     path("network/permissions/", n.permissions, name="permissions"),
+    path("network/unit/<int:pk>/", n.unit, name="unit"),
     path("tasks/", n.my_tasks, name="my_tasks"),
     path("escalations/", n.escalations, name="escalations"),
     path("escalations/<int:pk>/", n.escalation, name="escalation"),

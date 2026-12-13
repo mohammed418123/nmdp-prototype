@@ -208,7 +208,7 @@ class CenterAndBranches(NetworkBase):
 class ExecutiveHome(NetworkBase):
     def test_director_home_shows_decisions_map_and_follow_up_only(self):
         html = self.login("dg").get("/home/").content.decode()
-        for text in ("يحتاج قرارك", 'class="ymap"', "مؤشرات الهيئة", "الفروع والمحافظات", "أرخبيل سقطرى"):
+        for text in ("يحتاج قرارك", 'class="pinmap"', "مؤشرات الهيئة", "متابعة الفروع", f"/controls/network/unit/{self.aden.pk}/"):
             self.assertIn(text, html)
         for text in ("شحنات لم يُبت فيها", "عينات ونتائج تنتظر", "معاينة النماذج", "مركز التحكم"):
             self.assertNotIn(text, html)
@@ -217,6 +217,26 @@ class ExecutiveHome(NetworkBase):
         head = self.login("head").get("/home/").content.decode()
         self.assertIn("ما ينتظرك الآن", head)
         self.assertNotIn("يحتاج قرارك", head)
+
+
+class UnitPage(NetworkBase):
+    def test_center_opens_any_branch_and_branch_only_its_own(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        e = net.raise_escalation(U("reception"), self.aden, "closure", "إغلاق مخزن", "تفاصيل")
+        Escalation.objects.filter(pk=e.pk).update(created=timezone.now() - timedelta(days=5))
+        dg = self.login("dg")
+        page = dg.get(f"/controls/network/unit/{self.aden.pk}/")
+        for text in ("موظف استقبال فرع عدن", "إغلاق مخزن", "مكتب ميناء عدن", "ينتظر أكثر من ثلاثة أيام"):
+            self.assertContains(page, text)
+        board = dg.get("/controls/network/board/").content.decode()
+        self.assertIn('class="pinmap"', board)
+        self.assertIn("ينتظر أكثر من ثلاثة أيام", board)
+        home = dg.get("/home/").content.decode()
+        self.assertIn("تنبيهات الفروع", home)
+        reception = self.login("reception")
+        self.assertEqual(reception.get(f"/controls/network/unit/{self.aden.pk}/").status_code, 200)
+        self.assertEqual(reception.get(f"/controls/network/unit/{self.sample.pk}/").status_code, 404)
 
 
 class Services(DemoData):

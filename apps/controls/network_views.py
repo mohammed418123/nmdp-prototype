@@ -98,7 +98,7 @@ def board(request):
             a[k] += row[k]
     tiles = governorate_tiles(areas)
     return render(request, "controls/network/board.html", {
-        "tiles": tiles, "rows": rows,
+        "tiles": tiles, "rows": rows, **follow_map(request.user),
         "kpi": {"units": units.count(), "closed": units.filter(is_closed=True).count(),
                 "pending": pending.count(), "permits": sum(r["permits"] for r in rows),
                 "unread": sum(r["unread"] for r in rows),
@@ -205,7 +205,7 @@ def escalations(request):
     if kind in Escalation.Kind.values:
         qs = qs.filter(kind=kind)
     if q:
-        qs = qs.filter(Q(number__icontains=q) | Q(subject__icontains=q) | Q(site__name__icontains=q))
+        qs = qs.filter(Q(number__icontains=q) | Q(subject__icontains=q) | Q(site__name__icontains=q) | Q(branch__name__icontains=q))
     post = net.posting(user)
     form = EscalationForm(request.POST or None, units=units,
                           initial={"branch": post.unit_id if post else None})
@@ -535,3 +535,53 @@ def permissions(request):
                                      "يرفع القرار الحساس للمركز ويؤكد استلام التعاميم", "يعمل بالتفويض الممنوح له من المركز"]),
                    ("المكتب أو المنفذ", ["بيانات وحدته فقط", "المهام الميدانية والمنافذ", "يتبع فرع محافظته"])],
     })
+
+
+# ---------- صفحة الوحدة: كل ما يخص الفرع في مكان واحد ----------
+
+@login_required
+def unit(request, pk):
+    from apps.compliance.models import Complaint, Seizure
+    from apps.core.models import Establishment
+    from apps.supply.models import InspectionVisit
+    from .models import BranchMessage, Posting
+    from . import geo
+    _member(request)
+    user = request.user
+    u = get_object_or_404(net.units_for(user).select_related("area", "parent"), pk=pk)
+    stats = geo.unit_stats([u])[u.pk]
+    area = u.area
+    staff = Posting.objects.filter(unit=u).select_related("user__profile").order_by("user__profile__full_name")
+    sites = Establishment.objects.filter(governorate=area)
+    today = timezone.localdate()
+    from .service import available
+    permits = available(user).filter(branch=u).select_related("source", "target").order_by("-pk")[:10]
+    done = Receipt.objects.filter(unit=u).values("circular_id")
+    return render(request, "controls/network/unit.html", {
+        "u": u, "s": stats, "staff": staff,
+        "children": u.children.select_related("area").order_by("name"),
+        "escalations": Escalation.objects.filter(branch=u).select_related("site")[:10],
+        "permits": permits,
+        "unread": net.circulars_for(Branch.objects.filter(pk=u.pk)).exclude(pk__in=done)[:10],
+        "sites": sites.order_by("license_expiry")[:15], "site_count": sites.count(),
+        "expired": sites.filter(license_expiry__lt=today).count(),
+        "visits": InspectionVisit.objects.filter(establishment__governorate=area, done_at=None)
+                  .select_related("establishment", "inspector__profile")[:10],
+        "complaints": Complaint.objects.filter(establishment__governorate=area, status__in=("received", "referred"))[:10],
+        "seizures": Seizure.objects.filter(establishment__governorate=area).select_related("establishment")[:5],
+        "letters": BranchMessage.objects.filter(Q(sender=u) | Q(recipient=u)).select_related("sender", "recipient")[:5],
+        "center": net.is_center(user), "decider": net.decider(user),
+        "pin": geo.pins([u], {u.pk: stats})[0],
+    })
+
+
+def follow_map(user):
+    """دبابيس الوحدات التي في نطاق الموظف مع ما ينتظر في كل منها، وتنبيهاتها مرتبة بالأخطر."""
+    from . import geo
+    units = list(net.units_for(user).select_related("area", "parent"))
+    stats = geo.unit_stats(units)
+    pins = geo.pins(units, stats)
+    rank = {"bad": 0, "warn": 1, "info": 2}
+    alerts = sorted(((lvl, p["u"], text, p["url"]) for p in pins for lvl, text in p["s"]["alerts"]),
+                    key=lambda a: (rank[a[0]], a[1].name))
+    return {"pins": pins, "outline": geo.outline_points(), "branch_alerts": alerts}

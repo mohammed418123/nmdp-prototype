@@ -304,3 +304,43 @@ label.chk{display:inline-flex;align-items:center;gap:4px;margin:4px 8px 4px 0;co
 .ea:hover{text-decoration:none}
 .waiting.quick a .wi{background:var(--g2);color:var(--g)}
 .side details.tech summary{cursor:pointer}
+
+/* ===== الخريطة التفاعلية للفروع ===== */
+.pinmap-box{--z:1;margin:8px 0 16px}
+.pinmap-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.pinmap-tools button{padding:2px 12px;font-size:18px;line-height:1.4}
+.pinmap-tools .legend{margin-inline-start:auto;font-size:12px;color:var(--mut)}
+.pinmap-tools .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 6px 0 2px;vertical-align:middle}
+.legend .calm,.pin.calm .dot{background:#4f7a2a}.legend .warm,.pin.warm .dot{background:#c98a1b}
+.legend .hot,.pin.hot .dot{background:var(--red)}.legend .closed,.pin.closed .dot{background:#8a8a8a}
+.pinmap-scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#eaf1f4;max-height:70vh;-webkit-overflow-scrolling:touch}
+.pinmap{position:relative;direction:ltr;width:calc(100% * var(--z));min-width:100%}
+.pinmap svg{position:absolute;inset:0;width:100%;height:100%}
+.pinmap .land{fill:#f6f1e2;stroke:#b9a67a;stroke-width:2;vector-effect:non-scaling-stroke}
+.pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;direction:rtl;color:var(--ink);z-index:2}
+.pin:hover,.pin.on{text-decoration:none;z-index:5}
+.pin .dot{position:relative;width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px #0004}
+.pin.lvl-center .dot{width:24px;height:24px;outline:3px solid var(--gold,#b8913b)}
+.pin.lvl-office .dot{width:12px;height:12px}
+.pin .dot .al{position:absolute;top:-8px;right:-8px;transform:rotate(45deg);width:14px;height:14px;border-radius:50%;background:var(--red);color:#fff;font-size:10px;font-style:normal;font-weight:700;line-height:14px;text-align:center}
+.pin .dot .al.warn{background:var(--amb)}.pin .dot .al.info{background:var(--g)}
+.pin .nm{font-size:11px;font-weight:700;background:#fffdf6e0;border-radius:6px;padding:0 4px;margin-top:3px;white-space:nowrap}
+.pin .badges{display:flex;gap:2px;margin-bottom:3px}
+.pin .bd,.popbadges .bd{display:inline-flex;align-items:center;gap:1px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:0 4px 0 2px;font-size:10px;line-height:16px;box-shadow:0 1px 3px #0002;white-space:nowrap}
+.pin .bd .ic{width:11px;height:11px;color:var(--amb)}.pin .bd b{color:var(--red)}
+.pin.on .dot{outline:3px solid var(--g)}
+.pinmap-box[data-z="1"] .pin .nm,.pinmap-box[data-z="1"] .pin.lvl-office .badges{display:none}
+.pinmap-box[data-z="1"] .pin .bd b{display:none}
+.pinmap-box[data-z="2"] .pin.lvl-office .nm{display:none}
+.pinpop{position:relative;margin-top:8px}
+.pinpop h3{margin:0 0 4px}.pinpop .pinclose{position:absolute;left:10px;top:10px;padding:0 8px}
+.popbadges{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.popbadges .bd{font-size:12px;line-height:22px;padding:0 8px 0 6px}
+.popbadges .bd .ic{width:14px;height:14px;color:var(--amb)}
+.popalerts{margin:6px 0;padding-right:18px}.popalerts li.bad{color:var(--red)}.popalerts li.warn{color:var(--amb)}
+/* صفحة الوحدة */
+.unit-head .tag{vertical-align:middle}
+.unit-kpi{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(130px,46%),1fr));margin-bottom:12px}
+.unit-kpi .kpi b{font-size:20px}
+.ba{display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:9px;background:#fff;border:1px solid var(--line);color:var(--ink);font-size:14px;margin-bottom:6px}
+.ba.bad{background:var(--red2);border-color:#e8c4bc}.ba.warn{background:var(--amb2);border-color:#eedcb0}
+.ba b{white-space:nowrap}.ba:hover{text-decoration:none}
