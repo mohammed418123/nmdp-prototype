@@ -262,6 +262,12 @@ class StopUnit(NetworkBase):
         self.assertEqual(self.aden.closed_by, U("dg"))
         self.assertTrue(AuditLog.objects.filter(action="إيقاف وحدة", object_id=str(self.aden.pk)).exists())
         self.assertContains(dg.get(url), "إعادة تشغيل الوحدة")
+        home = dg.get("/home/")
+        self.assertEqual(home["Cache-Control"], "no-store")
+        pins = home.content.decode().split('class="pinmap"')[1].split('class="pinpop')[0]
+        for unit in (self.aden, self.port):  # الفرع الموقوف ومكاتبه لا تظهر في الخريطة
+            self.assertNotIn(f"/controls/network/unit/{unit.pk}/", pins)
+        self.assertIn(f"/controls/network/unit/{self.sample.pk}/", pins)
         dg.post(url, dict(action="start", reason="اكتمل الكادر"))
         self.aden.refresh_from_db()
         self.assertFalse(self.aden.is_closed)

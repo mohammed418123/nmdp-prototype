@@ -70,3 +70,14 @@ class ApiPolicy(BasePermission):
             request.resolver_match.url_name.removeprefix("api_"),
             request.method,
         )
+
+
+class FreshPages(MiddlewareMixin):
+    """صفحات الموظفين لا تُحفظ في ذاكرة المتصفح؛ الرجوع يعرض الحالة الحالية (مثل فرع أُوقف للتو)."""
+
+    def process_response(self, request, response):
+        user = getattr(request, "user", None)
+        if (user is not None and user.is_authenticated and "Cache-Control" not in response
+                and response.get("Content-Type", "").startswith("text/html")):
+            response["Cache-Control"] = "no-store"
+        return response

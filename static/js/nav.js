@@ -8,6 +8,9 @@
     del: function (s, k) { try { window[s].removeItem(k); } catch (e) {} }
   };
 
+  // 0) الصفحة المسترجعة من ذاكرة المتصفح عند الرجوع تُعاد من الخادم حتى تظهر الحالة الحالية.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
+
   // 1) تذكر الفلاتر: القائمة التي فيها بحث أو تصفية تعود كما تركها المستخدم.
   if (location.search && document.querySelector("form[method=get],form:not([method])")) {
     var q = location.search.replace(/([?&])page=\d+&?/, "$1").replace(/[?&]$/, "");

@@ -598,7 +598,19 @@ def follow_map(user):
     """دبابيس الوحدات التي في نطاق الموظف مع ما ينتظر في كل منها، وتنبيهاتها مرتبة بالأخطر."""
     from . import geo
     # الوحدة الموقوفة (المغلقة إداريًا) لا تظهر في الخريطة ولا في تنبيهاتها؛ تبقى في جدول لوحة الفروع.
-    units = list(net.units_for(user).filter(is_closed=False).select_related("area", "parent"))
+    # ومكاتب الفرع الموقوف تختفي معه، فلا يبقى في مكانه أي دبوس.
+    parent = dict(Branch.objects.values_list("pk", "parent_id"))
+    closed = set(Branch.objects.filter(is_closed=True).values_list("pk", flat=True))
+
+    def stopped(pk):
+        seen = set()
+        while pk and pk not in seen:
+            if pk in closed:
+                return True
+            seen.add(pk)
+            pk = parent.get(pk)
+        return False
+    units = [u for u in net.units_for(user).select_related("area", "parent") if not stopped(u.pk)]
     stats = geo.unit_stats(units)
     pins = geo.pins(units, stats)
     rank = {"bad": 0, "warn": 1, "info": 2}
