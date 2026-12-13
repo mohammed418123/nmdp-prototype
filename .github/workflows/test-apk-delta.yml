@@ -1,0 +1,27 @@
+name: Test APK delta updater
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths:
+      - 'packaging/android/test_apk_delta.py'
+      - 'packaging/android/src/nmdp_app/apk_delta.py'
+      - 'packaging/android/src/nmdp_app/full_update.py'
+      - '.github/workflows/test-apk-delta.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python packaging/android/test_apk_delta.py -v
+      - run: |
+          python -m py_compile packaging/android/src/nmdp_app/app.py packaging/android/src/nmdp_app/full_update.py packaging/android/src/nmdp_app/apk_delta.py packaging/android/prepare_full_release.py
+          bash -n packaging/android/build_apk.sh
