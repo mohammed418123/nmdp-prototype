@@ -1,6 +1,10 @@
 {% if app_update %}<div class="upd" role="status" {% if app_update.kind == 'busy' or app_update.kind == 'pulling' %}data-busy{% endif %}>
 {% if app_update.kind == 'available' %}<p>تحديث متاح من الإصدار {{ app_build }} إلى {{ app_update.build }} • احفظ عملك قبل التفعيل</p>
 <form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تحديث الآن</button></form>
+{% elif app_update.kind == 'full_available' %}<p>تحديث كامل متاح • {{ app_update.build }} • سيُنزل الفروقات عند توفرها أو يستأنف تنزيل الحزمة عند الحاجة.</p>
+<form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تنزيل التحديث الكامل</button></form>
+{% elif app_update.kind == 'full_ready' or app_update.kind == 'full_permission' %}<p>{% if app_update.kind == 'full_permission' %}بعد السماح لهذا التطبيق بتثبيت التحديث من إعدادات أندرويد، اضغط تثبيت مرة أخرى.{% else %}تم التحقق من حزمة التحديث {{ app_update.build }}. احفظ عملك ثم ثبّت التحديث فوق النسخة الحالية.{% endif %}</p>
+<form method="post" action="{% url 'portal:app_action' 'install_full' %}">{% csrf_token %}<button>تثبيت التحديث</button></form>
 {% elif app_update.kind == 'small' %}<p>١٠٠٪ • تم التحقق من التحديث {{ app_update.build }}. احفظ أعمالك ثم أغلق التطبيق وافتحه لتفعيله.</p>
 <form method="post" action="{% url 'portal:app_action' 'restart' %}">{% csrf_token %}<button>إغلاق للتفعيل</button></form>
 {% elif app_update.kind == 'current' %}<p>تستخدم أحدث إصدار تجريبي • {{ app_update.build }} • لا يلزم تنزيل ملف APK</p>
