@@ -146,7 +146,7 @@ class CenterAndBranches(NetworkBase):
         self.assertNotIn("اللوحات والمؤشرات", branch)
         self.assertNotIn("صلاحيات الوحدات", branch)
         center = self.login("dg").get("/controls/tasks/").content.decode()
-        for label in ("إدارة الفروع", "طلبات الفروع للمركز", "صلاحيات الوحدات", "لوحة الفروع", "اللوحات والمؤشرات"):
+        for label in ("قيادة الهيئة", "طلبات الفروع للمركز", "صلاحيات الوحدات", "لوحة الفروع", "اللوحات والمؤشرات"):
             self.assertIn(label, center)
 
     def test_each_position_has_its_own_ordered_menu(self):
