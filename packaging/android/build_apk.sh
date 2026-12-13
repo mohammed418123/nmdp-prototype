@@ -63,6 +63,24 @@ briefcase create android --no-input
 LOCK_SRC=build/nmdp_app/android/gradle/app/src/main/java/org/nmdp/security
 mkdir -p "$LOCK_SRC"
 cp native/AppLock.java "$LOCK_SRC/AppLock.java"
+# Only share verified update files from the private update-cache directory.
+python3 - <<'PYPROVIDER'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+root = Path("build/nmdp_app/android/gradle/app/src/main")
+ns = "http://schemas.android.com/apk/res/android"
+ET.register_namespace("android", ns)
+a = lambda key: "{"+ns+"}"+key
+manifest = root / "AndroidManifest.xml"
+tree = ET.parse(manifest)
+app = tree.getroot().find("application")
+provider = ET.SubElement(app, "provider", {a("name"): "androidx.core.content.FileProvider", a("authorities"): "${applicationId}.updates", a("exported"): "false", a("grantUriPermissions"): "true"})
+ET.SubElement(provider, "meta-data", {a("name"): "android.support.FILE_PROVIDER_PATHS", a("resource"): "@xml/nmdp_update_paths"})
+tree.write(manifest, encoding="utf-8", xml_declaration=True)
+xml = root / "res/xml/nmdp_update_paths.xml"
+xml.parent.mkdir(parents=True, exist_ok=True)
+xml.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="verified_updates" path="nmdp-apk/" /></paths>')
+PYPROVIDER
 # نسخة إصدار (غير قابلة للتصحيح) بدل نسخة التطوير
 briefcase package android -p apk --no-input
 ls -la dist/
