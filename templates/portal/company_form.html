@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="small"><a href="{% if m %}{% url 'portal:company' m.pk %}{% else %}{% url 'portal:companies' %}{% endif %}">رجوع</a></p>
+<h1>{% if m %}تعديل بيانات {{ m.name }}{% else %}إضافة شركة مصنعة{% endif %}</h1>
+<form method="post" class="card">{% csrf_token %}{% include "control/_form.html" %}<p><button>احفظ</button></p></form>
+{% endblock %}

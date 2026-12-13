@@ -3,6 +3,7 @@ from django.urls import path
 
 from apps.compliance import views as c
 
+from . import companies as co
 from . import views as v
 
 app_name = "portal"
@@ -32,6 +33,10 @@ urlpatterns = [
     path("staff/lab/", v.lab, name="lab"),
     path("staff/sample/<int:pk>/", v.sample, name="sample"),
     path("staff/registry/", v.registry, name="registry"),
+    path("staff/companies/", co.companies, name="companies"),
+    path("staff/companies/new/", co.company_edit, name="company_new"),
+    path("staff/company/<int:pk>/", co.company, name="company"),
+    path("staff/company/<int:pk>/edit/", co.company_edit, name="company_edit"),
     path("staff/product/<int:pk>/", v.product, name="product"),
     path("staff/batch/<int:pk>/", v.batch, name="batch"),
     path("staff/recalls/", v.recalls, name="recalls"),

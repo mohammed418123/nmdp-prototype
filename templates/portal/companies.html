@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>الشركات وأصنافها</h1>
+<p class="sub">كل شركة مصنعة ووكيلها وعدد أصنافها. افتح الشركة لترى أصنافها كلها.</p>
+<form class="row card" method="get"><input name="q" value="{{ q }}" placeholder="ابحث باسم الشركة أو البلد أو الوكيل أو اسم صنف" style="flex:1"><button>ابحث</button>
+{% if can_add %}<a class="btn" href="{% url 'portal:company_new' %}">إضافة شركة</a>{% endif %}</form>
+<div class="tablewrap"><table><tr><th>الشركة</th><th>البلد</th><th>الوكيل</th><th>تسجيل الشركة</th><th>مواقع التصنيع</th><th>الأصناف</th><th>المسجل منها</th></tr>
+{% for r in rows %}<tr><td><a href="{% url 'portal:company' r.m.pk %}">{{ r.m.name }}</a></td><td>{{ r.m.country }}</td><td>{{ r.m.agent.name }}</td>
+<td>{% if r.tone %}<span class="tag {{ r.tone }}">{{ r.text }}</span>{% else %}<span class="mut">{{ r.text }}</span>{% endif %}</td>
+<td>{{ r.m.site_count }}</td><td><b>{{ r.m.items }}</b></td><td>{{ r.m.registered }}</td></tr>
+{% empty %}<tr><td colspan="7" class="mut">{% if q %}لا نتائج لهذا البحث.{% else %}لا شركات مسجلة بعد.{% endif %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

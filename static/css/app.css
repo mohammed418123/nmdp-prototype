@@ -374,3 +374,4 @@ label.chk{display:inline-flex;align-items:center;gap:4px;margin:4px 8px 4px 0;co
 .verdict.bad{border-color:var(--red);background:var(--red2)}
 .subnav a.on{font-weight:700;text-decoration:underline}
 button.danger{background:#b42318;color:#fff}
+.tablewrap{overflow-x:auto;max-width:100%}

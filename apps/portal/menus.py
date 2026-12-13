@@ -142,6 +142,7 @@ ITEMS = {
     "committee": ("لجنة التسجيل", "portal:committee", "team", ("committee", "committee_add"), None, ""),
     "registry": ("السجل الوطني", "portal:registry", "book",
                  ("registry", "product", "batch", "establishment", "statement", "appoint"), None, ""),
+    "companies": ("الشركات وأصنافها", "portal:companies", "org", ("companies", "company", "company_new", "company_edit"), None, ""),
     "pricing": ("التسعير", "portal:pricing", "price", ("pricing",), None, ""),
     "renewals": ("التجديد والإلغاء", "portal:renewals", "renew", ("renewals",), None, ""),
     "port": ("المنفذ", "portal:port", "ship", ("port", "shipment", "shipment_new"), _port, "شحنات لم يُبت فيها"),
@@ -197,7 +198,7 @@ NET = "@net"
 LEAD = [  # مدير الهيئة والمركز الرئيسي
     ("", ["home", "tasks"]),
     ("قيادة الهيئة", ["board", "dashboard", "escalations", "circulars"]),
-    ("التسجيل والتسعير", ["inbox", "committee", "registry", "pricing", "renewals"]),
+    ("التسجيل والتسعير", ["inbox", "committee", "registry", "companies", "pricing", "renewals"]),
     ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
     ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
     ("النقل بين المحافظات", ["transport", "branch_ops"]),
@@ -208,7 +209,7 @@ LAYOUTS = {
     "admin": LEAD,
     "head": [
         ("", ["home", "tasks"]),
-        ("التسجيل والتسعير", ["inbox", "committee", "registry", "renewals", "pricing"]),
+        ("التسجيل والتسعير", ["inbox", "committee", "registry", "companies", "renewals", "pricing"]),
         ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
         ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
         (NET, ["board", "escalations", "circulars", "transport", "branch_ops"]),
@@ -217,7 +218,7 @@ LAYOUTS = {
     "auditor": [
         ("", ["home"]),
         ("التدقيق والمؤشرات", ["audit", "dashboard", "board"]),
-        ("الاطلاع على المعاملات", ["inbox", "committee", "registry", "renewals", "pricing", "port", "lab", "recalls",
+        ("الاطلاع على المعاملات", ["inbox", "committee", "registry", "companies", "renewals", "pricing", "port", "lab", "recalls",
                                    "reports", "penalties", "seizures", "complaints", "transport"]),
         (NET, ["tasks", "escalations", "circulars", "network", "services"]),
     ],
@@ -225,44 +226,44 @@ LAYOUTS = {
         ("", ["home"]),
         ("الاستقبال", ["inbox", "complaints", "transport"]),
         (NET, ["tasks", "escalations", "circulars", "branch_ops"]),
-        ("مراجع", ["registry", "renewals", "pricing", "services"]),
+        ("مراجع", ["registry", "companies", "renewals", "pricing", "services"]),
     ],
     "reviewer": [
         ("", ["home"]),
         ("التقييم الفني", ["inbox", "committee", "pricing"]),
-        ("مراجع", ["registry", "reports", "services"]),
+        ("مراجع", ["registry", "companies", "reports", "services"]),
         (NET, ["tasks", "escalations", "circulars"]),
     ],
     "committee": [
         ("", ["home"]),
-        ("لجنة التسجيل", ["committee", "registry", "pricing"]),
+        ("لجنة التسجيل", ["committee", "registry", "companies", "pricing"]),
         (NET, ["tasks", "circulars", "services"]),
     ],
     "port": [
         ("", ["home"]),
         ("المنفذ", ["port", "lab", "recalls"]),
         (NET, ["tasks", "escalations", "circulars"]),
-        ("مراجع", ["registry", "services"]),
+        ("مراجع", ["registry", "companies", "services"]),
     ],
     "lab": [
         ("", ["home"]),
         ("المختبر", ["lab", "seizures", "recalls"]),
         (NET, ["tasks", "escalations", "circulars"]),
-        ("مراجع", ["registry", "services"]),
+        ("مراجع", ["registry", "companies", "services"]),
     ],
     "pv": [
         ("", ["home"]),
         ("اليقظة الدوائية", ["reports", "recalls", "lab"]),
         ("التقارير", ["dashboard"]),
         (NET, ["tasks", "escalations", "circulars"]),
-        ("مراجع", ["registry", "services"]),
+        ("مراجع", ["registry", "companies", "services"]),
     ],
     "finance": [
         ("", ["home"]),
         ("المالية", ["inbox", "penalties", "pricing"]),
         ("التقارير", ["dashboard"]),
         (NET, ["tasks", "escalations", "circulars"]),
-        ("مراجع", ["registry", "services"]),
+        ("مراجع", ["registry", "companies", "services"]),
     ],
 }
 # مدير فرع أو قيادي معيّن في فرع: أعمال الفرع أولًا، ثم ما يرفعه للمركز.
@@ -270,7 +271,7 @@ BRANCH_MANAGER = [
     ("", ["home", "tasks"]),
     ("أعمال الفرع", ["inbox", "complaints", "penalties", "seizures", "transport"]),
     (NET, ["escalations", "circulars", "branch_ops"]),
-    ("مراجع", ["registry", "recalls", "reports", "network", "services"]),
+    ("مراجع", ["registry", "companies", "recalls", "reports", "network", "services"]),
 ]
 # ما لا يظهر لموظف معيّن في فرع أو مكتب: شاشات المركز الرئيسي.
 CENTER_KEYS = {"committee", "pricing", "renewals", "dashboard", "audit", "board", "permissions"}
@@ -292,7 +293,7 @@ PUBLIC_TABS = [("تحقق", "portal:public", "", "search"), ("السحب", "port
 
 
 # أسماء قصيرة للشريط السفلي في الهاتف حتى لا ينكسر الاسم على سطرين
-TAB_SHORT = {"inbox": "المهام", "committee": "اللجنة", "registry": "السجل", "renewals": "التجديد",
+TAB_SHORT = {"companies": "الشركات", "inbox": "المهام", "committee": "اللجنة", "registry": "السجل", "renewals": "التجديد",
              "recalls": "السحب", "reports": "اليقظة", "penalties": "المخالفات", "seizures": "الضبط",
              "complaints": "الشكاوى", "dashboard": "اللوحات", "audit": "التدقيق", "fac_home": "الرئيسية",
              "fac_new": "طلب جديد", "fac_move": "الحركة", "fac_stmt": "البيان", "check": "افحص عبوة", "verify": "تحقق"}
