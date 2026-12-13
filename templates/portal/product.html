@@ -5,7 +5,7 @@
 <div class="grid2">
 <div class="card"><h2 style="margin-top:0">البيانات</h2><table class="small">
 <tr><td class="mut">المادة الفعالة</td><td>{{ p.substance.name }} ({{ p.substance.get_control_display }})</td></tr>
-<tr><td class="mut">الصانع والموقع</td><td><a href="{% url 'portal:company' p.site.manufacturer.pk %}">{{ p.site.manufacturer.name }}</a> — {{ p.site.name }}، GMP {% if p.site.gmp_valid %}سارية{% else %}<span class="red">منتهية</span>{% endif %}</td></tr>
+<tr><td class="mut">الصانع والموقع</td><td><a href="{% url 'portal:factory' p.site.manufacturer.pk %}">{{ p.site.manufacturer.name }}</a> — {{ p.site.name }}، GMP {% if p.site.gmp_valid %}سارية{% else %}<span class="red">منتهية</span>{% endif %}</td></tr>
 <tr><td class="mut">الوكيل</td><td><a href="{% url 'portal:establishment' p.agent.pk %}">{{ p.agent.name }}</a></td></tr>
 <tr><td class="mut">الصلاحية والتخزين</td><td>{{ p.shelf_life_months }} شهرًا · {{ p.storage }}</td></tr>
 <tr><td class="mut">التجديد</td><td>{{ p.renewal_date|date:"Y/m/d"|default:"—" }}</td></tr></table>

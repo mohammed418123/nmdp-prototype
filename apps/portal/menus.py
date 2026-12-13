@@ -142,7 +142,7 @@ ITEMS = {
     "committee": ("لجنة التسجيل", "portal:committee", "team", ("committee", "committee_add"), None, ""),
     "registry": ("السجل الوطني", "portal:registry", "book",
                  ("registry", "product", "batch", "establishment", "statement", "appoint"), None, ""),
-    "companies": ("الشركات وأصنافها", "portal:companies", "org", ("companies", "company", "company_new", "company_edit"), None, ""),
+    "companies": ("الشركات ومصانعها", "portal:companies", "org", ("companies", "company", "factory", "factory_edit"), None, ""),
     "pricing": ("التسعير", "portal:pricing", "price", ("pricing",), None, ""),
     "renewals": ("التجديد والإلغاء", "portal:renewals", "renew", ("renewals",), None, ""),
     "port": ("المنفذ", "portal:port", "ship", ("port", "shipment", "shipment_new"), _port, "شحنات لم يُبت فيها"),

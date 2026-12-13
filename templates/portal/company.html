@@ -1,38 +1,30 @@
 {% extends "base.html" %}{% load humanize %}
 {% block content %}
-<p class="small"><a href="{% url 'portal:companies' %}">الشركات وأصنافها</a></p>
-<h1>{{ m.name }}</h1>
-<p class="sub">{{ m.country }} · الوكيل <a href="{% url 'portal:establishment' m.agent.pk %}">{{ m.agent.name }}</a> ·
-{% if tone %}<span class="tag {{ tone }}">{{ text }}</span>{% else %}<span class="mut">{{ text }}</span>{% endif %}
-{% if can_edit %} · <a href="{% url 'portal:company_edit' m.pk %}">تعديل بيانات الشركة</a>{% endif %}</p>
-
+<p class="small"><a href="{% url 'portal:companies' %}">الشركات ومصانعها</a></p>
+<h1>{{ e.name }}</h1>
+<p class="sub">{{ e.get_kind_display }} · {{ e.governorate }} · <a href="{% url 'portal:establishment' e.pk %}">ملف المنشأة</a></p>
 <div class="tiles">
-<a href="?"><small>كل الأصناف</small><b>{{ total }}</b></a>
-{% for v, lbl, n in statuses %}<a href="?status={{ v }}"{% if status == v %} style="border-color:var(--g)"{% endif %}><small>{{ lbl }}</small><b>{{ n }}</b></a>{% endfor %}
+<a href="#factories"><small>المصانع</small><b>{{ groups|length }}</b></a>
+<a href="#factories"><small>في الخارج</small><b>{{ abroad }}</b></a>
+<a href="#factories"><small>محلية</small><b>{{ local }}</b></a>
+<a href="#factories"><small>الأصناف</small><b>{{ total }}</b></a>
 </div>
-
-<h2>الأصناف</h2>
-<form class="row" method="get">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-<input name="q" value="{{ q }}" placeholder="ابحث في أصناف الشركة" style="flex:1"><button>ابحث</button></form>
-<div class="tablewrap"><table><tr><th>رقم التسجيل</th><th>الصنف</th><th>المادة الفعالة</th><th>الشكل والعبوة</th><th>الموقع</th><th>سعر المستهلك</th><th>الحالة</th></tr>
-{% for p in items %}<tr><td>{{ p.reg_no|default:"—" }}</td><td><a href="{% url 'portal:product' p.pk %}">{{ p }}</a></td><td>{{ p.substance.name }}</td>
-<td>{{ p.form }}، {{ p.pack }}</td><td>{{ p.site.name }}</td><td>{% with x=p.current_price %}{% if x %}{{ x.public_price|intcomma }}{% else %}—{% endif %}{% endwith %}</td>
-<td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td></tr>
-{% empty %}<tr><td colspan="7" class="mut">لا أصناف{% if status or q %} بهذا الشرط{% endif %}.</td></tr>{% endfor %}</table></div>
-
-{% if item_form %}
-<details class="card" id="add-item"{% if open_form and item_form.errors %} open{% endif %}><summary><b>إضافة صنف للشركة</b></summary>
-{% if not sites %}<p class="mut">أضف موقع تصنيع أولًا، فكل صنف يُسجَّل على موقع.</p>{% else %}
-<p class="small mut">يدخل الصنف «قيد التسجيل»، ويبقى اعتماده ورقم تسجيله عبر طلب التسجيل المعتاد.</p>
-<form method="post">{% csrf_token %}<input type="hidden" name="action" value="item">{% include "control/_form.html" with form=item_form %}<p><button>أضف الصنف</button></p></form>{% endif %}
-</details>{% endif %}
-
-<h2>مواقع التصنيع</h2>
-<table class="small"><tr><th>الموقع</th><th>المدينة</th><th>شهادة GMP</th><th>الأصناف</th></tr>
-{% for s in sites %}<tr><td>{{ s.name }}</td><td>{{ s.city }}</td><td><span class="tag {% if s.gmp_valid %}ok{% else %}bad{% endif %}">{% if s.gmp_valid %}سارية حتى{% else %}منتهية منذ{% endif %} {{ s.gmp_expiry|date:"Y/m/d" }}</span></td><td>{{ s.product_set.count }}</td></tr>
-{% empty %}<tr><td colspan="4" class="mut">لا مواقع تصنيع.</td></tr>{% endfor %}</table>
-{% if site_form %}
-<details class="card"{% if open_form and site_form.errors %} open{% endif %}><summary><b>إضافة موقع تصنيع</b></summary>
-<form method="post">{% csrf_token %}<input type="hidden" name="action" value="site">{% include "control/_form.html" with form=site_form %}<p><button>أضف الموقع</button></p></form>
+<form class="row" method="get"><input name="q" value="{{ q }}" placeholder="ابحث في أصناف الشركة" style="flex:1"><button>ابحث</button></form>
+<div id="factories"></div>
+{% for g in groups %}
+<div class="card">
+<h2 style="margin-top:0"><a href="{% url 'portal:factory' g.m.pk %}">{{ g.m.name }}</a> <span class="tag {% if g.abroad %}info{% else %}ok{% endif %}">{% if g.abroad %}مصنع في الخارج — {{ g.m.country }}{% else %}مصنع محلي{% endif %}</span></h2>
+<p class="small">{% if g.tone %}<span class="tag {{ g.tone }}">تسجيل المصنع {{ g.text }}</span>{% else %}<span class="mut">{{ g.text }}</span>{% endif %} · مواقع التصنيع {{ g.sites }}{% if g.m.agent_id != e.pk %} · <span class="mut">الوكيل {{ g.m.agent.name }}، والشركة تستورد منه</span>{% endif %}</p>
+<div class="tablewrap"><table class="small"><tr><th>رقم التسجيل</th><th>الصنف</th><th>المادة الفعالة</th><th>الشكل والعبوة</th><th>سعر المستهلك</th><th>الحالة</th></tr>
+{% for p in g.items %}<tr><td>{{ p.reg_no|default:"—" }}</td><td><a href="{% url 'portal:product' p.pk %}">{{ p }}</a></td><td>{{ p.substance.name }}</td><td>{{ p.form }}، {{ p.pack }}</td>
+<td>{% with x=p.current_price %}{% if x %}{{ x.public_price|intcomma }}{% else %}—{% endif %}{% endwith %}</td><td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td></tr>
+{% empty %}<tr><td colspan="6" class="mut">لا أصناف لهذا المصنع{% if q %} بهذا البحث{% endif %}.</td></tr>{% endfor %}</table></div>
+<p class="small"><a href="{% url 'portal:factory' g.m.pk %}">افتح المصنع{% if can_add %} لإضافة صنف أو موقع تصنيع{% endif %}</a></p>
+</div>
+{% empty %}<p class="mut">لا مصانع مسجلة لهذه الشركة{% if q %} بهذا البحث{% endif %}.</p>{% endfor %}
+{% if form %}
+<details class="card"{% if open_form %} open{% endif %}><summary><b>إضافة مصنع لهذه الشركة</b></summary>
+<p class="small mut">مصنع في الخارج تستورد منه الشركة أو تمثله، أو مصنع محلي. اكتب البلد «اليمن» للمصنع المحلي.</p>
+<form method="post">{% csrf_token %}{% include "control/_form.html" %}<p><button>أضف المصنع</button></p></form>
 </details>{% endif %}
 {% endblock %}

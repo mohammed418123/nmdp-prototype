@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="small"><a href="{% url 'portal:factory' m.pk %}">رجوع</a></p>
+<h1>تعديل بيانات {{ m.name }}</h1>
+<form method="post" class="card">{% csrf_token %}{% include "control/_form.html" %}<p><button>احفظ</button></p></form>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""الشركات المصنعة والأصناف التابعة لكل شركة: عرض وبحث وإضافة شركة وموقع تصنيع وصنف.
+"""الشركات المحلية ومصانعها (في الخارج أو الداخل) والأصناف التابعة لكل مصنع.
 
 الصنف الجديد يدخل السجل «قيد التسجيل»؛ اعتماده ورقم تسجيله يبقيان عبر مسار التسجيل المعتاد.
 """
@@ -29,7 +29,10 @@ class CompanyForm(forms.ModelForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.fields["agent"].queryset = Establishment.objects.order_by("name")
-        self.fields["agent"].help_text = "المنشأة المحلية الوكيلة لهذه الشركة"
+        self.fields["agent"].help_text = "الشركة المحلية الوكيلة أو المستوردة"
+        self.fields["name"].label = "اسم المصنع أو الشركة المصنعة"
+        self.fields["registered_on"].label = "تاريخ تسجيل المصنع لدى الهيئة"
+        self.fields["registration_expiry"].label = "انتهاء تسجيل المصنع"
 
     def clean(self):
         d = super().clean()
@@ -42,7 +45,7 @@ class CompanyForm(forms.ModelForm):
             if self.instance.pk:
                 same = same.exclude(pk=self.instance.pk)
             if same.exists():
-                self.add_error("name", "هذه الشركة مسجلة من قبل بنفس البلد.")
+                self.add_error("name", "هذا المصنع مسجل من قبل بنفس البلد.")
         return d
 
 
@@ -88,7 +91,7 @@ class ItemForm(forms.ModelForm):
         if name and strength and form and Product.objects.filter(
                 site__manufacturer=self.company, trade_name__iexact=name.strip(), strength__iexact=strength.strip(),
                 form__iexact=form.strip()).exists():
-            self.add_error("trade_name", "هذا الصنف بنفس التركيز والشكل موجود لدى الشركة.")
+            self.add_error("trade_name", "هذا الصنف بنفس التركيز والشكل موجود لدى المصنع.")
         return d
 
     def save(self, commit=True):
@@ -118,26 +121,75 @@ def _expiry(m):
     return "ok", f"ساري حتى {m.registration_expiry:%Y/%m/%d}"
 
 
+LOCAL_KINDS = ("agent", "importer", "manufacturer")
+HOME_COUNTRY = "اليمن"
+
+
+def _local_companies():
+    return Establishment.objects.filter(Q(kind__in=LOCAL_KINDS) | Q(principals__isnull=False)).distinct()
+
+
 @staff_only()
 def companies(request):
+    """الشركات المحلية (وكيل أو مستورد أو مصنع محلي)، ولكل منها مصانعها في الخارج أو الداخل وأصنافها."""
     q = request.GET.get("q", "").strip()
-    qs = Manufacturer.objects.select_related("agent").annotate(
-        items=Count("sites__product", distinct=True),
-        registered=Count("sites__product", filter=Q(sites__product__status=Product.Status.REGISTERED), distinct=True),
-        site_count=Count("sites", distinct=True)).order_by("name")
+    qs = _local_companies().select_related("governorate").annotate(
+        factories=Count("principals", distinct=True),
+        abroad=Count("principals", filter=~Q(principals__country=HOME_COUNTRY), distinct=True),
+        items=Count("products", distinct=True),
+        registered=Count("products", filter=Q(products__status=Product.Status.REGISTERED), distinct=True),
+    ).order_by("name")
     if q:
         nq = arabic_normalize(q)
-        ids = set(Product.objects.filter(search_text__contains=nq).values_list("site__manufacturer", flat=True))
-        qs = qs.filter(Q(name__icontains=q) | Q(country__icontains=q) | Q(agent__name__icontains=q) | Q(pk__in=ids))
-    rows = []
-    for m in qs:
-        tone, text = _expiry(m)
-        rows.append({"m": m, "tone": tone, "text": text})
-    return render(request, "portal/companies.html", {"rows": rows, "q": q, "can_add": _may(request, "create")})
+        by_item = set(Product.objects.filter(search_text__contains=nq).values_list("agent", flat=True))
+        by_factory = set(Manufacturer.objects.filter(Q(name__icontains=q) | Q(country__icontains=q)).values_list("agent", flat=True))
+        qs = qs.filter(Q(name__icontains=q) | Q(pk__in=by_item | by_factory))
+    return render(request, "portal/companies.html", {"rows": qs, "q": q})
 
 
 @staff_only()
 def company(request, pk):
+    """شركة محلية: مصانعها (خارجية أو محلية)، وتحت كل مصنع أصنافه التي تستوردها أو تمثلها الشركة."""
+    e = get_object_or_404(_local_companies().select_related("governorate"), pk=pk)
+    q = request.GET.get("q", "").strip()
+    items = Product.objects.filter(agent=e).select_related("substance", "site__manufacturer").prefetch_related("prices")
+    if q:
+        items = items.filter(search_text__contains=arabic_normalize(q))
+    by_factory = {}
+    for p in items.order_by("trade_name"):
+        by_factory.setdefault(p.site.manufacturer_id, []).append(p)
+    factories = list(Manufacturer.objects.filter(Q(agent=e) | Q(pk__in=by_factory.keys())).distinct().order_by("name"))
+    groups = []
+    for m in factories:
+        tone, text = _expiry(m)
+        groups.append({"m": m, "items": by_factory.get(m.pk, []), "tone": tone, "text": text,
+                       "abroad": m.country != HOME_COUNTRY, "sites": m.sites.count()})
+    if q:
+        groups = [g for g in groups if g["items"] or q in g["m"].name]
+    can_add = _may(request, "create")
+    form = None
+    if request.method == "POST":
+        if not can_add:
+            return HttpResponseForbidden("إضافة المصانع ليست من صلاحياتك.")
+        data = request.POST.copy()
+        data["agent"] = str(e.pk)  # المصنع يُضاف تحت هذه الشركة دائمًا
+        form = CompanyForm(data)
+        if form.is_valid():
+            m = form.save()
+            messages.success(request, f"أُضيف المصنع «{m.name}» إلى {e.name}. أضف موقع التصنيع ثم الأصناف.")
+            return redirect("portal:factory", m.pk)
+    if can_add and form is None:
+        form = CompanyForm(initial={"agent": e.pk, "country": ""})
+    if form is not None:
+        form.fields["agent"].widget = forms.HiddenInput()
+    return render(request, "portal/company.html", {
+        "e": e, "groups": groups, "q": q, "can_add": can_add, "form": form, "open_form": request.method == "POST",
+        "abroad": sum(1 for g in groups if g["abroad"]), "local": sum(1 for g in groups if not g["abroad"]),
+        "total": sum(len(g["items"]) for g in groups)})
+
+
+@staff_only()
+def factory(request, pk):
     m = get_object_or_404(Manufacturer.objects.select_related("agent"), pk=pk)
     items = Product.objects.filter(site__manufacturer=m).select_related("substance", "site").prefetch_related("prices")
     status = request.GET.get("status", "")
@@ -158,7 +210,7 @@ def company(request, pk):
                 s.manufacturer = m
                 s.save()
                 messages.success(request, f"أُضيف موقع التصنيع «{s.name}».")
-                return redirect("portal:company", m.pk)
+                return redirect("portal:factory", m.pk)
         else:
             item_form = ItemForm(m, request.POST)
             if not m.sites.exists():
@@ -166,10 +218,10 @@ def company(request, pk):
             elif item_form.is_valid():
                 p = item_form.save()
                 messages.success(request, f"أُضيف الصنف «{p}» قيد التسجيل.")
-                return redirect("portal:company", m.pk)
+                return redirect("portal:factory", m.pk)
     counts = dict(Product.objects.filter(site__manufacturer=m).values_list("status").annotate(n=Count("id")))
     tone, text = _expiry(m)
-    return render(request, "portal/company.html", {
+    return render(request, "portal/factory.html", {
         "m": m, "items": items.order_by("trade_name"), "sites": m.sites.order_by("name"), "tone": tone, "text": text,
         "statuses": [(v, lbl, counts.get(v, 0)) for v, lbl in Product.Status.choices], "status": status, "q": q,
         "total": sum(counts.values()), "can_add": can_add, "can_edit": can_edit,
@@ -180,13 +232,13 @@ def company(request, pk):
 
 
 @staff_only()
-def company_edit(request, pk=None):
-    m = get_object_or_404(Manufacturer, pk=pk) if pk else None
-    if not _may(request, "edit" if m else "create"):
-        return HttpResponseForbidden("تعديل بيانات الشركات ليس من صلاحياتك." if m else "إضافة الشركات ليست من صلاحياتك.")
+def factory_edit(request, pk):
+    m = get_object_or_404(Manufacturer, pk=pk)
+    if not _may(request, "edit"):
+        return HttpResponseForbidden("تعديل بيانات المصانع ليس من صلاحياتك.")
     form = CompanyForm(request.POST or None, instance=m)
     if request.method == "POST" and form.is_valid():
         m = form.save()
-        messages.success(request, f"حُفظت بيانات الشركة «{m.name}».")
-        return redirect("portal:company", m.pk)
-    return render(request, "portal/company_form.html", {"form": form, "m": m})
+        messages.success(request, f"حُفظت بيانات المصنع «{m.name}».")
+        return redirect("portal:factory", m.pk)
+    return render(request, "portal/factory_form.html", {"form": form, "m": m})

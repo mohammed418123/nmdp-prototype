@@ -23,7 +23,7 @@ _READ = ["view", "print", "export"]
 MODULES = [
     ("inbox", "الطلبات والمعاملات", "الطلبات والتسجيل", ("inbox", "staff_app"), _WORK + ["fees"]),
     ("committee", "لجنة التسجيل", "الطلبات والتسجيل", ("committee", "committee_add"), ["view", "create", "review", "approve", "reject", "sign", "print", "export"]),
-    ("registry", "السجل الوطني", "الطلبات والتسجيل", ("registry", "product", "batch", "establishment", "statement", "appoint", "companies", "company", "company_new", "company_edit"), ["view", "create", "edit", "approve", "cancel", "print", "export", "import", "confidential"]),
+    ("registry", "السجل الوطني", "الطلبات والتسجيل", ("registry", "product", "batch", "establishment", "statement", "appoint", "companies", "company", "factory", "factory_edit"), ["view", "create", "edit", "approve", "cancel", "print", "export", "import", "confidential"]),
     ("pricing", "التسعير", "الطلبات والتسجيل", ("pricing",), ["view", "create", "edit", "approve", "print", "export", "fees"]),
     ("renewals", "التجديد والإلغاء", "الطلبات والتسجيل", ("renewals",), ["view", "review", "approve", "cancel", "print", "export"]),
     ("port", "المنافذ والشحنات", "الاستيراد والجودة", ("port", "shipment", "shipment_new"), ["view", "create", "edit", "receive", "review", "approve", "reject", "print", "export"]),
