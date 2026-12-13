@@ -26,7 +26,7 @@ AREAS = {
         "reports dashboard audit statement facility_statement",
     ),
     "transport": ("النقل", "transport new_permit edit_permit permit permit_file"),
-    "branches": ("إدارة الفروع والمراسلات", "branch_operations network network_board escalations escalation circulars circular"),
+    "branches": ("إدارة الفروع والمراسلات", "branch_operations network network_board permissions escalations escalation circulars circular"),
 }
 INDEX = {name: k for k, (_, names) in AREAS.items() for name in names.split()}
 
@@ -54,6 +54,13 @@ class PortalPolicy(MiddlewareMixin):
             request.user, rm.url_name, request.method
         ):
             return HttpResponseForbidden("هذه العملية مقيّدة ضمن صلاحيات الحساب.")
+        if rm.namespace in ("portal", "") and center_only(request.user, rm.url_name):
+            return HttpResponseForbidden("هذه الشاشة من صلاحيات المركز الرئيسي. ارفع ما تحتاجه من شاشة التصعيد للمركز.")
+
+
+def center_only(user, name):
+    from .network import CENTER_ONLY, restricted
+    return name in CENTER_ONLY and restricted(user)
 
 
 class ApiPolicy(BasePermission):

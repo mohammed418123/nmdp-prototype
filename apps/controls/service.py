@@ -17,6 +17,9 @@ def grants(user):
     ):
         return Grant.objects.none()
     result = Grant.current().filter(user=user)
+    from .network import restricted, units_for
+    if restricted(user):  # موظف الفرع: تفويضاته داخل وحداته فقط مهما مُنح خارجها
+        result = result.filter(branch__in=units_for(user))
     if not training_admin(user):
         result = result.exclude(reference__in=[TRAINING_REF, OLD_TRAINING_REF])
     return result
@@ -56,6 +59,9 @@ def available(user):
         visible = visible.exclude(Q(state="مسودة") & ~Q(author=user) & ~Q(branch_id__in=scope))
     if company:
         return visible.filter(Q(kind=Permit.Kind.SALE, source=company) | Q(kind=Permit.Kind.RETURN, target=company))
+    from .network import posted_center
+    if posted_center(user):  # موظف المركز يرى تصاريح كل الفروع، والإجراء عليها بتفويض
+        return visible
     return visible.filter(branch_id__in=grants(user).values("branch_id"))
 
 

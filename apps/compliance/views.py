@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from apps.core.models import Establishment, Governorate, Violation
-from apps.portal.views import facility_only, rule_guard, staff_only
+from apps.portal.views import facility_only, rule_guard, scoped, staff_only
 from apps.registry.models import Product
 from apps.supply.models import Batch, InspectionVisit
 
@@ -25,7 +25,7 @@ def _role(request):
 @staff_only()
 def penalties(request):
     if request.method == "POST":
-        v = get_object_or_404(Violation, pk=request.POST.get("violation"))
+        v = get_object_or_404(scoped(request.user, Violation.objects.all()), pk=request.POST.get("violation"))
         fixed = request.POST.get("action") == "fixed"
         rule_guard(request, comp.follow_up, v, request.user, fixed,
                    ok="أُغلقت المخالفة دون غرامة." if fixed else "صدرت الغرامة بعد انتهاء المهلة.")
@@ -33,20 +33,20 @@ def penalties(request):
     rules = PenaltyRule.objects.all()
     return render(request, "portal/penalties.html", {
         "groups": [(label, rules.filter(regulation=code)) for code, label in PenaltyRule._meta.get_field("regulation").choices],
-        "pending": Violation.objects.filter(is_open=True).exclude(fix_by=None).select_related("establishment", "rule"),
+        "pending": scoped(request.user, Violation.objects.filter(is_open=True).exclude(fix_by=None)).select_related("establishment", "rule"),
         "unconfirmed": rules.filter(amount_confirmed=False).count(), "today": timezone.localdate()})
 
 
 @staff_only()
 def seizures(request):
     return render(request, "portal/seizures.html", {
-        "seizures": Seizure.objects.select_related("establishment", "rule").prefetch_related("lines__batch__product"),
-        "destructions": Destruction.objects.select_related("establishment", "seizure")})
+        "seizures": scoped(request.user, Seizure.objects.select_related("establishment", "rule").prefetch_related("lines__batch__product")),
+        "destructions": scoped(request.user, Destruction.objects.select_related("establishment", "seizure"))})
 
 
 @staff_only()
 def seizure(request, pk):
-    s = get_object_or_404(Seizure, pk=pk)
+    s = get_object_or_404(scoped(request.user, Seizure.objects.all()), pk=pk)
     if request.method == "POST":
         a, f = request.POST.get("action"), request.POST
         if a == "settle":
@@ -64,7 +64,7 @@ def seizure(request, pk):
 
 @staff_only()
 def destruction(request, pk):
-    d = get_object_or_404(Destruction, pk=pk)
+    d = get_object_or_404(scoped(request.user, Destruction.objects.all()), pk=pk)
     if request.method == "POST":
         f = request.POST
         rule_guard(request, comp.execute_destruction, d, request.user, f.get("prosecution", ""), f.get("env", ""),
@@ -84,15 +84,16 @@ def complaints(request):
             rule_guard(request, comp.receive_complaint, request.user, f.get("kind"), f.get("name", ""), f.get("phone", ""),
                        f.get("address", ""), f.get("subject", ""), f.get("details", ""), est, vio, ok="استُلمت وأُحيلت للإدارة المختصة.")
         else:
-            c = get_object_or_404(Complaint, pk=f.get("complaint"))
+            c = get_object_or_404(_complaints(request.user), pk=f.get("complaint"))
             if a == "refer":
                 rule_guard(request, comp.refer_complaint, c, request.user, f.get("note", ""), ok="رُفعت لرئيس الهيئة.")
             elif a in ("accept", "reject"):
                 rule_guard(request, comp.decide_complaint, c, request.user, a == "accept", f.get("reason", ""), ok="صدر القرار.")
         return redirect("portal:complaints")
     return render(request, "portal/complaints.html", {
-        "items": Complaint.objects.select_related("establishment", "violation", "decided_by__profile"),
-        "ests": Establishment.objects.all(), "violations": Violation.objects.select_related("establishment").order_by("-created_at")[:50],
+        "items": _complaints(request.user).select_related("establishment", "violation", "decided_by__profile"),
+        "ests": scoped(request.user, Establishment.objects.all(), "governorate"),
+        "violations": scoped(request.user, Violation.objects.select_related("establishment")).order_by("-created_at")[:50],
         "kinds": Complaint.Kind.choices, "days": settings.NMDP["COMPLAINT_DECISION_DAYS"]})
 
 
@@ -175,3 +176,12 @@ def seize(request, pk):
         return redirect("portal:seize", v.pk)
     return render(request, "portal/seize.html", {"v": v, "rules": PenaltyRule.objects.all(),
                                                  "max_closure": settings.NMDP["MAX_CLOSURE_DAYS"]})
+
+
+def _complaints(user):
+    """شكاوى منشآت محافظات الفرع، والشكاوى العامة التي لا تخص منشأة تبقى للجميع."""
+    from django.db.models import Q
+    from apps.controls.network import areas_for
+    areas = areas_for(user)
+    qs = Complaint.objects.all()
+    return qs if areas is None else qs.filter(Q(establishment__isnull=True) | Q(establishment__governorate__in=areas))

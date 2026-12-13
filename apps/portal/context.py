@@ -15,7 +15,7 @@ def portal_context(request):
     from apps.controls.service import grants, applicant_company
     ctx["office"] = Office.objects.filter(pk=1).first() or Office()
     from apps.controls.policy import denied
-    ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)))
+    ctx["can_transport"] = not denied(request.user,"transport","GET") and (request.user.is_superuser or grants(request.user).exists() or bool(applicant_company(request.user)) or _posted_center(request.user))
     ctx["back_url"] = _back(request, ctx)
     ctx["in_network"] = _in_network(request.user)
     ctx["can_branch_operations"] = not denied(request.user, "branch_operations", "GET") and (request.user.is_superuser or grants(request.user).exists())
@@ -60,3 +60,8 @@ def _back(request, ctx):
 def _in_network(user):
     from apps.controls import network
     return network.is_member(user)
+
+
+def _posted_center(user):
+    from apps.controls.network import posted_center
+    return posted_center(user)

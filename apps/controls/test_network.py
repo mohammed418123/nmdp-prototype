@@ -8,7 +8,7 @@ from . import network as net
 from .models import Branch, Circular, Escalation, Posting, Receipt
 
 
-class Network(DemoData):
+class NetworkBase(DemoData):
     def setUp(self):
         net.configure_network()
         self.center = Branch.objects.get(level="center")
@@ -21,6 +21,8 @@ class Network(DemoData):
         c.force_login(U(name))
         return c
 
+
+class Network(NetworkBase):
     def test_structure_is_built_once_and_scopes_follow_it(self):
         net.configure_network()
         self.assertEqual(Branch.objects.filter(level="center").count(), 1)
@@ -124,6 +126,58 @@ class Network(DemoData):
         self.assertIn("data-back", reception.get("/controls/escalations/").content.decode())
         self.assertRedirects(self.login("noor").get("/controls/tasks/"), "/facility/", fetch_redirect_response=False)
         self.assertNotIn("التصعيد للمركز", self.login("c1").get("/home/").content.decode())
+
+
+class CenterAndBranches(NetworkBase):
+    """المركز له كل الصلاحيات، والفرع يتبعه ويعمل في حدود وحداته وما يمنحه المركز."""
+
+    def test_center_screens_are_closed_to_branch_staff(self):
+        reception, dg = self.login("reception"), self.login("dg")
+        for url in ("/staff/dashboard/", "/staff/audit/", "/controls/network/permissions/", "/controls/network/board/"):
+            with self.subTest(url=url):
+                self.assertEqual(reception.get(url).status_code, 403)
+        self.assertEqual(dg.get("/staff/dashboard/").status_code, 200)
+        self.assertEqual(dg.get("/controls/network/permissions/").status_code, 200)
+
+    def test_menus_follow_the_hierarchy(self):
+        branch = self.login("reception").get("/controls/tasks/").content.decode()
+        self.assertIn("التواصل مع المركز", branch)
+        self.assertIn("الرفع إلى المركز", branch)
+        self.assertNotIn("اللوحات والمؤشرات", branch)
+        self.assertNotIn("صلاحيات الوحدات", branch)
+        center = self.login("dg").get("/controls/tasks/").content.decode()
+        for label in ("إدارة الفروع", "طلبات الفروع للمركز", "صلاحيات الوحدات", "لوحة الفروع", "اللوحات والمؤشرات"):
+            self.assertIn(label, center)
+
+    def test_branch_sees_only_its_governorate(self):
+        from apps.core.models import Establishment
+        outside = Establishment.objects.exclude(governorate=self.aden.area).first()
+        self.assertEqual(self.login("reception").get(f"/staff/establishment/{outside.pk}/").status_code, 404)
+        self.assertEqual(self.login("dg").get(f"/staff/establishment/{outside.pk}/").status_code, 200)
+        from .service import grants
+        self.assertFalse(grants(U("reception")).filter(branch=self.sample).exists())
+
+    def test_center_assigns_staff_and_grants_within_their_unit(self):
+        from .service import grants
+        dg = self.login("dg")
+        base = dict(action="grant", **{"g-user": U("reception").pk, "g-start": "2026-01-01", "g-end": "2099-01-01",
+                                       "g-reference": "قرار تفويض 5", "g-create": "on"})
+        r = dg.post("/controls/network/permissions/", {**base, "g-unit": self.sample.pk})
+        self.assertContains(r, "خارج جهة عمل الموظف")
+        dg.post("/controls/network/permissions/", {**base, "g-unit": self.aden.pk})
+        self.assertTrue(grants(U("reception")).filter(branch=self.aden, create=True).exists())
+        r = dg.post("/controls/network/permissions/", {"action": "posting", "p-user": U("reception").pk,
+                                                        "p-unit": self.aden.pk, "p-scope": "national",
+                                                        "p-reference": "قرار"})
+        self.assertContains(r, "النطاق الوطني لموظفي المركز الرئيسي فقط")
+        self.assertEqual(self.login("head").post("/controls/network/permissions/", {**base, "g-unit": self.aden.pk}).status_code, 403)
+
+    def test_only_center_leadership_decides(self):
+        e = net.raise_escalation(U("reception"), self.aden, "destruction", "إتلاف كمية منتهية", "تفاصيل")
+        self.assertEqual(self.login("lab1").post(f"/controls/escalations/{e.pk}/", dict(action="approve", note="x")).status_code, 403)
+        self.login("head").post(f"/controls/escalations/{e.pk}/", dict(action="approve", note="يعتمد"))
+        e.refresh_from_db()
+        self.assertEqual(e.state, "approved")
 
 
 class Services(DemoData):

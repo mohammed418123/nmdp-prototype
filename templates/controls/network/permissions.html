@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}صلاحيات الوحدات{% endblock %}
+{% block content %}
+<div class="hello"><div><h1>صلاحيات المركز والفروع</h1><p class="sub">المركز الرئيسي له الصلاحيات الكاملة، والفروع والمكاتب تتبعه وتعمل في حدود ما يمنحه لها.</p></div></div>
+<div class="grid">{% for title, items in levels %}<section class="card"><h3>{{ title }}</h3><ul class="small">{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></section>{% endfor %}</div>
+{% if can_edit %}
+<div class="grid2">
+<details class="card"{% if post_form.errors %} open{% endif %}><summary><b>تعيين موظف في وحدة أو نقله</b></summary>
+<form method="post">{% csrf_token %}{{ post_form.as_p }}<button name="action" value="posting">حفظ التعيين</button></form></details>
+<details class="card"{% if grant_form.errors %} open{% endif %}><summary><b>منح تفويض تصاريح النقل</b></summary>
+<form method="post">{% csrf_token %}{{ grant_form.non_field_errors }}
+<div class="grid"><div>{{ grant_form.user.label_tag }}{{ grant_form.user }}{{ grant_form.user.errors }}</div><div>{{ grant_form.unit.label_tag }}{{ grant_form.unit }}{{ grant_form.unit.errors }}</div>
+<div>{{ grant_form.start.label_tag }}{{ grant_form.start }}</div><div>{{ grant_form.end.label_tag }}{{ grant_form.end }}{{ grant_form.end.errors }}</div></div>
+{{ grant_form.reference.label_tag }}{{ grant_form.reference }}
+<p class="row">{% for key, label in rights %}{% for f in grant_form %}{% if f.name == key %}<label class="chk">{{ f }} {{ label }}</label>{% endif %}{% endfor %}{% endfor %}</p>
+<button name="action" value="grant">منح التفويض</button></form></details>
+</div>
+{% if unposted %}<p class="msg error">موظفون لم يُعيَّنوا في وحدة بعد: {% for u in unposted %}{{ u.profile.full_name|default:u.username }}{% if not forloop.last %}، {% endif %}{% endfor %}. يعاملهم النظام بصلاحيات أدوارهم حتى يُعيَّنوا.</p>{% endif %}
+{% endif %}
+<form class="card row filters noprint" method="get"><div><label>بحث</label><input type="search" name="q" value="{{ q }}" placeholder="الوحدة أو المحافظة أو الرمز"></div><div><button>بحث</button> <a href="{% url 'permissions' %}">مسح</a></div></form>
+{% for r in rows %}<details class="card unitperm"{% if r.u.level == "center" %} open{% endif %}>
+<summary><span class="tag {% if r.u.level == 'center' %}ok{% else %}info{% endif %}">{{ r.u.get_level_display }}</span> <b>{{ r.u.name }}</b> <small class="mut">{{ r.u.area }}{% if r.u.parent %} · يتبع {{ r.u.parent }}{% endif %} · {{ r.staff|length }} موظف · {{ r.grants|length }} تفويض</small></summary>
+<h3>الموظفون</h3>
+<table><thead><tr><th>الموظف</th><th>الدور</th><th>المسمى</th><th>نطاق البيانات</th><th>مرجع التعيين</th></tr></thead><tbody>
+{% for p in r.staff %}<tr><td>{{ p.user.profile.full_name|default:p.user.username }}</td><td>{{ p.user.profile.get_role_display }}</td><td>{{ p.title|default:"—" }}</td><td>{{ p.get_scope_display }}</td><td>{{ p.reference }}</td></tr>{% empty %}<tr><td colspan="5">لا موظفين معيّنين.</td></tr>{% endfor %}
+</tbody></table>
+<h3>تفويضات تصاريح النقل السارية</h3>
+<table><thead><tr><th>الموظف</th><th>الصلاحيات</th><th>المدة</th><th>المرجع</th>{% if can_edit %}<th></th>{% endif %}</tr></thead><tbody>
+{% for g in r.grants %}<tr><td>{{ g.user.profile.full_name|default:g.user.username }}</td><td>{% if g.create %}تقديم {% endif %}{% if g.review %}مراجعة {% endif %}{% if g.approve %}إصدار {% endif %}{% if g.revoke %}إلغاء {% endif %}{% if g.dispatch %}تنفيذ {% endif %}{% if g.export %}تنزيل{% endif %}</td><td><time datetime="{{ g.start|date:'Y-m-d' }}">{{ g.start|date:"Y/m/d" }}</time> ← <time datetime="{{ g.end|date:'Y-m-d' }}">{{ g.end|date:"Y/m/d" }}</time></td><td>{{ g.reference }}</td>{% if can_edit %}<td><form method="post">{% csrf_token %}<input type="hidden" name="grant" value="{{ g.pk }}"><button class="r" name="action" value="stop">إيقاف</button></form></td>{% endif %}</tr>{% empty %}<tr><td colspan="5">لا تفويضات سارية.</td></tr>{% endfor %}
+</tbody></table>
+</details>{% endfor %}
+{% endblock %}

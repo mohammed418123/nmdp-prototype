@@ -40,6 +40,8 @@ ICONS = {
     "up": "M12 20V5M6 11l6-6 6 6",
     "bell": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
     "list": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+    "mail": "M3 6h18v12H3zM3 7l9 6 9-6",
+    "key": "M14 10a4 4 0 1 0-3.5 4L9 16H7v2H5v2H3v-3l7.5-7.5M15.5 7.5h.01",
 }
 
 
@@ -100,7 +102,7 @@ def _my_tasks(user, role):
     from apps.controls.models import Escalation
     from apps.controls import network
     n = Escalation.objects.filter(author=user, state="returned").count()
-    if network.is_center(user):
+    if network.decider(user):
         n += Escalation.objects.filter(state="pending").exclude(author=user).count()
     return n
 
@@ -168,6 +170,9 @@ ITEMS = {
     "escalations": ("التصعيد للمركز", "escalations", "up", ("escalations", "escalation"), None, ""),
     "circulars": ("التعاميم", "circulars", "bell", ("circulars", "circular"), _unread, "تعاميم لم تؤكد وحدتك استلامها"),
     "services": ("دليل الخدمات", "services", "list", ("services", "service"), None, ""),
+    "permissions": ("صلاحيات الوحدات", "permissions", "key", ("permissions",), None, ""),
+    "transport": ("تصاريح النقل", "transport", "truck", ("transport", "new_permit", "edit_permit", "permit"), None, ""),
+    "branch_ops": ("المراسلات بين الفروع", "branch_operations", "mail", ("branch_operations",), None, ""),
     # عام
     "verify": ("تحقق من دواء", "portal:public", "search", ("public",), None, ""),
 }
@@ -177,12 +182,15 @@ STAFF_GROUPS = [
     ("الطلبات والتسجيل", ["inbox", "committee", "registry", "pricing", "renewals"]),
     ("الاستيراد والجودة", ["port", "lab", "recalls", "reports"]),
     ("الرقابة والإنفاذ", ["penalties", "seizures", "complaints"]),
+    ("النقل والفروع", ["transport", "branch_ops"]),
+    ("المركز والفروع", ["tasks", "board", "escalations", "circulars", "network", "permissions", "services"]),
     ("التقارير والإدارة", ["dashboard", "audit"]),
-    ("المركز والفروع", ["tasks", "board", "escalations", "circulars", "network", "services"]),
 ]
-# شاشات الهيكل تأتي آخر قائمة كل دور، ولوحة الفروع لقيادة المركز فقط.
-NETWORK_ITEMS = ["tasks", "escalations", "circulars", "network", "services"]
+# شاشات الهيكل تأتي آخر قائمة كل دور. لوحة الفروع وصلاحيات الوحدات لقيادة المركز فقط.
+NETWORK_ITEMS = ["tasks", "transport", "branch_ops", "escalations", "circulars", "network", "services"]
 LEADERS = {"dg", "head", "admin", "auditor"}
+# ما لا يظهر لموظف معيّن في فرع أو مكتب: شاشات المركز الرئيسي.
+CENTER_KEYS = {"committee", "pricing", "renewals", "dashboard", "audit", "board", "permissions"}
 
 # ما يظهر لكل دور، بترتيب الأهمية. أول أربع شاشات منها تذهب للشريط السفلي في الهاتف.
 ROLE_ITEMS = {
@@ -249,8 +257,11 @@ def build(request):
         groups, tabs = INSPECTOR_GROUPS, INSPECTOR_TABS
     else:
         allowed = ROLE_ITEMS.get(role, ROLE_ITEMS["admin"])
-        allowed = allowed + [k for k in (["tasks", "board"] if role in LEADERS else ["tasks"]) + NETWORK_ITEMS[1:]
-                             if k not in allowed]
+        extra = NETWORK_ITEMS + (["board", "permissions"] if role in LEADERS else [])
+        allowed = allowed + [k for k in extra if k not in allowed]
+        from apps.controls.network import restricted
+        if restricted(u):  # الفرع يتبع المركز: شاشات المركز ليست في قائمته
+            allowed = [k for k in allowed if k not in CENTER_KEYS]
         groups = [(g, [k for k in keys if k == "home" or k in allowed]) for g, keys in STAFF_GROUPS]
         groups = [(g, ks) for g, ks in groups if ks]
         # الشاشات مرتبة داخل كل مجموعة بترتيب أهميتها لهذا الدور
@@ -272,12 +283,24 @@ def build(request):
     from apps.controls.policy import denied
     from django.urls import resolve
     from apps.controls import network as structure
-    member, center = structure.is_member(u), structure.is_center(u)
+    member, center, branch = structure.is_member(u), structure.is_center(u), structure.restricted(u)
+    gate = {}
+
+    def opens(key):
+        if key not in gate:
+            from apps.controls.service import grants
+            has = grants(u).exists()
+            gate["transport"] = u.is_superuser or has or structure.posted_center(u)
+            gate["branch_ops"] = u.is_superuser or has
+        return gate[key]
 
     def visible(it):
-        if it["key"] in ("escalations", "circulars", "network") and not member:
+        k = it["key"]
+        if k in ("escalations", "circulars", "network") and not member:
             return False
-        if it["key"] == "board" and not center:
+        if k in ("board", "permissions") and not center:
+            return False
+        if k in ("transport", "branch_ops") and not opens(k):
             return False
         return not denied(u,resolve(it["url"].split("#")[0]).url_name,"GET")
     for group in built:
@@ -285,6 +308,15 @@ def build(request):
     built=[g for g in built if g["items"]]
     tab_items=[it for it in tab_items if visible(it)] or [_item("home",u,role,current)]
     seen={k:v for k,v in seen.items() if visible(v)}
+    # الأسماء تتبع موقع الموظف: المركز يستقبل طلبات الفروع، والفرع يرفع إلى المركز.
+    for group in built:
+        if group["label"] == "المركز والفروع":
+            group["label"] = "إدارة الفروع" if center else "التواصل مع المركز"
+        for it in group["items"]:
+            if it["key"] == "escalations":
+                it["label"] = "طلبات الفروع للمركز" if center else "الرفع إلى المركز"
+    if crumb and crumb["group"] == "المركز والفروع":
+        crumb["group"] = "إدارة الفروع" if center else "التواصل مع المركز"
     for t in tab_items:
         t["label"] = TAB_SHORT.get(t["key"], t["label"])
     return {"nav_groups": built, "nav_tabs": tab_items, "crumb": crumb, "nav_home": tab_items[0]["url"],

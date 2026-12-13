@@ -1,7 +1,6 @@
-{% if can_transport or can_branch_operations or user.is_superuser %}
+{% if can_transport and me.is_facility_role or user.is_superuser %}
 <nav class="modules" aria-label="خدمات الهيئة">
-{% if can_transport %}<a href="/controls/"><i>{% include "controls/ui_icon.html" with name="transport" %}</i>تصاريح النقل</a>{% endif %}
-{% if can_branch_operations %}<a href="{% url 'branch_operations' %}"><i>{% include "controls/ui_icon.html" with name="branch" %}</i>الفروع والمراسلات</a>{% endif %}
+{% if can_transport and me.is_facility_role %}<a href="/controls/"><i>{% include "controls/ui_icon.html" with name="transport" %}</i>تصاريح النقل</a>{% endif %}
 {% if user.is_superuser %}
 <a href="{% url 'preview_forms' %}"><i>{% include "controls/ui_icon.html" with name="document" %}</i>معاينة النماذج</a>
 <a href="/controls/studio/"><i>{% include "controls/ui_icon.html" with name="control" %}</i>مركز التحكم</a>

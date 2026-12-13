@@ -57,6 +57,13 @@ def staff_only(*roles):
     return deco
 
 
+def scoped(user, qs, field="establishment__governorate"):
+    """موظف الفرع يرى بيانات محافظات وحداته فقط؛ المركز يرى الجميع."""
+    from apps.controls.network import areas_for
+    areas = areas_for(user)
+    return qs if areas is None else qs.filter(**{field + "__in": areas})
+
+
 def facility_only(view):
     @wraps(view)
     @login_required
@@ -305,7 +312,8 @@ def _steps(app):
 @staff_only()
 def inbox(request):
     p = request.user.profile
-    qs = Application.objects.exclude(status=Status.DRAFT).select_related("establishment", "assigned_to__profile", "product")
+    qs = scoped(request.user, Application.objects.exclude(status=Status.DRAFT).select_related(
+        "establishment", "assigned_to__profile", "product"))
     queues = {
         "reception": qs.filter(status=Status.COMPLETENESS),
         "reviewer": qs.filter(status=Status.UNDER_REVIEW, assigned_to=request.user),
@@ -325,7 +333,7 @@ def inbox(request):
 
 @staff_only()
 def staff_app(request, pk):
-    app = get_object_or_404(Application, pk=pk)
+    app = get_object_or_404(scoped(request.user, Application.objects.all()), pk=pk)
     u = request.user
     if request.method == "POST":
         a, f = request.POST.get("action"), request.POST
@@ -519,7 +527,7 @@ def recalls(request):
 
 @staff_only()
 def establishment(request, pk):
-    e = get_object_or_404(Establishment, pk=pk)
+    e = get_object_or_404(scoped(request.user, Establishment.objects.all(), "governorate"), pk=pk)
     return render(request, "portal/establishment.html", {
         "e": e, "apps": e.applications.all()[:20], "visits": e.visits.all(), "violations": e.violations.all(), "fines": e.fines.all(),
         "certs": e.certificates.all()[:10], "notices": e.recall_notices.select_related("recall")[:10],

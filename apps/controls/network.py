@@ -32,6 +32,12 @@ def is_center(user):
     return bool(p and (p.scope == Posting.Scope.NATIONAL or p.unit.level == Branch.Level.CENTER))
 
 
+def posted_center(user):
+    """موظف معيّن فعلًا في المركز أو بنطاق وطني (لا يشمل مسؤول النظام لمجرد كونه مسؤولًا)."""
+    p = posting(user) if getattr(user, "is_active", False) else None
+    return bool(p and (p.scope == Posting.Scope.NATIONAL or p.unit.level == Branch.Level.CENTER))
+
+
 def units_for(user):
     """الوحدات التي تقع ضمن نطاق بيانات الموظف."""
     if not getattr(user, "is_authenticated", False) or not user.is_active:
@@ -46,6 +52,43 @@ def units_for(user):
     if p.scope == Posting.Scope.AREA:
         return Branch.objects.filter(area=p.unit.area)
     return p.unit.descendants()
+
+
+# شاشات المركز الرئيسي: لا يفتحها موظف معيّن في فرع أو مكتب.
+CENTER_ONLY = {
+    "committee", "committee_add",   # لجنة التسجيل
+    "pricing",                      # التسعير
+    "renewals",                     # مراجعة التسجيلات وإلغاؤها
+    "dashboard", "audit",           # المؤشرات الوطنية وسجل التدقيق
+    "network_board", "permissions", # لوحة الفروع وصلاحيات الوحدات
+}
+
+
+DECIDERS = {"dg", "head", "admin"}
+
+
+def decider(user):
+    """صاحب قرار المركز: قيادة المركز (المدير التنفيذي، رئيس القسم، مسؤول النظام)."""
+    role = getattr(getattr(user, "profile", None), "role", "")
+    return is_center(user) and (user.is_superuser or role in DECIDERS)
+
+
+def restricted(user):
+    """موظف معيّن في فرع أو مكتب (ليس في المركز ولا بنطاق وطني): يرى بيانات وحداته فقط."""
+    return bool(getattr(user, "is_authenticated", False) and not user.is_superuser
+                and posting(user) and not is_center(user))
+
+
+def areas_for(user):
+    """معرّفات المحافظات التي يرى الموظف منشآتها، أو None لمن لا قيد عليه (المركز ومن لم يُعيَّن بعد)."""
+    if not restricted(user):
+        return None
+    return list(units_for(user).values_list("area_id", flat=True).distinct())
+
+
+def in_scope(user, governorate_id):
+    areas = areas_for(user)
+    return areas is None or governorate_id in areas
 
 
 def is_member(user):

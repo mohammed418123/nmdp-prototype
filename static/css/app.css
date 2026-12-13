@@ -282,3 +282,5 @@ a.task:hover{text-decoration:none;border-color:var(--g)}
 .hj{color:var(--mut);font-size:.85em}
 .draft-note{background:var(--amb2);color:var(--amb)}
 tr.pending td{background:#fffaf0}
+label.chk{display:inline-flex;align-items:center;gap:4px;margin:4px 8px 4px 0;color:var(--ink)}
+.unitperm summary{cursor:pointer}

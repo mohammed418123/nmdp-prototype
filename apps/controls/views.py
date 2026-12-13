@@ -168,7 +168,8 @@ Lines = forms.formset_factory(
 @login_required
 def home(request):
     g = grants(request.user)
-    if not g.exists() and not request.user.is_superuser and not applicant_company(request.user):
+    from .network import posted_center
+    if not g.exists() and not request.user.is_superuser and not applicant_company(request.user) and not posted_center(request.user):
         raise PermissionDenied
     from django.db.models import Q, Count
     from django.core.paginator import Paginator

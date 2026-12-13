@@ -136,7 +136,7 @@ def my_tasks(request):
             permits.append((p, acts))
     center = net.is_center(user)
     units = net.units_for(user)
-    if center:
+    if net.decider(user):
         decide = Escalation.objects.filter(state=Escalation.State.PENDING).exclude(author=user)
     else:
         decide = Escalation.objects.none()
@@ -213,14 +213,14 @@ def escalation(request, pk):
     center = net.is_center(user)
     qs = Escalation.objects.select_related("branch__parent", "site", "author__profile", "decided_by__profile")
     e = get_object_or_404(qs if center else qs.filter(branch__in=net.units_for(user)), pk=pk)
-    can_decide = center and e.state == Escalation.State.PENDING and e.author_id != user.pk
+    can_decide = net.decider(user) and e.state == Escalation.State.PENDING and e.author_id != user.pk
     can_resubmit = e.state == Escalation.State.RETURNED and e.author_id == user.pk
     if request.method == "POST":
         action, note = request.POST.get("action"), request.POST.get("note", "").strip()
         with transaction.atomic():
             e = Escalation.objects.select_for_update().get(pk=e.pk)
             if action in ("approve", "reject", "return"):
-                if not (center and e.state == Escalation.State.PENDING and e.author_id != user.pk):
+                if not (net.decider(user) and e.state == Escalation.State.PENDING and e.author_id != user.pk):
                     raise PermissionDenied
                 if not note or len(note) > 5000:
                     messages.error(request, "اكتب نص القرار أو سبب الإرجاع")
@@ -275,11 +275,11 @@ def circulars(request):
         qs = qs.filter(kind=kind)
     if q:
         qs = qs.filter(Q(number__icontains=q) | Q(title__icontains=q) | Q(source__icontains=q))
-    form = CircularForm(request.POST or None) if center else None
+    form = CircularForm(request.POST or None) if net.decider(user) else None
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "publish":
-            if not center:
+            if not net.decider(user):
                 raise PermissionDenied
             if form.is_valid():
                 d = form.cleaned_data
@@ -393,3 +393,126 @@ def service(request, code):
     else:
         start = reverse("portal:login") + "?next=" + reverse("portal:facility_apply", args=[code])
     return render(request, "controls/network/service.html", {"s": item, "start": start})
+
+
+# ---------- صلاحيات الوحدات (المركز يمنح، والفرع يعمل في حدود ما مُنح) ----------
+
+RIGHTS = [("create", "تقديم"), ("review", "مراجعة وإرجاع"), ("approve", "إصدار ورفض"), ("revoke", "إلغاء"),
+          ("dispatch", "مباشرة النقل وتأكيد الوصول"), ("export", "تنزيل وطباعة")]
+
+
+def _staff_users():
+    from django.contrib.auth.models import User
+    return (User.objects.filter(is_active=True, profile__establishment__isnull=True)
+            .select_related("profile").order_by("profile__full_name"))
+
+
+class PostingForm(forms.Form):
+    user = forms.ModelChoiceField(label="الموظف", queryset=None)
+    unit = forms.ModelChoiceField(label="جهة العمل", queryset=Branch.objects.order_by("level", "area__name", "name"))
+    scope = forms.ChoiceField(label="نطاق البيانات", choices=[])
+    title = forms.CharField(label="المسمى الوظيفي", max_length=120, required=False)
+    reference = forms.CharField(label="مرجع قرار التعيين", max_length=150)
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        from .models import Posting
+        self.fields["user"].queryset = _staff_users()
+        self.fields["scope"].choices = Posting.Scope.choices
+
+    def clean(self):
+        d = super().clean()
+        unit, scope = d.get("unit"), d.get("scope")
+        if unit and scope == "national" and unit.level != Branch.Level.CENTER:
+            self.add_error("scope", "النطاق الوطني لموظفي المركز الرئيسي فقط؛ الفرع يتبع المركز")
+        return d
+
+
+class GrantForm(forms.Form):
+    user = forms.ModelChoiceField(label="الموظف", queryset=None)
+    unit = forms.ModelChoiceField(label="الوحدة", queryset=Branch.objects.order_by("level", "area__name", "name"))
+    start = forms.DateField(label="من", widget=forms.DateInput(attrs={"type": "date"}))
+    end = forms.DateField(label="إلى", widget=forms.DateInput(attrs={"type": "date"}))
+    reference = forms.CharField(label="مرجع قرار التفويض", max_length=150)
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fields["user"].queryset = _staff_users()
+        for key, label in RIGHTS:
+            self.fields[key] = forms.BooleanField(label=label, required=False)
+
+    def clean(self):
+        d = super().clean()
+        user, unit = d.get("user"), d.get("unit")
+        if d.get("start") and d.get("end") and d["start"] > d["end"]:
+            self.add_error("end", "نهاية التفويض تسبق بدايته")
+        if not any(d.get(k) for k, _ in RIGHTS):
+            raise forms.ValidationError("اختر صلاحية واحدة على الأقل")
+        if user and unit and net.restricted(user) and not net.units_for(user).filter(pk=unit.pk).exists():
+            self.add_error("unit", "الوحدة خارج جهة عمل الموظف؛ موظف الفرع يُفوَّض في فرعه ومكاتبه فقط")
+        return d
+
+
+@login_required
+def permissions(request):
+    from .models import Grant, Posting
+    user = request.user
+    if not net.is_center(user):
+        raise PermissionDenied("صلاحيات الوحدات يديرها المركز الرئيسي.")
+    role = getattr(getattr(user, "profile", None), "role", "")
+    can_edit = user.is_superuser or role in ("dg", "admin")
+    post_form, grant_form = PostingForm(prefix="p"), GrantForm(prefix="g")
+    if request.method == "POST":
+        if not can_edit:
+            raise PermissionDenied
+        action = request.POST.get("action")
+        with transaction.atomic():
+            if action == "posting":
+                post_form = PostingForm(request.POST, prefix="p")
+                if post_form.is_valid():
+                    d = post_form.cleaned_data
+                    obj, made = Posting.objects.update_or_create(user=d["user"], defaults=dict(
+                        unit=d["unit"], scope=d["scope"], title=d["title"], reference=d["reference"]))
+                    audit(user, "تعيين موظف في وحدة" if made else "نقل موظف أو تعديل نطاقه", obj,
+                          f"{d['user']} ← {d['unit']} ({obj.get_scope_display()}) · {d['reference']}")
+                    messages.success(request, f"حُفظ تعيين {d['user']} في {d['unit']}")
+                    return redirect("permissions")
+            elif action == "grant":
+                grant_form = GrantForm(request.POST, prefix="g")
+                if grant_form.is_valid():
+                    d = grant_form.cleaned_data
+                    g = Grant.objects.create(user=d["user"], branch=d["unit"], start=d["start"], end=d["end"],
+                                             reference=d["reference"], **{k: d[k] for k, _ in RIGHTS})
+                    audit(user, "منح تفويض نقل لوحدة", g, f"{d['user']} · {d['unit']} · {d['reference']}")
+                    messages.success(request, "حُفظ التفويض")
+                    return redirect("permissions")
+            elif action == "stop":
+                g = get_object_or_404(Grant.objects.select_for_update(), pk=request.POST.get("grant"), active=True)
+                g.active = False
+                g.save(update_fields=["active"])
+                audit(user, "إيقاف تفويض نقل", g, f"{g.user} · {g.branch}")
+                messages.success(request, "أُوقف التفويض")
+                return redirect("permissions")
+            else:
+                raise PermissionDenied
+        messages.error(request, "راجع الحقول المظللة")
+    today = timezone.localdate()
+    units = Branch.objects.select_related("area", "parent").order_by("level", "area__name", "name")
+    postings = {}
+    for p in Posting.objects.select_related("user__profile", "unit"):
+        postings.setdefault(p.unit_id, []).append(p)
+    grants = {}
+    for g in Grant.objects.filter(active=True, end__gte=today).select_related("user__profile"):
+        grants.setdefault(g.branch_id, []).append(g)
+    unq = request.GET.get("q", "").strip()
+    rows = [{"u": u, "staff": postings.get(u.pk, []), "grants": grants.get(u.pk, [])} for u in units
+            if not unq or unq in u.name or unq in u.area.name or unq in u.code]
+    return render(request, "controls/network/permissions.html", {
+        "rows": rows, "q": unq, "can_edit": can_edit, "post_form": post_form, "grant_form": grant_form,
+        "rights": RIGHTS, "unposted": _staff_users().filter(posting__isnull=True),
+        "levels": [("المركز الرئيسي", ["كل الشاشات وكل بيانات الجمهورية", "يعتمد طلبات الفروع ويصدر التعاميم وقرارات السحب",
+                                       "التسجيل واللجان والتسعير والمؤشرات الوطنية وسجل التدقيق", "يعيّن الموظفين ويمنح التفويضات"]),
+                   ("فرع المحافظة", ["بيانات منشآت محافظته ومكاتبه فقط", "التراخيص والتفتيش والضبط والشكاوى وتصاريح النقل",
+                                     "يرفع القرار الحساس للمركز ويؤكد استلام التعاميم", "يعمل بالتفويض الممنوح له من المركز"]),
+                   ("المكتب أو المنفذ", ["بيانات وحدته فقط", "المهام الميدانية والمنافذ", "يتبع فرع محافظته"])],
+    })
