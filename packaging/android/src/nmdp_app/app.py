@@ -35,7 +35,7 @@ def write_data_files(target):
 
 
 LOADING = """<html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding-top:40%;color:#0b6e4f">
-<h2>منصة الدواء الوطنية</h2><p>جارٍ تجهيز النظام… قد يستغرق التشغيل الأول دقيقة.</p></body></html>"""
+<h2>منصة الدواء الوطنية • تجريبي</h2><p>جارٍ تجهيز النظام… قد يستغرق التشغيل الأول دقيقة.</p></body></html>"""
 
 
 def fit_screen(webview):
@@ -200,7 +200,8 @@ class NMDP(toga.App):
             if manual:self.announce(kind="busy")
             newest=updater.releases()[0]
             full=full_update.latest(CHANNEL_KEY)
-            if full and full["build"] > self.running_build and full["build"] >= newest["build"]:
+            if full_update.needs_full(full, newest, self.running_build, BASE):
+                self.full_apk = None
                 self.full_meta = full
                 if not pull:
                     self.announce(kind="full_available", build=full["build"])
@@ -269,6 +270,7 @@ class NMDP(toga.App):
                 intent.setDataAndType(uri, "application/vnd.android.package-archive")
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 act.startActivity(intent)
+                self.announce(kind="installer", build=self.full_meta["build"])
             except Exception:
                 self.announce(kind="error")
         self.ui_loop.call_soon_threadsafe(install)

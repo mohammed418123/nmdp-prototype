@@ -1,5 +1,7 @@
 """Signed full APK channel, resumable downloads and exact APK delta verification."""
 import json
+import time
+import http.client
 import re
 import urllib.request
 import urllib.error
@@ -23,6 +25,11 @@ def _artifact(item):
             or not re.fullmatch("[0-9a-f]{64}", item["sha256"])):
         raise ValueError("invalid signed artifact")
     return item
+
+
+def needs_full(full, newest, running, base):
+    return bool(full and full["build"] > running and
+                (full["build"] >= newest["build"] or newest["base"] != base))
 
 
 def latest(pubkey):
@@ -51,15 +58,38 @@ def latest(pubkey):
 
 
 def download(url, dest, info, progress):
+    for delay in (1, 2, 4, 8, 16, None):
+        try:
+            return _transfer(url, dest, info, progress)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (408, 429, 500, 502, 503, 504) or delay is None:
+                raise
+            retry = exc.headers.get("Retry-After", "")
+            if retry.isdecimal():
+                delay = max(delay, int(retry))
+                if delay > 120:
+                    raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError,
+                http.client.IncompleteRead, IncompleteDownload):
+            if delay is None:
+                raise
+        time.sleep(delay)
+
+
+class IncompleteDownload(IOError):
+    pass
+
+
+def _transfer(url, dest, info, progress):
     dest = Path(dest)
     part = dest.with_suffix(dest.suffix + ".part")
     total = info["size"]
-    if dest.exists() and dest.stat().st_size == total and apk_delta.sha(dest) == info["sha256"]:
+    if info.get("sha256") and dest.exists() and dest.stat().st_size == total and apk_delta.sha(dest) == info["sha256"]:
         progress(100)
         return
     dest.unlink(missing_ok=True)
     offset = part.stat().st_size if part.exists() else 0
-    if offset > total or offset == total and apk_delta.sha(part) != info["sha256"]:
+    if offset > total or offset == total and info.get("sha256") and apk_delta.sha(part) != info["sha256"]:
         part.unlink(missing_ok=True)
         offset = 0
     if offset < total:
@@ -86,8 +116,8 @@ def download(url, dest, info, progress):
                     out.write(block)
                     progress(min(99, offset * 100 // total))
     if part.stat().st_size != total:
-        raise IOError("incomplete download; partial file kept")
-    if apk_delta.sha(part) != info["sha256"]:
+        raise IncompleteDownload("incomplete download; partial file kept")
+    if info.get("sha256") and apk_delta.sha(part) != info["sha256"]:
         part.unlink()
         raise ValueError("download hash mismatch")
     part.replace(dest)
@@ -105,8 +135,16 @@ def prepare(meta, installed_apk, cache, progress):
     patch = meta.get("patch")
     if patch and apk_delta.sha(installed_apk) == patch["old"] and patch["size"] < apk["size"]:
         p = folder / "delta.bin"
-        download(root + "delta.bin", p, patch, progress)
-        apk_delta.apply(installed_apk, p, output, apk["sha256"], apk["size"])
+        try:
+            download(root + "delta.bin", p, patch, lambda n: progress(min(n, 98)))
+            progress(99)
+            apk_delta.apply(installed_apk, p, output, apk["sha256"], apk["size"])
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404, 410):
+                raise
+            download(root + "NMDP.apk", output, apk, progress)
+        except ValueError:
+            download(root + "NMDP.apk", output, apk, progress)
         p.unlink(missing_ok=True)
     else:
         download(root + "NMDP.apk", output, apk, progress)

@@ -12,4 +12,4 @@ def releases(timeout=15):
     version=data.get("build")
     if data.get("channel")!=CHANNEL or type(version) is not int or version<1:
         raise ValueError("Unexpected update channel")
-    return [{"build":version,"base":data["base"],"size":data.get("size"),"assets":{n:ROOT+str(version)+"/"+n for n in ("nmdp-code.zip","nmdp-code.sig")}}]
+    return [{"build":version,"base":data["base"],"size":data.get("size"),"delta":data.get("delta"),"assets":{n:ROOT+str(version)+"/"+n for n in ("nmdp-code.zip","nmdp-code.sig","code.delta","code.delta.sig")}}]

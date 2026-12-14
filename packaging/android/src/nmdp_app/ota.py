@@ -78,6 +78,10 @@ def select(data_dir, bundled_build, base):
         st.update(bad=sorted(bad), trying=None, tries=0)
         _save(data_dir, st)
         active = None if active in bad else active
+    if st.get("active") in bad and st.get("base") == base:
+        active = st.get("previous")
+        st.update(active=active, previous=None, trying=None, tries=0)
+        _save(data_dir, st)
     folder = Path(data_dir) / "code" / str(active) if active else None
     if (active and active > int(bundled_build or 0) and active not in bad and st.get("base") == base
             and folder and (folder / "manifest.json").exists()):
@@ -133,6 +137,30 @@ def _get(url, timeout=30, progress=None, size=None):
     return data
 
 
+def _try_delta(cache, release, running, pubkey, archive, progress):
+    from . import apk_delta, full_update
+    info = release.get("delta")
+    old = cache / f"{running}.zip"
+    if not isinstance(info, dict) or info.get("previous") != running or not old.is_file():
+        return False
+    patch = archive.with_suffix(".delta")
+    try:
+        full_update._artifact(info)
+        if info["size"] >= release["size"]:
+            return False
+        assets = release["assets"]
+        proof = _get(assets["code.delta.sig"])
+        full_update.download(assets["code.delta"], patch, info, progress)
+        if not verify(patch.read_bytes(), proof, *pubkey):
+            return False
+        apk_delta.apply(old, patch, archive, info["target"], release["size"])
+        return True
+    except (ValueError, KeyError, TypeError, OSError):
+        return False
+    finally:
+        patch.unlink(missing_ok=True)
+
+
 def install(data_dir, release, running_build, base, pubkey, progress=None):
     """ينزّل حزمة النظام من الإصدار ويثبّتها إن كانت أحدث وموقّعة ومن الأساس نفسه.
 
@@ -152,8 +180,22 @@ def install(data_dir, release, running_build, base, pubkey, progress=None):
         return "skip", 0
     if st.get("active") == build and st.get("base") == base:
         return "pending", 0
-    data = _get(assets["nmdp-code.zip"], progress=progress, size=release.get("size")) if progress else _get(assets["nmdp-code.zip"])
     sig = _get(assets["nmdp-code.sig"])
+    size = release.get("size")
+    if size is not None:
+        if type(size) is not int or not 0 < size <= MAX_DOWNLOAD:
+            raise ValueError("invalid code size")
+        from .full_update import download
+        cache = Path(data_dir) / "code"
+        cache.mkdir(parents=True, exist_ok=True)
+        archive = cache / f"{build}.zip"
+        # Code archives use a detached RSA-SHA256 signature, checked before extraction.
+        report = lambda n: progress(min(n, 99)) if progress else None
+        if not _try_delta(cache, release, running_build, pubkey, archive, report):
+            download(assets["nmdp-code.zip"], archive, {"size": size}, report)
+        data = archive.read_bytes()
+    else:
+        data = _get(assets["nmdp-code.zip"], progress=progress)
     if not verify(data, sig, *pubkey):
         log("signature check failed for", build)
         return "nofit", 0  # موقّعة بمفتاح آخر: لا تُستعمل أبدًا، والتطبيق الكامل هو الطريق
@@ -177,9 +219,11 @@ def install(data_dir, release, running_build, base, pubkey, progress=None):
     # نبقي مجلد النسخة الجديدة والعاملة الآن، ونحذف الأقدم
     keep = {str(build), str(running_build)}
     for d in root.iterdir():
+        if d.suffix == ".zip" and d.stem.isdecimal() and d.stem not in keep:
+            d.unlink(missing_ok=True)
         if d.is_dir() and d.name not in keep:
             shutil.rmtree(d, ignore_errors=True)
-    st.update(active=build, base=base, trying=None, tries=0)
+    st.update(active=build, previous=running_build, base=base, trying=None, tries=0)
     _save(data_dir, st)
     log("installed update", build, len(data), "bytes")
     if progress:

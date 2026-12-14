@@ -29,6 +29,9 @@ def base():
             h.update(f.name.encode() + b"\0" + f.read_bytes())
     for f in sorted((HERE / "native").rglob("*.java")):
         h.update(f.relative_to(HERE).as_posix().encode() + b"\0" + f.read_bytes())
+    # A code-only rollback must never cross a database schema migration.
+    for f in sorted((ROOT / "apps").glob("*/migrations/*.py")):
+        h.update(f.relative_to(ROOT).as_posix().encode() + b"\0" + f.read_bytes())
     return h.hexdigest()[:16]
 
 

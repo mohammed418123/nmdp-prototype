@@ -3,13 +3,13 @@
 <form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تحديث الآن</button></form>
 {% elif app_update.kind == 'full_available' %}<p>تحديث كامل متاح • {{ app_update.build }} • سيُنزل الفروقات عند توفرها أو يستأنف تنزيل الحزمة عند الحاجة.</p>
 <form class="pull" method="post" action="{% url 'portal:app_action' 'download' %}">{% csrf_token %}<button>تنزيل التحديث الكامل</button></form>
-{% elif app_update.kind == 'full_ready' or app_update.kind == 'full_permission' %}<p>{% if app_update.kind == 'full_permission' %}بعد السماح لهذا التطبيق بتثبيت التحديث من إعدادات أندرويد، اضغط تثبيت مرة أخرى.{% else %}تم التحقق من حزمة التحديث {{ app_update.build }}. احفظ عملك ثم ثبّت التحديث فوق النسخة الحالية.{% endif %}</p>
+{% elif app_update.kind == 'full_ready' or app_update.kind == 'full_permission' or app_update.kind == 'installer' %}<p>{% if app_update.kind == 'installer' %}تابع التثبيت من شاشة أندرويد. إذا ألغيت العملية، يمكنك إعادة المحاولة.{% elif app_update.kind == 'full_permission' %}بعد السماح لهذا التطبيق بتثبيت التحديث من إعدادات أندرويد، اضغط تثبيت مرة أخرى.{% else %}تم التحقق من حزمة التحديث {{ app_update.build }}. احفظ عملك ثم ثبّت التحديث فوق النسخة الحالية.{% endif %}</p>
 <form method="post" action="{% url 'portal:app_action' 'install_full' %}">{% csrf_token %}<button>تثبيت التحديث</button></form>
 {% elif app_update.kind == 'small' %}<p>١٠٠٪ • تم التحقق من التحديث {{ app_update.build }}. احفظ أعمالك ثم أغلق التطبيق وافتحه لتفعيله.</p>
 <form method="post" action="{% url 'portal:app_action' 'restart' %}">{% csrf_token %}<button>إغلاق للتفعيل</button></form>
 {% elif app_update.kind == 'current' %}<p>تستخدم أحدث إصدار تجريبي • {{ app_update.build }} • لا يلزم تنزيل ملف APK</p>
 {% elif app_update.kind == 'busy' %}<p>جارٍ البحث عن تحديث…</p>
-{% elif app_update.kind == 'pulling' %}<div style="width:100%"><strong>{% if app_update.percent == 99 %}جارٍ التحقق من التوقيع{% else %}جارٍ تنزيل التحديث {{ app_update.build }}{% endif %}</strong>
+{% elif app_update.kind == 'pulling' %}<div style="width:100%"><strong>{% if app_update.percent == 99 %}جارٍ التحقق من سلامة التحديث{% else %}جارٍ تنزيل التحديث {{ app_update.build }}{% endif %}</strong>
 {% if app_update.percent != None %}<b dir="ltr">{{ app_update.percent }}%</b>{% endif %}
 <progress aria-label="نسبة تنزيل التحديث" style="display:block;width:100%;accent-color:var(--g)" max="100" {% if app_update.percent != None %}value="{{ app_update.percent }}"{% endif %}></progress></div>
 {% elif app_update.kind == 'incompatible' %}<p>يتطلب هذا الإصدار حزمة أندرويد جديدة.</p>
