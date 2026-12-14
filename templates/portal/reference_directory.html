@@ -14,7 +14,9 @@
 <p><a href="{% url 'portal:reference_directory' %}">عرض البيانات المرجعية</a></p>
 <p>النسخة المحلية تعمل دون الإنترنت. عند تهيئة مفتاح القراءة، يتحقق التطبيق من وجود نسخة أحدث كل 15 دقيقة أثناء فتحه.</p>
 <p>الحالة: {% if sync_state.dirty %}تعديلات محلية غير منشورة{% elif sync_state.remote_digest %}نسخة مركزية محفوظة محليًا{% else %}لم تجر المزامنة بعد{% endif %}.</p>
-<p>آخر مزامنة: {{ sync_state.last_synced|date:"Y/m/d H:i"|default:"—" }}{% if sync_state.last_error %} — {{ sync_state.last_error }}{% endif %}</p>
+<p>آخر تنزيل أو نشر للدليل <bdi>{{ sync_state.last_synced|date:"Y/m/d H:i"|default:"—" }}</bdi></p>
+<p role="status">آخر فحص للمزامنة <bdi>{{ sync_state.last_checked|date:"Y/m/d H:i:s"|default:"—" }}</bdi>
+{% if sync_state.last_error %} — {{ sync_state.last_error }}{% elif sync_state.last_checked and sync_state.remote_digest and not sync_state.dirty %} — الدليل المحلي مطابق لآخر نسخة تم التحقق منها.{% endif %}</p>
 <form method="post">{% csrf_token %}<button name="action" value="pull"{% if not sync_configured %} disabled{% endif %}>مزامنة الآن</button></form>
 {% if not sync_configured %}<p>فعّل المزامنة بإعداد مفتاح القراءة لتشغيل الزر.</p>{% endif %}
 <form method="post" autocomplete="off">

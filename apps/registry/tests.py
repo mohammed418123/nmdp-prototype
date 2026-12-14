@@ -66,3 +66,17 @@ class ReferenceSyncTests(TestCase):
                 sync.publish("b"*43)
         self.assertTrue(sync.state().dirty)
         self.assertEqual(ReferenceEntry.objects.count(), 7)
+
+    def test_unchanged_remote_updates_check_time_without_replacing_local(self):
+        digest = "e" * 64
+        sync.replace_local(sync.validate_records(fixture()), digest)
+        before = sync.state()
+        with patch.object(sync, "read_key", return_value="a" * 43), patch.object(
+            sync, "_request", return_value=(304, b"", "")
+        ) as request:
+            self.assertFalse(sync.pull())
+        self.assertEqual(request.call_args.kwargs["headers"]["If-None-Match"], '"' + digest + '"')
+        after = sync.state()
+        self.assertGreaterEqual(after.last_checked, before.last_checked)
+        self.assertEqual(after.last_synced, before.last_synced)
+        self.assertEqual(ReferenceEntry.objects.count(), 7)
