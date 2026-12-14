@@ -1,1 +1,1 @@
-{"channel": "transport-stable", "base": "a85a824ce78934db", "build": 67, "size": 2001747}
+{"channel": "transport-stable", "base": "a85a824ce78934db", "build": 68, "size": 2002058, "delta": {"previous": 67, "size": 31527, "sha256": "896bd1799818fbab5f4232452900690636c16f66b49befaaa053b91d9f1c96d2", "target": "b5519a1bdb648184d3ef3e59cd970d28d75dd178ce379ffe6b8aae7d9325367e"}}
