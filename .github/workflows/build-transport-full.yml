@@ -27,15 +27,36 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Calculate next full build number
+        env:
+          GH_TOKEN: ${{ github.token }}
         id: version
         run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > "$RUNNER_TEMP/releases"
           python - <<'PY'
           import json, os
           from pathlib import Path
           n = max(67, json.loads(Path("transport-channel/current.json").read_text())["build"] + 1)
+          for tag in (Path(os.environ["RUNNER_TEMP"]) / "releases").read_text().splitlines():
+              suffix = tag.removeprefix("transport-full-")
+              if tag.startswith("transport-full-") and suffix.isdecimal():
+                  n = max(n, int(suffix) + 1)
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"build={n}", file=out)
           PY
+      - name: Test application and database migrations
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+          pip install -r requirements.txt
+          python packaging/android/test_apk_delta.py
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+          python manage.py test
+      - name: Compile native application without private keys
+        env:
+          NMDP_BUILD: ${{ steps.version.outputs.build }}
+        run: bash packaging/android/build_apk.sh --compile-only
       - name: Verify original APK signing material
         env:
           ORIGINAL_KEYSTORE: ${{ secrets.NMDP_TRANSPORT_APK_KEYSTORE_B64 }}
@@ -61,19 +82,10 @@ jobs:
           pw=$(cat "$dir/pass")
           fp=$(keytool -exportcert -alias nmdp -keystore "$dir/sign.keystore" -storepass "$pw" | sha256sum | cut -d' ' -f1)
           test "$fp" = "48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" || { echo "::error::Signer is not the original Transport signer."; exit 1; }
-      - name: Test application and database migrations
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
-          pip install -r requirements.txt
-          python packaging/android/test_apk_delta.py
-          python manage.py check
-          python manage.py makemigrations --check --dry-run
-          python manage.py test
       - name: Build and verify signed full APK
         env:
           NMDP_BUILD: ${{ steps.version.outputs.build }}
-        run: bash packaging/android/build_apk.sh
+        run: bash packaging/android/build_apk.sh --sign-only
       - name: Prepare signed full release and optional delta
         env:
           GH_TOKEN: ${{ github.token }}

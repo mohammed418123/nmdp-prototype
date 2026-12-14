@@ -25,7 +25,12 @@ def next_build():
     channel = codebundle.ROOT / "transport-channel"
     current = json.loads((channel / "current.json").read_text())
     build, base = current["build"], current["base"]
-    if current["channel"] != updater.CHANNEL or base != codebundle.base():
+    if current["channel"] != updater.CHANNEL:
+        raise SystemExit("Wrong update channel")
+    if base != codebundle.base():
+        print("Native changes pending. Skipping code-only publication.")
+        return None
+    if not base:
         raise SystemExit("Android base changed: publish a compatible full APK first")
     if type(build) is not int or build < 35:
         raise SystemExit("Invalid Transport channel version")
