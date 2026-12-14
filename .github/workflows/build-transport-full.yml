@@ -43,6 +43,26 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               print(f"build={n}", file=out)
           PY
+      - name: Compile native application without private keys
+        env:
+          NMDP_BUILD: ${{ steps.version.outputs.build }}
+        run: bash packaging/android/build_apk.sh --compile-only
+      - name: Prepare aligned input for offline signing
+        run: |
+          set -euo pipefail
+          sdk=$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -1)
+          mkdir -p "$RUNNER_TEMP/offline"
+          "$sdk" -f -P 16 4 packaging/android/dist/*.apk "$RUNNER_TEMP/offline/aligned.apk"
+          cp "$(dirname "$sdk")/lib/apksigner.jar" "$RUNNER_TEMP/offline/"
+          cp packaging/android/src/nmdp_app/buildinfo.py "$RUNNER_TEMP/offline/"
+          cd "$RUNNER_TEMP/offline"
+          sha256sum aligned.apk apksigner.jar buildinfo.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-input-${{ steps.version.outputs.build }}
+          path: ${{ runner.temp }}/offline/
+          retention-days: 1
+          if-no-files-found: error
       - name: Test application and database migrations
         run: |
           sudo apt-get update
@@ -53,10 +73,6 @@ jobs:
           python manage.py makemigrations --check --dry-run
           python manage.py migrate --noinput
           python manage.py test
-      - name: Compile native application without private keys
-        env:
-          NMDP_BUILD: ${{ steps.version.outputs.build }}
-        run: bash packaging/android/build_apk.sh --compile-only
       - name: Verify original APK signing material
         env:
           ORIGINAL_KEYSTORE: ${{ secrets.NMDP_TRANSPORT_APK_KEYSTORE_B64 }}
@@ -79,8 +95,7 @@ jobs:
             echo "::error::Original Transport APK keystore is unavailable. Refusing to generate another signing identity."
             exit 1
           fi
-          pw=$(cat "$dir/pass")
-          fp=$(keytool -exportcert -alias nmdp -keystore "$dir/sign.keystore" -storepass "$pw" | sha256sum | cut -d' ' -f1)
+          fp=$(keytool -exportcert -alias nmdp -keystore "$dir/sign.keystore" -storepass:file "$dir/pass" | sha256sum | cut -d' ' -f1)
           test "$fp" = "48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" || { echo "::error::Signer is not the original Transport signer."; exit 1; }
       - name: Build and verify signed full APK
         env:
