@@ -1,0 +1,97 @@
+name: Publish offline-signed trial 67
+on:
+  push:
+    branches: [feature/yemen-controls-20261212]
+    paths: ['transport-offline/67/full.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nmdp-transport-stable-publication
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/feature/yemen-controls-20261212'
+    runs-on: ubuntu-latest
+    environment: nmdp-transport-stable
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49184716325
+          name: offline-input-67
+          path: input
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49011110071
+          name: Transport35
+          path: previous
+      - name: Verify offline signatures and reproduce the signed APK and delivery patch
+        run: |
+          set -euo pipefail
+          export PYTHONPATH=packaging/android/src:packaging/android
+          python - <<'PY'
+          from pathlib import Path
+          import json, shutil
+          from nmdp_app import apk_delta as delta, ota
+          from nmdp_app.channel_key import CHANNEL_KEY
+          import codebundle
+          root = Path("transport-offline/67")
+          out = Path("release")
+          out.mkdir()
+          for name in ("full.json", "full.sig"):
+              shutil.copy(root / name, out / name)
+          raw = (out / "full.json").read_bytes()
+          assert ota.verify(raw, (out / "full.sig").read_bytes(), *CHANNEL_KEY)
+          m = json.loads(raw)
+          assert m["build"] == 67 and m["base"] == codebundle.base()
+          assert m["channel"] == "transport-stable" and m["package"] == "org.nmdptrial.mobile.stable.nmdp_app"
+          a = m["apk"]
+          apk = out / "NMDP.apk"
+          delta.apply("input/aligned.apk", root / "signature.delta", apk, a["sha256"], a["size"])
+          old = Path("previous/NMDP.apk")
+          assert delta.sha(old) == m["patch"]["old"]
+          patch = out / "delta.bin"
+          delta.make(old, apk, patch)
+          assert delta.sha(patch) == m["patch"]["sha256"] and patch.stat().st_size == m["patch"]["size"]
+          delta.apply(old, patch, "test.apk", a["sha256"], a["size"])
+          channel = Path("transport-channel")
+          assert json.loads((channel/"current.json").read_text())["build"] == 66
+          folder = channel / "67"
+          folder.mkdir()
+          z = folder / "nmdp-code.zip"
+          sig = folder / "nmdp-code.sig"
+          shutil.copy(root / sig.name, sig)
+          delta.apply(channel / "66" / z.name, root / "baseline.delta", z, "0938939d8e05cf6c431ece0f3c8bde4574533aae3483978f337953d27ce55e24", 2001747)
+          assert ota.verify(z.read_bytes(), sig.read_bytes(), *CHANNEL_KEY)
+          (channel / "current.json").write_text(json.dumps(dict(channel=m["channel"], base=m["base"], build=67, size=z.stat().st_size))+"\n")
+          Path("transport-full").mkdir(exist_ok=True)
+          Path("transport-full/latest.txt").write_text("67\n")
+          PY
+          sdk=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$sdk" verify --verbose --print-certs release/NMDP.apk | tee verification.txt
+          grep -qi "certificate SHA-256 digest: 48f53db1cc0706e5ebd0cc1d00664fbd50c70aba291eef973ed46f9400b1b318" verification.txt
+          "$(dirname "$sdk")/aapt2" dump badging release/NMDP.apk > badging.txt
+          grep -F "package: name='org.nmdptrial.mobile.stable.nmdp_app'" badging.txt | grep -F "versionName='1.67.0'"
+          python packaging/android/test_apk_delta.py
+      - name: Publish the trial, then advance the channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/feature/yemen-controls-20261212
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          gh release create transport-full-67 release/* --target "$GITHUB_SHA" --title "منصة الدواء الوطنية • تجريبي 67" --notes "نسخة تجريبية غير معتمدة رسميًا. تحديث فوق الإصدار 35 دون حذف التطبيق. تشمل قفل الهاتف والمزامنة والتحديثات التفاضلية." --prerelease
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add transport-full/latest.txt transport-channel/current.json transport-channel/67/
+          git commit -m "Advance verified Android and code channels to trial 67"
+          git push origin HEAD:refs/heads/feature/yemen-controls-20261212

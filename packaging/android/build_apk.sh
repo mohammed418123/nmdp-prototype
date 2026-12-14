@@ -99,7 +99,7 @@ ALIGNER=$(dirname "$SIGNER")/zipalign
 IN="$RUNNER_TEMP/aligned.apk"
 "$ALIGNER" -f -P 16 4 "$UNSIGNED" "$IN"
 rm -f dist/*.apk
-"$SIGNER" sign --ks "$KS" --ks-key-alias nmdp --ks-pass "file:$KSDIR/pass" --key-pass "file:$KSDIR/pass" \
+"$SIGNER" sign --ks "$KS" --ks-key-alias nmdp --ks-pass "file:$KSDIR/pass" \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --min-sdk-version 24 \
   --out dist/NMDP.apk "$IN"
 "$SIGNER" verify --verbose --print-certs dist/NMDP.apk | tee "$RUNNER_TEMP/nmdp-apk-verification.txt"
